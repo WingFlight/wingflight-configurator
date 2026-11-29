@@ -7,8 +7,10 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import {
     THROTTLE_MODE_BIDIRECTIONAL,
-    COUPLED_AXIS_PITCH,
-    COUPLED_AXIS_YAW,
+    REVERSE_AXIS_PITCH,
+    REVERSE_AXIS_YAW,
+    isThrustAxis,
+    setThrustAxis,
   } from "@/js/ReverseFlight.js";
 
   import NumberInput from "@/components/NumberInput.svelte";
@@ -105,24 +107,22 @@
     }, 250);
   }
 
-  //// Surfaces linked to the gimbal (reverse_coupled_axes): one servo moves
+  //// Surfaces linked to the gimbal (gyro mode THRUST on that axis): one servo moves
   //// the surface and tilts the motor. It stays on the surface's stabilized
   //// rule; a thrust vector rule for the same axis would drive the gimbal
   //// twice, from two loops.
 
   const LINKS = [
-    { key: "yaw", bit: COUPLED_AXIS_YAW, input: 29 },
-    { key: "pitch", bit: COUPLED_AXIS_PITCH, input: 28 },
+    { key: "yaw", axis: REVERSE_AXIS_YAW, input: 29 },
+    { key: "pitch", axis: REVERSE_AXIS_PITCH, input: 28 },
   ];
 
   function linked(link) {
-    return ((reverseFlight?.reverse_coupled_axes ?? 0) & link.bit) !== 0;
+    return isThrustAxis(reverseFlight, link.axis);
   }
 
   function setLinked(link, on) {
-    reverseFlight.reverse_coupled_axes = on
-      ? reverseFlight.reverse_coupled_axes | link.bit
-      : reverseFlight.reverse_coupled_axes & ~link.bit;
+    setThrustAxis(reverseFlight, link.axis, on);
     linkedChanged = true;
     wiz.markChanged();
   }

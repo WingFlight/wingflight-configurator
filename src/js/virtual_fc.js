@@ -5,7 +5,11 @@ import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
 import { Mixer } from "@/js/Mixer.js";
 import {
   REVERSE_FLIGHT_DEFAULTS,
+  REVERSE_GYRO_MOTION,
+  REVERSE_GYRO_NONE,
+  REVERSE_GYRO_THRUST,
   THROTTLE_MODE_BIDIRECTIONAL,
+  coupledMaskFromGyro,
 } from "@/js/ReverseFlight.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import {
@@ -582,6 +586,8 @@ function encodeSrxl2EscConfig() {
 // status is a disarmed aircraft with the stick at the neutral point.
 const virtualReverseFlightConfig = {
   ...REVERSE_FLIGHT_DEFAULTS,
+  reverse_gyro: [...REVERSE_FLIGHT_DEFAULTS.reverse_gyro],
+  reverse_stick: [...REVERSE_FLIGHT_DEFAULTS.reverse_stick],
   motor_bidir_mask: 0,
 };
 
@@ -603,10 +609,19 @@ function encodeReverseFlightConfig() {
     .push16(c.reverse_surface_gain)
     .push8(c.reverse_fade)
     .push8(c.reverse_motor_dwell)
-    .push8(c.reverse_coupled_axes)
+    .push8(coupledMaskFromGyro(c.reverse_gyro))
     .push16(virtualThrottleNeutral())
     .push8(c.motor_bidir_mask)
-    .push8(FC.CONFIG?.motorCount ?? 1);
+    .push8(FC.CONFIG?.motorCount ?? 1)
+    // appended later: vario settings, per-axis gyro modes and the stick mask
+    .push16(c.reverse_vario_crossover)
+    .push8(c.reverse_vario_fade)
+    .push8(c.reverse_gyro[0])
+    .push8(c.reverse_gyro[1])
+    .push8(c.reverse_gyro[2])
+    .push8(
+      c.reverse_stick.reduce((m, on, axis) => (on ? m | (1 << axis) : m), 0),
+    );
   return Uint8Array.from(buffer);
 }
 
@@ -661,11 +676,15 @@ export function getVirtualResponse(code, requestData) {
       return decodeVirtualReply(code, encodeReverseFlightConfig());
     case MSPCodes.MSP2_WING_REVERSE_FLIGHT_STATUS:
       return decodeVirtualReply(code, encodeReverseFlightStatus());
-    // Exactly 14 bytes, as msp.c requires: the settings and the motor mask.
-    case MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG:
-      if (requestData?.length === 14) {
+    // 14, 17 or 21 bytes, as msp.c accepts: the settings and the motor mask, then
+    // the vario settings, then the per-axis gyro modes and the stick mask. Without
+    // the gyro modes the coupled-axes byte sets THRUST on its axes.
+    case MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG: {
+      const len = requestData?.length;
+      if (len === 14 || len === 17 || len === 21) {
         const u16 = (i) => requestData[i] | (requestData[i + 1] << 8);
-        Object.assign(virtualReverseFlightConfig, {
+        const c = virtualReverseFlightConfig;
+        Object.assign(c, {
           throttle_mode: requestData[0],
           throttle_deadband: requestData[1],
           throttle_reverse_hysteresis: requestData[2],
@@ -675,11 +694,30 @@ export function getVirtualResponse(code, requestData) {
           reverse_surface_gain: u16(8),
           reverse_fade: requestData[10],
           reverse_motor_dwell: requestData[11],
-          reverse_coupled_axes: requestData[12],
           motor_bidir_mask: requestData[13],
         });
+        if (len >= 17) {
+          c.reverse_vario_crossover = u16(14);
+          c.reverse_vario_fade = requestData[16];
+        }
+        if (len === 21) {
+          c.reverse_gyro = [0, 1, 2].map((axis) =>
+            Math.min(requestData[17 + axis], REVERSE_GYRO_NONE),
+          );
+          c.reverse_stick = [0, 1, 2].map(
+            (axis) => (requestData[20] & (1 << axis)) !== 0,
+          );
+        } else {
+          c.reverse_gyro = c.reverse_gyro.map((mode, axis) => {
+            if (requestData[12] & (1 << axis)) {
+              return REVERSE_GYRO_THRUST;
+            }
+            return mode === REVERSE_GYRO_THRUST ? REVERSE_GYRO_MOTION : mode;
+          });
+        }
       }
       return undefined;
+    }
     case MSPCodes.MSP_SELECT_SETTING: {
       const index = requestData[0];
       if (index & RATE_PROFILE_MASK) {

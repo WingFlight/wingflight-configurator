@@ -11,8 +11,9 @@
   import { matchingStyle } from "./styles.js";
   import {
     THROTTLE_MODE_BIDIRECTIONAL,
-    COUPLED_AXIS_PITCH,
-    COUPLED_AXIS_YAW,
+    REVERSE_AXIS_PITCH,
+    REVERSE_AXIS_YAW,
+    isThrustAxis,
   } from "@/js/ReverseFlight.js";
 
   const wiz = getContext("setupWizard");
@@ -79,9 +80,9 @@
   );
   let linkedText = $derived(
     [
-      ((reverseFlight?.reverse_coupled_axes ?? 0) & COUPLED_AXIS_YAW) !== 0 &&
+      isThrustAxis(reverseFlight, REVERSE_AXIS_YAW) &&
         $i18n.t("setupWizardGimbalLinked_yaw"),
-      ((reverseFlight?.reverse_coupled_axes ?? 0) & COUPLED_AXIS_PITCH) !== 0 &&
+      isThrustAxis(reverseFlight, REVERSE_AXIS_PITCH) &&
         $i18n.t("setupWizardGimbalLinked_pitch"),
     ]
       .filter(Boolean)

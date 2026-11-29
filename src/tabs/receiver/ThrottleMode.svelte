@@ -7,8 +7,9 @@
     THROTTLE_MODE_NORMAL,
     THROTTLE_MODE_BIDIRECTIONAL,
     REVERSE_FLIGHT_STATES,
-    COUPLED_AXIS_PITCH,
-    COUPLED_AXIS_YAW,
+    REVERSE_AXES,
+    REVERSE_GYRO_MODES,
+    REVERSE_GYRO_NONE,
     motorMaskForThrottleMode,
   } from "@/js/ReverseFlight.js";
 
@@ -62,10 +63,24 @@
     );
   }
 
-  function setCoupled(bit, on) {
-    config.reverse_coupled_axes = on
-      ? config.reverse_coupled_axes | bit
-      : config.reverse_coupled_axes & ~bit;
+  // Older firmware only knows MOTION and THRUST per axis (reverse_coupled_axes)
+  // and never reverses the stick
+  let gyroModes = $derived(
+    REVERSE_GYRO_MODES.map((key, value) => ({ key, value })).filter(
+      (m) => config?.has_axis_modes || m.value !== REVERSE_GYRO_NONE,
+    ),
+  );
+
+  function setGyro(axis, mode) {
+    const gyro = [...config.reverse_gyro];
+    gyro[axis] = mode;
+    config.reverse_gyro = gyro;
+  }
+
+  function setStick(axis, on) {
+    const stick = [...config.reverse_stick];
+    stick[axis] = on;
+    config.reverse_stick = stick;
   }
 
   function signed(v, digits = 2) {
@@ -329,27 +344,44 @@
           </Field>
         </SubSection>
 
-        <SubSection label="receiverReverseCoupled">
-          <Field id="reverse-coupled-yaw" label="receiverReverseCoupledYaw">
-            {#snippet tooltip()}
-              <Tooltip help="receiverReverseCoupledHelp" />
-            {/snippet}
-            <Switch
-              id="reverse-coupled-yaw"
-              checked={(config.reverse_coupled_axes & COUPLED_AXIS_YAW) !== 0}
-              onchange={(e) => setCoupled(COUPLED_AXIS_YAW, e.target.checked)}
-            />
-          </Field>
-          <Field id="reverse-coupled-pitch" label="receiverReverseCoupledPitch">
-            {#snippet tooltip()}
-              <Tooltip help="receiverReverseCoupledHelp" />
-            {/snippet}
-            <Switch
-              id="reverse-coupled-pitch"
-              checked={(config.reverse_coupled_axes & COUPLED_AXIS_PITCH) !== 0}
-              onchange={(e) => setCoupled(COUPLED_AXIS_PITCH, e.target.checked)}
-            />
-          </Field>
+        <SubSection label="receiverReverseAxes">
+          {#each REVERSE_AXES as axisKey, axis (axisKey)}
+            <Field
+              id="reverse-gyro-{axisKey}"
+              label="receiverReverseGyro_{axisKey}"
+            >
+              {#snippet tooltip()}
+                <Tooltip help="receiverReverseGyroHelp" />
+              {/snippet}
+              <select
+                id="reverse-gyro-{axisKey}"
+                value={config.reverse_gyro[axis]}
+                onchange={(e) => setGyro(axis, Number(e.target.value))}
+              >
+                {#each gyroModes as mode (mode.key)}
+                  <option value={mode.value}>
+                    {$i18n.t(`receiverReverseGyroMode_${mode.key}`)}
+                  </option>
+                {/each}
+              </select>
+            </Field>
+            {#if config.has_axis_modes}
+              <Field
+                id="reverse-stick-{axisKey}"
+                label="receiverReverseStick_{axisKey}"
+              >
+                {#snippet tooltip()}
+                  <Tooltip help="receiverReverseStickHelp" />
+                {/snippet}
+                <Switch
+                  id="reverse-stick-{axisKey}"
+                  checked={config.reverse_stick[axis]}
+                  disabled={config.reverse_gyro[axis] === REVERSE_GYRO_NONE}
+                  onchange={(e) => setStick(axis, e.target.checked)}
+                />
+              </Field>
+            {/if}
+          {/each}
         </SubSection>
       </div>
     {/if}

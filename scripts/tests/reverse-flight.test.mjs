@@ -6,8 +6,16 @@ import {
     writeReverseFlightConfig,
     motorMaskForThrottleMode,
     escNeutralPulse,
+    coupledMaskFromGyro,
+    isThrustAxis,
+    setThrustAxis,
     THROTTLE_MODE_BIDIRECTIONAL,
     THROTTLE_MODE_NORMAL,
+    REVERSE_GYRO_MOTION,
+    REVERSE_GYRO_THRUST,
+    REVERSE_GYRO_NONE,
+    REVERSE_AXIS_ROLL,
+    REVERSE_AXIS_YAW,
 } from '../../src/js/ReverseFlight.js';
 
 function reader(bytes) {
@@ -31,8 +39,9 @@ function encode(config) {
     return bytes;
 }
 
-// MSP2_WING_REVERSE_FLIGHT_CONFIG as msp.c writes it (firmware defaults, bidirectional,
-// yaw coupled, neutral 1500, one motor bidirectional, one motor)
+// MSP2_WING_REVERSE_FLIGHT_CONFIG as older firmware writes it (defaults, bidirectional,
+// yaw coupled, neutral 1500, one motor bidirectional, one motor), without the
+// vario settings and the per-axis gyro modes
 const CONFIG_REPLY = [
     1,                  // payload version
     1, 40, 50, 100,     // mode, deadband, hysteresis, reverse limit
@@ -60,10 +69,16 @@ test('config reply decodes in firmware order', () => {
         reverse_surface_gain: 100,
         reverse_fade: 15,
         reverse_motor_dwell: 0,
-        reverse_coupled_axes: 4,
         throttle_neutral: 1500,
         motor_bidir_mask: 1,
         motor_count: 1,
+        has_vario: false,
+        reverse_vario_crossover: 30,
+        reverse_vario_fade: 15,
+        has_axis_modes: false,
+        // the coupled axis (yaw) follows the thrust, the others the motion
+        reverse_gyro: [REVERSE_GYRO_MOTION, REVERSE_GYRO_MOTION, REVERSE_GYRO_THRUST],
+        reverse_stick: [false, false, false],
     });
 });
 
@@ -73,6 +88,57 @@ test('set payload is the 14 bytes msp.c expects', () => {
     assert.equal(bytes.length, 14);
     // the read without version, neutral and motor count
     assert.deepEqual(bytes, [...CONFIG_REPLY.slice(1, 14), 1]);
+});
+
+// The same with the vario settings (crossover 30, fade 15) and the per-axis gyro modes
+// appended: roll and pitch THRUST, yaw NONE, stick reversed on roll and pitch. The
+// coupled-axes byte is the derived THRUST mask (roll and pitch).
+const DELTA_REPLY = [
+    ...CONFIG_REPLY.slice(0, 13), 3, ...CONFIG_REPLY.slice(14),
+    30, 0, 15,          // vario crossover, vario fade
+    1, 1, 2,            // gyro modes roll, pitch, yaw
+    3,                  // stick mask
+];
+
+test('older firmware with the vario settings writes the 14 bytes as before', () => {
+    const config = readReverseFlightConfig(reader(DELTA_REPLY.slice(0, 21)));
+    assert.equal(config.has_vario, true);
+    assert.equal(config.has_axis_modes, false);
+    assert.equal(config.reverse_vario_crossover, 30);
+    assert.deepEqual(config.reverse_gyro, [REVERSE_GYRO_THRUST, REVERSE_GYRO_THRUST, REVERSE_GYRO_MOTION]);
+    assert.equal(encode(config).length, 14);
+});
+
+test('per-axis gyro modes and stick mask decode', () => {
+    const config = readReverseFlightConfig(reader(DELTA_REPLY));
+    assert.equal(config.has_axis_modes, true);
+    assert.deepEqual(config.reverse_gyro, [REVERSE_GYRO_THRUST, REVERSE_GYRO_THRUST, REVERSE_GYRO_NONE]);
+    assert.deepEqual(config.reverse_stick, [true, true, false]);
+});
+
+test('set payload with per-axis modes is the 21 bytes msp.c expects', () => {
+    const config = readReverseFlightConfig(reader(DELTA_REPLY));
+    const bytes = encode(config);
+    assert.equal(bytes.length, 21);
+    // the 14-byte form (coupled byte derived from the modes), then vario, modes, stick mask
+    assert.deepEqual(bytes, [...DELTA_REPLY.slice(1, 14), 1, ...DELTA_REPLY.slice(18)]);
+
+    config.reverse_gyro = [REVERSE_GYRO_MOTION, REVERSE_GYRO_NONE, REVERSE_GYRO_THRUST];
+    config.reverse_stick = [false, false, true];
+    const changed = encode(config);
+    assert.equal(changed[12], 4);       // derived coupled mask: yaw
+    assert.deepEqual(changed.slice(17), [0, 2, 1, 4]);
+});
+
+test('linking an axis to the thrust leaves NONE alone when unlinked', () => {
+    const config = { reverse_gyro: [REVERSE_GYRO_MOTION, REVERSE_GYRO_MOTION, REVERSE_GYRO_NONE] };
+    setThrustAxis(config, REVERSE_AXIS_ROLL, true);
+    assert.equal(isThrustAxis(config, REVERSE_AXIS_ROLL), true);
+    setThrustAxis(config, REVERSE_AXIS_ROLL, false);
+    assert.equal(config.reverse_gyro[REVERSE_AXIS_ROLL], REVERSE_GYRO_MOTION);
+    setThrustAxis(config, REVERSE_AXIS_YAW, false);
+    assert.equal(config.reverse_gyro[REVERSE_AXIS_YAW], REVERSE_GYRO_NONE);
+    assert.equal(coupledMaskFromGyro([1, 0, 1]), 5);
 });
 
 test('status reply decodes signed values', () => {
