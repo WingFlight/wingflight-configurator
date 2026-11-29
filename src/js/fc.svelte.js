@@ -35,6 +35,7 @@ class FlightController {
   FEATURE_CONFIG = $state();
   FILTER_CONFIG = $state();
   FLIGHT_STATS = $state();
+  FREQ_SENSOR_STATUS = $state();
   SERIAL_STATUS = $state();
   GAIN_CURVES = $state();
   GOVERNOR_CONFIG = $state();
@@ -885,6 +886,12 @@ class FlightController {
       stats_total_time_s: 0,
       stats_total_dist_m: 0,
       stats_min_armed_time_s: 0,
+    };
+
+    // RPM (frequency) sensor inputs: { active, pinHigh, edges } per port
+    this.FREQ_SENSOR_STATUS = {
+      supported: false,
+      ports: [],
     };
 
     this.PILOT_CONFIG = {
