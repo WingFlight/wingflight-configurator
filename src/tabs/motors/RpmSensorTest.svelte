@@ -159,13 +159,13 @@
     }
 
     &.on {
-      background-color: var(--color-success);
-      box-shadow: 0 0 6px var(--color-success);
+      background-color: var(--color-status-good);
+      box-shadow: 0 0 6px var(--color-status-good);
     }
   }
 
   .status.ok {
-    color: var(--color-success);
+    color: var(--color-status-good);
     font-weight: 600;
   }
 
