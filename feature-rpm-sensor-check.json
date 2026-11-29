@@ -1,6 +1,6 @@
 {
   "branch": "feature/rpm-sensor-check",
-  "date": "2026-11-29T12:36:33Z",
+  "date": "2026-11-29T22:22:28Z",
   "number": 248,
   "title": "Add an RPM sensor check to the Motors tab",
   "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
