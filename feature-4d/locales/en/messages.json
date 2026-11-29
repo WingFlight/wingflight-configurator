@@ -2654,17 +2654,41 @@
     "receiverReverseMotorDwellHelp": {
         "message": "Keeps the motor stopped for this long before it may reverse. Only needed if the ESC loses sync on an instant reversal."
     },
-    "receiverReverseCoupled": {
-        "message": "Surfaces Linked to the Gimbal"
+    "receiverReverseAxes": {
+        "message": "Reversal per Axis"
     },
-    "receiverReverseCoupledYaw": {
-        "message": "Rudder moves the gimbal (yaw)"
+    "receiverReverseGyro_roll": {
+        "message": "Roll gyro reverses with"
     },
-    "receiverReverseCoupledPitch": {
-        "message": "Elevator moves the gimbal (pitch)"
+    "receiverReverseGyro_pitch": {
+        "message": "Pitch gyro reverses with"
     },
-    "receiverReverseCoupledHelp": {
-        "message": "Turn on when one servo moves both the surface and the motor gimbal. That servo stays on the surface's mixer rule (Stabilized Yaw or Pitch); don't also map the thrust vector input of that axis. Wingflight then follows the gimbal while there is thrust and the surface when the motor is stopped."
+    "receiverReverseGyro_yaw": {
+        "message": "Yaw gyro reverses with"
+    },
+    "receiverReverseGyroMode_motion": {
+        "message": "Motion"
+    },
+    "receiverReverseGyroMode_thrust": {
+        "message": "Thrust"
+    },
+    "receiverReverseGyroMode_none": {
+        "message": "Never"
+    },
+    "receiverReverseGyroHelp": {
+        "message": "When the effect of this axis' servo or motors reverses. <strong>Motion:</strong> a surface in the free airflow, it works the other way round once the plane flies backwards; the gyro is off while the plane stops. <strong>Thrust:</strong> a surface in the prop wash, or one servo that moves both the surface and the motor (gimbal, or a motor on the surface); follows the thrust, and the motion when the motor is stopped. Map that servo to the surface's mixer input only, not also to the thrust vector input. <strong>Never:</strong> differential thrust; it works the same way in both directions, and the gyro fades in with the thrust."
+    },
+    "receiverReverseStick_roll": {
+        "message": "Reverse the roll stick too"
+    },
+    "receiverReverseStick_pitch": {
+        "message": "Reverse the pitch stick too"
+    },
+    "receiverReverseStick_yaw": {
+        "message": "Reverse the yaw stick too"
+    },
+    "receiverReverseStickHelp": {
+        "message": "Off: the stick moves the surfaces the same way in both directions, so flying backwards the plane turns the other way, as without a gyro. On: the stick reverses together with this axis' gyro, so the plane responds the same way in both directions. Also in MANUAL. No effect with <strong>Never</strong>."
     },
     "motorsBidirectionalNote": {
         "message": "Bidirectional (4D) throttle is on (Receiver tab). Zero thrust is the middle of the motor range: set the ESC's PPM center throttle to <strong>$1 μs</strong> and its direction to bidirectional."
