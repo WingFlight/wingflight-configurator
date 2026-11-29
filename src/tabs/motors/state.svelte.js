@@ -47,7 +47,12 @@ class State {
     "Graupner",
     "XDFLY",
     "FrSky F.BUS",
-    ...(semver.gte(FC.CONFIG.apiVersion, API_VERSION_22_2) ? ["SRXL2"] : []),
+    // 15 is the firmware's RECORD debug protocol, not offered here. Goosky ESCs
+    // run AM32 and use BLHeli32 telemetry; the firmware treats 16 as an alias.
+    // TODO: gate Goosky on the API version after 22.16 once that constant exists.
+    ...(semver.gte(FC.CONFIG.apiVersion, API_VERSION_22_2)
+      ? ["SRXL2", undefined, "Goosky"]
+      : []),
   ]);
 
   throttleEnabled = $derived(
