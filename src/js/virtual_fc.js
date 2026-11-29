@@ -8,6 +8,7 @@ import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
 
 // MSP_SELECT_SETTING's index offset for "select rate profile N" (see Rates.svelte)
 const RATE_PROFILE_MASK = 128;
+const FREQ_SENSOR_PORT_COUNT = 4;
 
 let virtualEscManufacturerId = null;
 
@@ -19,6 +20,17 @@ const virtualEscBuffers = new Map();
 
 export function setVirtualEscManufacturer(id) {
   virtualEscManufacturerId = id;
+}
+
+// Simulated hall sensor on an RPM input: pulled up, a magnet pulls it low and
+// the falling edge (freq_input_edge default) is counted.
+export function setVirtualFreqSensorMagnet(port, present) {
+  const input = FC.FREQ_SENSOR_STATUS.ports[port];
+  if (!input?.active || input.pinHigh === !present) return;
+  input.pinHigh = !present;
+  if (present) {
+    input.edges = (input.edges + 1) & 0xffff;
+  }
 }
 
 function currentVirtualEscBuffer() {
@@ -994,6 +1006,14 @@ export function applyVirtualConfig() {
 
   FC.FEATURE_CONFIG.features.ESC_SENSOR = true;
   FC.FEATURE_CONFIG.features.FREQ_SENSOR = true;
+  FC.FREQ_SENSOR_STATUS = {
+    supported: true,
+    ports: Array.from({ length: FREQ_SENSOR_PORT_COUNT }, (_, i) => ({
+      active: i < FC.CONFIG.motorCount,
+      pinHigh: i < FC.CONFIG.motorCount,
+      edges: 0,
+    })),
+  };
   Object.assign(FC.ESC_SENSOR_CONFIG, {
     protocol: 1,
   });

@@ -14,6 +14,7 @@
 
   import Throttle from "./Throttle.svelte";
   import RPM from "./RPM.svelte";
+  import RpmSensorTest from "./RpmSensorTest.svelte";
   import Telemetry from "./Telemetry.svelte";
   import Motor from "./Motor.svelte";
   import RotorSpeed from "./RotorSpeed.svelte";
@@ -224,6 +225,11 @@
         <div transition:slide>
           <RPM />
         </div>
+        {#if FC.FEATURE_CONFIG.features.FREQ_SENSOR}
+          <div transition:slide>
+            <RpmSensorTest />
+          </div>
+        {/if}
       {/if}
     </div>
     <div>

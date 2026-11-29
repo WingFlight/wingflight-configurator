@@ -5265,6 +5265,48 @@
     "motorsRPMSensorHelp": {
         "message": "Use the RPM Sensor input for motor RPM. You can connect an RPM signal from the ESC, or from an external RPM Sensor dongle."
     },
+    "motorsSectionRpmSensorCheck": {
+        "message": "RPM Sensor Check"
+    },
+    "motorsRpmSensorSummary": {
+        "message": "Checks the wiring of an RPM sensor (hall or optical) on the RPM signal inputs. Move a magnet past the sensor or turn the prop slowly by hand: every pulse lights the indicator and is counted. The input level shows if the sensor output changes at all, e.g. while a magnet is held in front of a hall sensor.<br /><br />Nothing happens? Check the sensor supply and signal wiring, the magnet orientation and distance, and the <code>freq_input_pull</code> and <code>freq_input_edge</code> CLI settings."
+    },
+    "motorsRpmSensorNone": {
+        "message": "No RPM signal input is active. Turn on RPM Sensor above, save and make sure a pin is assigned to the FREQ input."
+    },
+    "motorsRpmSensorMotor1": {
+        "message": "Motor 1 RPM input"
+    },
+    "motorsRpmSensorMotor2": {
+        "message": "Motor 2 RPM input"
+    },
+    "motorsRpmSensorInput3": {
+        "message": "RPM input 3"
+    },
+    "motorsRpmSensorInput4": {
+        "message": "RPM input 4"
+    },
+    "motorsRpmSensorWaiting": {
+        "message": "Waiting for pulses – move a magnet past the sensor or turn the prop by hand"
+    },
+    "motorsRpmSensorWorking": {
+        "message": "Sensor is working – {{pulses}} pulses received"
+    },
+    "motorsRpmSensorLevel": {
+        "message": "Input level:"
+    },
+    "motorsRpmSensorHigh": {
+        "message": "High"
+    },
+    "motorsRpmSensorLow": {
+        "message": "Low"
+    },
+    "motorsRpmSensorReset": {
+        "message": "Reset"
+    },
+    "motorsRpmSensorSimulate": {
+        "message": "Hold to simulate magnet"
+    },
     "motorsMotorPoles1Long": {
         "message": "Motor #1 Pole Count"
     },
