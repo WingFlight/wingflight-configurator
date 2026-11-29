@@ -315,6 +315,13 @@
     },
     {
       "type": "branch",
+      "name": "feature-rpm-sensor-check",
+      "path": "./feature-rpm-sensor-check/",
+      "branch": "feature/rpm-sensor-check",
+      "date": "2026-11-29T12:36:33Z"
+    },
+    {
+      "type": "branch",
       "name": "feature-srxl2-motor2",
       "path": "./feature-srxl2-motor2/",
       "branch": "feature/srxl2-motor2",
