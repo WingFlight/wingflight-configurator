@@ -20,13 +20,14 @@
     },
     { key: "I", label: "profilesIntegral", help: "profilesIntegralHelp" },
     { key: "D", label: "profilesDerivative", help: "profilesDerivativeHelp" },
-    // Firmware floors F at 50 (PID_F_GAIN_MIN): MANUAL mode flies on the F-term
-    // alone, so F = 0 meant no surface movement in MANUAL.
+    // Firmware floors F at 5 (PID_F_GAIN_MIN). Light airframes with very large
+    // surfaces need F well below the old floor of 50. Firmware that still has
+    // the floor at 50 clamps lower values when it saves them.
     {
       key: "F",
       label: "profilesFeedforward",
       help: "profilesFeedforwardHelp",
-      min: 50,
+      min: 5,
     },
     { key: "B", label: "profilesBoost", help: "profilesBoostHelp" },
   ];
