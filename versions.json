@@ -199,7 +199,7 @@
       "name": "feature-4d",
       "path": "./feature-4d/",
       "branch": "feature/4d",
-      "date": "2026-12-05T15:32:47Z",
+      "date": "2026-12-06T14:24:40Z",
       "number": 224,
       "title": "[4D-Experimental] Bidirectional (4D) throttle in the Receiver and Motors tabs",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/224",
