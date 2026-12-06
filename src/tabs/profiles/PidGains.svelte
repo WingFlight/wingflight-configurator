@@ -20,14 +20,14 @@
     },
     { key: "I", label: "profilesIntegral", help: "profilesIntegralHelp" },
     { key: "D", label: "profilesDerivative", help: "profilesDerivativeHelp" },
-    // Firmware floors F at 5 (PID_F_GAIN_MIN). Light airframes with very large
-    // surfaces need F well below the old floor of 50. Firmware that still has
-    // the floor at 50 clamps lower values when it saves them.
+    // F can be 0 (feedforward off): light airframes with very large surfaces
+    // need F well below the old floor of 50. Firmware that still has a floor
+    // (PID_F_GAIN_MIN) clamps lower values when it saves them.
     {
       key: "F",
       label: "profilesFeedforward",
       help: "profilesFeedforwardHelp",
-      min: 5,
+      min: 0,
     },
     { key: "B", label: "profilesBoost", help: "profilesBoostHelp" },
   ];
