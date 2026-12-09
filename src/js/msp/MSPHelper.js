@@ -11,6 +11,7 @@ import {
 } from "@/js/RxInputBackup.js";
 import semver from "semver";
 import { cleanServoName } from "@/js/ServoNames.js";
+import { selectVirtualBatteryProfile } from "@/js/virtual_fc.js";
 import { API_VERSION_22_3, API_VERSION_22_5 } from "@/js/configurator.svelte.js";
 
 // Used for LED_STRIP
@@ -3895,7 +3896,7 @@ MspHelper.prototype.requestRpmFilterBanks = async function()
 MspHelper.prototype.setBatteryProfile = async function(index)
 {
     if (CONFIGURATOR.virtualMode) {
-        FC.BATTERY_STATE.batteryProfile = index;
+        selectVirtualBatteryProfile(index);
     } else {
         const buffer = [index];
         await MSP.promise(MSPCodes.MSP_SET_BATTERY_PROFILE, buffer);

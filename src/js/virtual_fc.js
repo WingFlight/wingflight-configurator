@@ -17,8 +17,37 @@ let virtualEscManufacturerId = null;
 // reverted to the values the form first loaded.
 const virtualEscBuffers = new Map();
 
+// Resting voltage of the virtual pack's cells, between the profiles' warning and full voltage
+const VIRTUAL_CELL_VOLTAGE = 3.9;
+
 export function setVirtualEscManufacturer(id) {
   virtualEscManufacturerId = id;
+}
+
+// Battery profile switch, as the firmware does it: the legacy battery fields report the
+// active profile, and the pack the FC sees follows its cell count and capacity.
+export function selectVirtualBatteryProfile(index) {
+  const config = FC.BATTERY_CONFIG;
+  const state = FC.BATTERY_STATE;
+  state.batteryProfile = index;
+
+  config.capacity = config.capacities[index];
+  if (config.hasProfileCells) {
+    config.cellCount = config.cellCounts[index];
+    config.vbatmincellvoltage = config.vbatmincellvoltages[index];
+    config.vbatmaxcellvoltage = config.vbatmaxcellvoltages[index];
+    config.vbatfullcellvoltage = config.vbatfullcellvoltages[index];
+    config.vbatwarningcellvoltage = config.vbatwarningcellvoltages[index];
+  }
+
+  const cells = config.hasProfileCells ? config.cellCounts[index] : 0;
+  const capacity = config.capacities[index];
+  state.cellCount = cells;
+  state.capacity = capacity;
+  state.voltage = Math.round(cells * VIRTUAL_CELL_VOLTAGE * 100) / 100;
+  state.chargeLevel = capacity
+    ? Math.max(0, Math.round((100 * (capacity - state.mAhDrawn)) / capacity))
+    : 0;
 }
 
 function currentVirtualEscBuffer() {
@@ -935,10 +964,11 @@ export function applyVirtualConfig() {
     vbatmincellvoltage: 1,
     vbatmaxcellvoltage: 4,
     vbatwarningcellvoltage: 3,
-    capacity: 10000,
     voltageMeterSource: 2, // ESC, the firmware default
     currentMeterSource: 2, // ESC, the firmware default
     hasProfileCells: true,
+    // Two packs set up (a 3S and a 4S), the other profiles left at the firmware default of 0
+    capacities: [2200, 3300, 0, 0, 0, 0],
     cellCounts: [3, 4, 0, 0, 0, 0],
     vbatmincellvoltages: [1, 1, 1, 1, 1, 1],
     vbatmaxcellvoltages: [4, 4, 4, 4, 4, 4],
@@ -955,11 +985,11 @@ export function applyVirtualConfig() {
   });
 
   Object.assign(FC.BATTERY_STATE, {
-    cellCount: 10,
-    voltage: 20,
     mAhDrawn: 1000,
     amperage: 3,
   });
+  // Cells, capacity, voltage and charge level follow the active profile
+  selectVirtualBatteryProfile(0);
 
   // Gyro
   FC.FEATURE_CONFIG.features.DYN_NOTCH = true;
