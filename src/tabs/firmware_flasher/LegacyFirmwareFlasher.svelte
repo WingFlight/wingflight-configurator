@@ -13,8 +13,7 @@
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { insertBoardConfig } from "@/js/param/flash_config.js";
-  import { defaultSources, cacheManifest } from "@/js/param/session.js";
+  import { ConfigInserter } from "@/js/ConfigInserter.js";
   import { FirmwareCache } from "@/js/FirmwareCache.js";
   import { downloadFirmware } from "@/js/FirmwareDownload.js";
   import * as github from "@/js/GitHubApi.js";
@@ -687,27 +686,7 @@
     }
   }
 
-  function escapeHtml(text) {
-    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  // See FirmwareFlasher.svelte: where the hex's manifest may be found.
-  function manifestSources(buildId) {
-    const hexUrl = localFirmwareLoaded ? null : releaseInfo?.fileUrl;
-    return defaultSources(
-      { buildId },
-      {
-        fetchRelease: hexUrl
-          ? async () => {
-              const response = await fetch(hexUrl.replace(/\.hex$/, "_manifest.json"));
-              return response.ok ? response.json() : null;
-            }
-          : undefined,
-      },
-    );
-  }
-
-  async function onClickFlash() {
+  function onClickFlash() {
     if (GUI.connect_lock) return;
     if (!parsedHex) {
       flashState.message = $i18n.t("firmwareFlasherFirmwareNotLoaded");
@@ -717,11 +696,8 @@
 
     try {
       if (unifiedTarget.config && !parsedHex.configInserted) {
-        const { inserted } = await insertBoardConfig(parsedHex, unifiedTarget.config, {
-          sources: manifestSources,
-          onManifest: (raw) => cacheManifest(raw),
-        });
-        if (inserted) {
+        const configInserter = new ConfigInserter();
+        if (configInserter.insertConfig(parsedHex, unifiedTarget.config)) {
           parsedHex.configInserted = true;
         } else {
           console.log("Firmware does not support custom defaults.");
@@ -733,8 +709,6 @@
       GUI.saveDefaultTab("status");
     } catch (e) {
       console.log(`Flashing failed: ${e.message}`);
-      // Rendered as HTML, and a compile error quotes the config line it refused.
-      setFlashingMessage(escapeHtml(e.message), FLASH_MESSAGE_TYPES.INVALID);
     }
   }
 
