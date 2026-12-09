@@ -255,17 +255,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-goosky-esc",
-      "path": "./feature-goosky-esc/",
-      "branch": "feature/goosky-esc",
-      "date": "2026-11-29T12:36:30Z",
-      "number": 247,
-      "title": "Add Goosky to the ESC telemetry protocols",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/247",
-      "draft": true
-    },
-    {
-      "type": "branch",
       "name": "feature-gps-arm-without-fix",
       "path": "./feature-gps-arm-without-fix/"
     },
