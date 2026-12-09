@@ -1,3 +1,12 @@
+# 0.0.45
+
+Use with the 0.0.45 firmware (MSP API 22.16); the 0.0.43 and 0.0.44 firmware works too.
+Add a Stick center card to the Setup Wizard's Receiver step: Detect averages the centered sticks and sets rc_center, refuses when a stick moves, and names the axis whose trim is off.
+Add Goosky to the ESC telemetry protocols, and a Goosky entry in ESC Programming (the AM32 module under Goosky's name).
+Show 980us as the Motor Off default, as in the 0.0.45 firmware.
+Give the Virtual FC per-profile battery capacities and a pack state that follows the active profile.
+Fix the web Configurator and PR previews not deploying since 25 Nov.
+
 # 0.0.44
 
 Version bump for release alignment; no configurator-relevant changes this cycle.
