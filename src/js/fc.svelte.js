@@ -97,6 +97,7 @@ class FlightController {
   // Saved per-servo trim in us (MSP_SERVO_TRIM, appended after the live trim; null when
   // the FC does not have it). Added at the output on top of the center, never changing it.
   SERVO_SAVED_TRIM = $state();
+  SERVO_NAMES = $state();
   SERVO_CURVES = $state();
   SERVO_DATA = $state();
   SERVO_OVERRIDE = $state();
@@ -226,12 +227,13 @@ class FlightController {
 
     this.MIXER_CONFIG = {
       model_type:                 0,
-      bus_servo_clone_pwm:        1,
-      // API 22.5: bus output channel counts (sbus_out_channels,
-      // fbus_master_channels) and the count the configured bus output drives
+      // Bus output channel counts (sbus_out_channels, fbus_master_channels)
+      // and the count the configured bus output drives
       sbus_out_channels:          16,
       fbus_master_channels:       24,
       bus_servo_output_count:     0,
+      // Update rate of every PWM servo output, Hz (servo_pwm_rate)
+      servo_pwm_rate:             50,
     };
 
     this.MIXER_INPUTS =             [];
@@ -293,6 +295,9 @@ class FlightController {
     this.SERIAL_STATUS = null;
     this.FBUS_MASTER_CONFIG = {
       forwardedSensors:            [],
+      // Port wiring; null until read, and on firmware that doesn't send it
+      pinSwap:                     null,
+      inverted:                    null,
     };
     // MSP2_WING_SRXL2_ESC_CONFIG: throttle_rate_hz, telem_interval_frames, motor2_channel.
     // Null until read, and on firmware without the message.
@@ -360,6 +365,7 @@ class FlightController {
     this.SERVO_RUNTIME_TRIM =       null;
     this.SERVO_TIMING =             null;
     this.SERVO_SAVED_TRIM =         null;
+    this.SERVO_NAMES =              null;
     this.SERVO_CURVES =             [];
 
     this.SERIAL_CONFIG = {

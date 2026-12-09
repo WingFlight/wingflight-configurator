@@ -7,6 +7,7 @@
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { Mixer } from "@/js/Mixer.js";
+  import { loadServoNames, withServoName } from "@/js/ServoNames.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
   import { bit_check, reinitialiseConnection } from "@/js/serial_backend";
@@ -22,6 +23,7 @@
   } from "./surfaces.js";
   import StepSensors from "./StepSensors.svelte";
   import StepReceiver from "./StepReceiver.svelte";
+  import StepBusOutput from "./StepBusOutput.svelte";
   import StepAirframe from "./StepAirframe.svelte";
   import StepServoType from "./StepServoType.svelte";
   import StepMotor from "./StepMotor.svelte";
@@ -44,6 +46,9 @@
     { key: "sensors", component: StepSensors },
     // Before anything that uses the sticks or the PASSTHROUGH switch.
     { key: "receiver", component: StepReceiver },
+    // Optional. Before the airframe, because a bus output is what gives the
+    // model more servos than the board has pins for.
+    { key: "busOutput", component: StepBusOutput },
     { key: "airframe", component: StepAirframe },
     { key: "servoType", component: StepServoType },
     { key: "motor", component: StepMotor },
@@ -66,7 +71,8 @@
   const HELD_INPUTS = [...AXES.map((a) => a.input), FLAP_INPUT];
 
   const STEP_STORAGE_KEY = "setupWizardStep";
-  const PWM_SERVO_SLOTS = 8;
+  // MAX_SUPPORTED_SERVOS in the firmware
+  const SERVO_SLOTS = 24;
   const SERVO_OVERRIDE_OFF = 2001;
 
   let loading = $state(true);
@@ -103,21 +109,16 @@
     }
   }
 
-  // PWM servos only: mixer output N drives FC.SERVO_CONFIG[N - 1] and servo
-  // override N - 1 directly. Bus servos use a different index scheme and are
-  // left to the Servos tab.
+  // The servos in use, on a PWM output, a bus channel or both: mixer output
+  // N drives FC.SERVO_CONFIG[N - 1] and servo override N - 1 directly.
   let servoCount = $derived(
-    Math.min(
-      FC.CONFIG.servoCount ?? 0,
-      PWM_SERVO_SLOTS,
-      FC.SERVO_CONFIG.length,
-    ),
+    Math.min(FC.CONFIG.servoCount ?? 0, SERVO_SLOTS, FC.SERVO_CONFIG.length),
   );
 
   let surfaces = $derived(surfacesFromRules(FC.MIXER_RULES, servoCount));
   // Mixed servos the board has no output for, which the wizard can't show.
   let missingServos = $derived(
-    servosPastCount(FC.MIXER_RULES, servoCount, PWM_SERVO_SLOTS),
+    servosPastCount(FC.MIXER_RULES, servoCount, SERVO_SLOTS),
   );
 
   let axisGains = $derived(axisGainsFromInputs(FC.MIXER_INPUTS));
@@ -163,6 +164,10 @@
     await MSP.promise(MSPCodes.MSP_MIXER_RULES);
     await MSP.promise(MSPCodes.MSP_MIXER_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
+    // Servo names, shown with the surfaces
+    await loadServoNames();
+    // Saved trims take travel from one side (see servoStickConfig()).
+    await MSP.promise(MSPCodes.MSP_SERVO_TRIM);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
 
@@ -255,7 +260,9 @@
       }
     }
     for (let i = 0; i < servoCount; i++) {
-      if (FC.SERVO_OVERRIDE[i] !== SERVO_OVERRIDE_OFF) {
+      // Not read yet for a servo the override list hasn't reached.
+      const override = FC.SERVO_OVERRIDE[i];
+      if (override !== undefined && override !== SERVO_OVERRIDE_OFF) {
         mspHelper.sendServoOverride(i, undefined, OVERRIDE_TIMEOUT_MS);
       }
     }
@@ -387,6 +394,12 @@
 
   function sendServo(servo) {
     mspHelper.sendServoConfig(servo);
+    pending = true;
+  }
+
+  // The PWM update rate of every servo output (FC.MIXER_CONFIG.servo_pwm_rate).
+  function sendPwmRate() {
+    mspHelper.sendMixerConfig();
     pending = true;
   }
 
@@ -525,6 +538,7 @@
     probeServo,
     releaseProbe,
     sendServo,
+    sendPwmRate,
     axisGainPercent,
     setAxisGainPercent,
     invertAxis,
@@ -542,10 +556,11 @@
       leaveFn = fn;
     },
     surfaceLabel(surface) {
-      return $i18n.t("setupWizardSurfaceLabel", {
+      const label = $i18n.t("setupWizardSurfaceLabel", {
         1: surface.servo + 1,
         2: $i18n.t(`setupWizardSurface_${surface.kind}`),
       });
+      return withServoName(label, surface.servo);
     },
   });
 

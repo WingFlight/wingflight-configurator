@@ -10,6 +10,8 @@ import {
     writeRxInputBackupConfig,
 } from "@/js/RxInputBackup.js";
 import semver from "semver";
+import { cleanServoName } from "@/js/ServoNames.js";
+import { selectVirtualBatteryProfile } from "@/js/virtual_fc.js";
 import { API_VERSION_22_3, API_VERSION_22_5 } from "@/js/configurator.svelte.js";
 
 // Used for LED_STRIP
@@ -779,6 +781,11 @@ MspHelper.prototype.process_data = function(dataHandler) {
                     forwardedSensors.push(data.readU8());
                 }
                 FC.FBUS_MASTER_CONFIG.forwardedSensors = forwardedSensors;
+                // Payload version 2: the port wiring (fbus_master_pinswap,
+                // fbus_master_inverted). Null on firmware without it.
+                const hasWiring = data.remaining() >= 2;
+                FC.FBUS_MASTER_CONFIG.pinSwap = hasWiring ? data.readU8() !== 0 : null;
+                FC.FBUS_MASTER_CONFIG.inverted = hasWiring ? data.readU8() !== 0 : null;
                 break;
             }
 
@@ -993,15 +1000,15 @@ MspHelper.prototype.process_data = function(dataHandler) {
             case MSPCodes.MSP_SERVO_CONFIGURATIONS: {
                 FC.SERVO_CONFIG = []; // empty the array as new data is coming in
                 const servoConfigurationCount = data.readU8();
-                if (data.byteLength == 1 + servoConfigurationCount * 16) {
-                    for (let i = 1; i < data.byteLength; i += 16) {
+                // Seven U16 per servo
+                if (data.byteLength == 1 + servoConfigurationCount * 14) {
+                    for (let i = 1; i < data.byteLength; i += 14) {
                         const arr = {
                             'mid':       data.readU16(),
                             'min':       data.read16(),
                             'max':       data.read16(),
                             'rneg':      data.read16(),
                             'rpos':      data.read16(),
-                            'rate':      data.read16(),
                             'speed':     data.readU16(),
                             'flags':     data.read16()
                         };
@@ -1199,13 +1206,17 @@ MspHelper.prototype.process_data = function(dataHandler) {
 
             case MSPCodes.MSP_MIXER_CONFIG: {
                 FC.MIXER_CONFIG.model_type = data.readU8();
-                FC.MIXER_CONFIG.bus_servo_clone_pwm = data.readU8();
+                data.readU8(); // was bus_servo_clone_pwm
                 // API 22.5: SBUS and F.Bus output channel counts, then the
                 // count the configured bus output drives
                 if (data.byteLength >= 5) {
                     FC.MIXER_CONFIG.sbus_out_channels = data.readU8();
                     FC.MIXER_CONFIG.fbus_master_channels = data.readU8();
                     FC.MIXER_CONFIG.bus_servo_output_count = data.readU8();
+                }
+                // API 22.16: update rate of every PWM servo output, Hz
+                if (data.byteLength >= 7) {
+                    FC.MIXER_CONFIG.servo_pwm_rate = data.readU16();
                 }
                 break;
             }
@@ -1825,6 +1836,26 @@ MspHelper.prototype.process_data = function(dataHandler) {
                 break;
             }
 
+            case MSPCodes.MSP2_WING_SERVO_NAMES: {
+                // U8 servo count, U8 name length, then that many zero-padded
+                // ASCII bytes per servo. Firmware without servo names answers
+                // unsupported, which leaves FC.SERVO_NAMES null.
+                FC.SERVO_NAMES = [];
+                const nameCount = data.readU8();
+                const nameLength = data.readU8();
+                for (let i = 0; i < nameCount; i++) {
+                    let name = '';
+                    for (let j = 0; j < nameLength; j++) {
+                        const c = data.readU8();
+                        if (c !== 0) {
+                            name += String.fromCharCode(c);
+                        }
+                    }
+                    FC.SERVO_NAMES.push(name);
+                }
+                break;
+            }
+
             case MSPCodes.MSP2_WING_SERVO_TIMING: {
                 // Per PWM servo: the rate it really runs at (Hz) and the first
                 // servo on its hardware timer. Servos sharing a timer run at
@@ -2190,6 +2221,7 @@ MspHelper.prototype.process_data = function(dataHandler) {
             case MSPCodes.MSP2_WING_SET_MODE_OVERRIDE:
             case MSPCodes.MSP2_WING_SET_SERVO_PROBE:
             case MSPCodes.MSP2_WING_SET_SERVO_TRIM:
+            case MSPCodes.MSP2_WING_SET_SERVO_NAME:
                 break;
             case MSPCodes.MSP_SET_RC_CONFIG: {
                 console.log('RC controls settings saved');
@@ -2374,10 +2406,11 @@ MspHelper.prototype.crunch = function(code) {
 
         case MSPCodes.MSP_SET_MIXER_CONFIG: {
             buffer.push8(FC.MIXER_CONFIG.model_type);
-            buffer.push8(FC.MIXER_CONFIG.bus_servo_clone_pwm);
+            buffer.push8(0); // was bus_servo_clone_pwm
             if (semver.gte(FC.CONFIG.apiVersion, API_VERSION_22_5)) {
                 buffer.push8(FC.MIXER_CONFIG.sbus_out_channels);
                 buffer.push8(FC.MIXER_CONFIG.fbus_master_channels);
+                buffer.push16(FC.MIXER_CONFIG.servo_pwm_rate);
             }
             break;
         }
@@ -2555,6 +2588,11 @@ MspHelper.prototype.crunch = function(code) {
             // matches FBUS_MASTER_MAX_FORWARDED_SENSORS in pg/fbus_master.h
             for (let i = 0; i < 8; i++) {
                 buffer.push8(FC.FBUS_MASTER_CONFIG.forwardedSensors[i] ?? 0xFF);
+            }
+            // Port wiring, only to firmware that reported it
+            if (FC.FBUS_MASTER_CONFIG.pinSwap !== null && FC.FBUS_MASTER_CONFIG.inverted !== null) {
+                buffer.push8(Number(FC.FBUS_MASTER_CONFIG.pinSwap))
+                    .push8(Number(FC.FBUS_MASTER_CONFIG.inverted));
             }
             break;
         }
@@ -3210,7 +3248,6 @@ MspHelper.prototype.sendServoConfig = function(servoIndex, onCompleteCallback)
           .push16(CONFIG.max)
           .push16(CONFIG.rneg)
           .push16(CONFIG.rpos)
-          .push16(CONFIG.rate)
           .push16(CONFIG.speed)
           .push16(CONFIG.flags);
 
@@ -3477,6 +3514,21 @@ MspHelper.prototype.sendServoTrim = function(servoIndex)
           .push16(FC.SERVO_SAVED_TRIM[servoIndex]);
 
     return MSP.promise(MSPCodes.MSP2_WING_SET_SERVO_TRIM, buffer);
+};
+
+// Sets the name of servo `servoIndex` from FC.SERVO_NAMES (empty clears it).
+// Saved to EEPROM with the rest of the config.
+MspHelper.prototype.sendServoName = function(servoIndex)
+{
+    const buffer = [];
+    const name = cleanServoName(FC.SERVO_NAMES[servoIndex]);
+
+    buffer.push8(servoIndex);
+    for (let i = 0; i < name.length; i++) {
+        buffer.push8(name.charCodeAt(i));
+    }
+
+    return MSP.promise(MSPCodes.MSP2_WING_SET_SERVO_NAME, buffer);
 };
 
 // Holds PWM servo `servo` at Mid + offsetUs, ignoring its Min/Max limits,
@@ -3846,7 +3898,7 @@ MspHelper.prototype.requestRpmFilterBanks = async function()
 MspHelper.prototype.setBatteryProfile = async function(index)
 {
     if (CONFIGURATOR.virtualMode) {
-        FC.BATTERY_STATE.batteryProfile = index;
+        selectVirtualBatteryProfile(index);
     } else {
         const buffer = [index];
         await MSP.promise(MSPCodes.MSP_SET_BATTERY_PROFILE, buffer);

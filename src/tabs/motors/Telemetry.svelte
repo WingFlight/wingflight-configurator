@@ -131,8 +131,10 @@
             bind:value={FC.ESC_SENSOR_CONFIG.protocol}
             disabled={motorState.srxl2PortAssigned}
           >
-            {#each motorState.telemetryProtocols as proto, index (proto)}
-              <option value={index}>{proto}</option>
+            {#each motorState.telemetryProtocols as proto, index (index)}
+              {#if proto}
+                <option value={index}>{proto}</option>
+              {/if}
             {/each}
           </select>
         </Field>
@@ -160,7 +162,9 @@
       </SubSection>
     </div>
   {/if}
-  {#if motorState.telemEnabled && motorState.hasTelemPort}
+  <!-- F.BUS ESC telemetry arrives on the FBUS master port, so this module's
+       half duplex / pin swap never apply (escSensorInit() opens no port). -->
+  {#if motorState.telemEnabled && motorState.hasTelemPort && selectedProtocolName !== "FrSky F.BUS"}
     <div transition:slide>
       <SubSection label="motorsSectionSignaling" actions={wiringDetectActions}>
         <Field

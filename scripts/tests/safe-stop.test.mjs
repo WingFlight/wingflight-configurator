@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { encodeRequest, safeStopGroups } from '../../src/js/msp/safe_stop.js';
+import { encodeRequest, safeStopGroups, SERVO_COUNT } from '../../src/js/msp/safe_stop.js';
 
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 
@@ -38,13 +38,15 @@ test('stops motors and releases every override', () => {
         assert.ok(all.includes(hex(encodeRequest(195, [i, 0, 0]))), `motor ${i} off`);
     }
     assert.ok(all.includes('244d3c02c4d10710'), 'all servo overrides off');
-    for (let i = 0; i < 32; i++) {
+    // MAX_SUPPORTED_SERVOS: 24 since MSP API 22.16, the oldest the configurator connects to
+    assert.equal(SERVO_COUNT, 24);
+    for (let i = 0; i < SERVO_COUNT; i++) {
         assert.ok(all.includes(hex(encodeRequest(193, [i, 0xd1, 0x07]))), `servo ${i} off`);
     }
     for (let i = 1; i < 36; i++) {
         assert.ok(all.includes(hex(encodeRequest(191, [i, 0xc5, 0x09]))), `mixer input ${i} off`);
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < SERVO_COUNT; i++) {
         assert.ok(all.includes(hex(encodeRequest(0x5f1c, [i, 0, 0, 0, 0]))), `servo probe ${i} cleared`);
     }
     assert.ok(all.includes('24583c001b5f030000000081'), 'mode override cleared');

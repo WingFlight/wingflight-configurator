@@ -259,6 +259,10 @@ export const MSPCodes = {
     MSP2_WING_SERIAL_STATUS:          0x5F34,
     MSP2_WING_SRXL2_ESC_CONFIG:       0x5F35,
     MSP2_WING_SET_SRXL2_ESC_CONFIG:   0x5F36,
+    MSP2_WING_FBUS_MASTER_TRIAL:      0x5F37,
+    // Servo names. 0x5F38-0x5F39 are taken on an open firmware branch.
+    MSP2_WING_SERVO_NAMES:            0x5F3A,
+    MSP2_WING_SET_SERVO_NAME:         0x5F3B,
 
     // Generic parameter addressing. These reach configuration by
     // (pgn, offset, length) against the firmware's parameter group registry

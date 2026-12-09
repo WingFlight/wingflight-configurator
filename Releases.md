@@ -1,3 +1,33 @@
+# 0.0.44
+
+Version bump for release alignment; no configurator-relevant changes this cycle.
+
+# 0.0.43
+
+Use with the 0.0.43 firmware (MSP API 22.16); the 0.0.42 firmware works too, without servo names and F.Bus wiring detection.
+Add servo names: a Name column on the Servos tab, and each servo's name on the Mixer tab, in Servo Override and Balance, and in the Setup Wizard. The mixer wizards and the Setup Wizard's Airframe step name the servos they assign (L AIL, ELEV, RUDDER...). Hidden on firmware without names.
+Add a Balance servos section to the Servos tab, like Ethos Balance channels: up to four servos on one surface, each servo's balance curve graphed, with hold at a point, nudging, 2/5/9 points per curve and a sweep.
+Add a Servo bus step to the Setup Wizard for F.Bus and SBUS output: the port, the protocol and the channel count, how many F.Bus devices answer, and Detect wiring with the 0.0.43 firmware.
+Add PWM ESC calibration and a spin test per motor to the Setup Wizard's Motor step.
+Add the SRXL2 ESC port to the Setup Wizard's Motor step: choosing SRXL2 asks which serial port the ESC is plugged into and sets it up. The Motors tab no longer saves SRXL2 without an SRXL2 ESC port, and says how Castle Link is wired.
+Add radio setup guides, with Ethos screenshots, to the Setup Wizard's gain knob and mode switch steps.
+Add handing control back and forth in remote support: the pilot can take control and give it back, the supporter can hand it over or ask for it back, and requests show as cards with a chime.
+Change a mixer rule started from the blank row to start at weight 1000, as Add Rule does, instead of 0.
+Change the Motors tab to hide ESC half duplex and pin swap when ESC telemetry is F.BUS, where they have no effect.
+Fix a save during a Setup Wizard wiring trial storing the wiring under trial, an edit made while a save ran being lost, and a protocol change during ESC calibration leaving full throttle held.
+
+# 0.0.42
+
+Support the 0.0.42 firmware (MSP API 22.16), which is now required; older firmware is refused.
+Rework the Servos tab for the firmware's 24 servos: one table for PWM and bus servos, with a note saying which servos are on the bus. The clone switch and the per-servo Rate column are gone; one PWM update rate (Standard 50Hz or High speed 333Hz) replaces them.
+Change the servo limits to the firmware's: center 1000 to 2000, signal 880 to 2159, Min up to 0 and Max from 0. The Servos tab no longer warns about wide or narrow Min/Max or an unusual Scale, which the setup wizard sets on purpose.
+Change the setup wizard to cover every servo in use and to set the one PWM rate; the narrow-band servo type is removed. Its Throws and Travel check steps measure against the travel the output can really use at the current center, with the saved trim counted, and show a side with no travel as clipping.
+Change restoring a backup made before 0.0.42 to leave out the lines for servo 9 and above, which meant a different servo then, and to log how many were left out.
+Change the SRXL2 Motor 2 Channel choices to Off and 2 to 32, following the firmware.
+Add a note on the GPS and GPS Navigation tabs when the GPS provider can't navigate (NMEA, FBUS or CRSF).
+Fix the Thrust Vector tab staying on the old profile when a switch changes the TV profile.
+Add the FBUS debug mode name.
+
 # 0.0.41
 
 Support the 0.0.41 firmware (MSP API 22.15).

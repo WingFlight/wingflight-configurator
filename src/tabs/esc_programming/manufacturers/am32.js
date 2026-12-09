@@ -230,7 +230,7 @@ const am32 = {
     name: "AM32",
     group: "bridged",
     signature: 0xC2,
-    escSensorProtocolIds: [1],
+    escSensorProtocolIds: [1, 16],
     fields,
     pages,
     parseRead,

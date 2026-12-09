@@ -2,13 +2,8 @@ import { FC } from "@/js/fc.svelte.js";
 import { GainCurve } from "@/js/GainCurve.js";
 import { MixerCurve } from "@/js/MixerCurve.js";
 import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
-import { Mixer } from "@/js/Mixer.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
-import {
-  clampServoConfig,
-  servoTrimLimit,
-  servoUsableTravel,
-} from "@/js/servoLimits.js";
+import { clampServoConfig, servoTrimLimit } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
 
 // MSP_SELECT_SETTING's index offset for "select rate profile N" (see Rates.svelte)
@@ -22,8 +17,37 @@ let virtualEscManufacturerId = null;
 // reverted to the values the form first loaded.
 const virtualEscBuffers = new Map();
 
+// Resting voltage of the virtual pack's cells, between the profiles' warning and full voltage
+const VIRTUAL_CELL_VOLTAGE = 3.9;
+
 export function setVirtualEscManufacturer(id) {
   virtualEscManufacturerId = id;
+}
+
+// Battery profile switch, as the firmware does it: the legacy battery fields report the
+// active profile, and the pack the FC sees follows its cell count and capacity.
+export function selectVirtualBatteryProfile(index) {
+  const config = FC.BATTERY_CONFIG;
+  const state = FC.BATTERY_STATE;
+  state.batteryProfile = index;
+
+  config.capacity = config.capacities[index];
+  if (config.hasProfileCells) {
+    config.cellCount = config.cellCounts[index];
+    config.vbatmincellvoltage = config.vbatmincellvoltages[index];
+    config.vbatmaxcellvoltage = config.vbatmaxcellvoltages[index];
+    config.vbatfullcellvoltage = config.vbatfullcellvoltages[index];
+    config.vbatwarningcellvoltage = config.vbatwarningcellvoltages[index];
+  }
+
+  const cells = config.hasProfileCells ? config.cellCounts[index] : 0;
+  const capacity = config.capacities[index];
+  state.cellCount = cells;
+  state.capacity = capacity;
+  state.voltage = Math.round(cells * VIRTUAL_CELL_VOLTAGE * 100) / 100;
+  state.chargeLevel = capacity
+    ? Math.max(0, Math.round((100 * (capacity - state.mAhDrawn)) / capacity))
+    : 0;
 }
 
 function currentVirtualEscBuffer() {
@@ -354,30 +378,44 @@ function encodeServoTrim() {
   return Uint8Array.from(buffer);
 }
 
+// Servo names (pg/servo_name.h), kept here rather than in FC: the Servos tab
+// clears FC.SERVO_NAMES before asking for them. Named like the default mixer's
+// four surfaces; a real FC starts with none.
+const VIRTUAL_SERVO_COUNT = 24;
+const SERVO_NAME_BYTES = 8;
+const virtualServoNames = ["L AIL", "R AIL", "ELEV", "RUDDER"].concat(
+  Array(VIRTUAL_SERVO_COUNT - 4).fill(""),
+);
+
+// MSP2_WING_SERVO_NAMES: count, name length, then each name zero-padded
+function encodeServoNames() {
+  const buffer = [];
+  buffer.push8(VIRTUAL_SERVO_COUNT);
+  buffer.push8(SERVO_NAME_BYTES);
+  for (const name of virtualServoNames) {
+    for (let i = 0; i < SERVO_NAME_BYTES; i++) {
+      buffer.push8(i < name.length ? name.charCodeAt(i) : 0);
+    }
+  }
+  return Uint8Array.from(buffer);
+}
+
 // Hardware timer of each virtual PWM servo: S1-S3 share one, as on many
 // boards, and S4 has its own.
 const VIRTUAL_SERVO_TIMERS = [0, 0, 0, 1];
 
 // MSP2_WING_SERVO_TIMING: count, then per PWM servo the rate it runs at and
-// the first servo on its timer. Like servoInit() (flight/servos.c), a servo
-// runs at the lowest rate on its timer, capped by each one's longest pulse.
-// The FC works this out at boot; here it follows the config at once.
+// the first servo on its timer. Every PWM output runs at the one rate
+// (servo_pwm_rate). The FC sets it at boot; here it follows the config at
+// once.
 function encodeServoTiming() {
   const count = Math.min(FC.CONFIG.servoCount, VIRTUAL_SERVO_TIMERS.length);
+  const rate = Math.min(Math.max(FC.MIXER_CONFIG.servo_pwm_rate, 25), 333);
   const buffer = [];
   buffer.push8(count);
   for (let i = 0; i < count; i++) {
-    let rate = FC.SERVO_CONFIG[i].rate;
-    let group = i;
-    for (let j = 0; j < count; j++) {
-      if (VIRTUAL_SERVO_TIMERS[j] !== VIRTUAL_SERVO_TIMERS[i]) continue;
-      group = Math.min(group, j);
-      const config = FC.SERVO_CONFIG[j];
-      const maxPulse = config.mid + servoUsableTravel(config, false).max;
-      rate = Math.min(rate, config.rate, Math.floor(950000 / maxPulse));
-    }
-    buffer.push16(Math.min(Math.max(rate, 25), 5000));
-    buffer.push8(group);
+    buffer.push16(rate);
+    buffer.push8(VIRTUAL_SERVO_TIMERS.indexOf(VIRTUAL_SERVO_TIMERS[i]));
   }
   return Uint8Array.from(buffer);
 }
@@ -403,6 +441,44 @@ const VIRTUAL_FBUS_SENSORS = [
 ];
 
 let virtualFbusClearedAt = Date.now();
+
+// MSP2_WING_FBUS_MASTER_TRIAL (firmware drivers/fbus_master.c): state, combo
+// index, combo count, pin swap, inverted, u16 valid frames, port open. The
+// virtual bus answers on the wiring already set, once it has been tried for
+// a second. States: 0 idle, 1 running, 2 success, 4 rejected.
+const VIRTUAL_TRIAL_MS = 1000;
+let virtualTrialStartedAt = null;
+let virtualTrialState = 0;
+
+function encodeFbusMasterTrial(requestData) {
+  const action = requestData?.[0] ?? 0;
+  const hasPort = FC.SERIAL_CONFIG.ports.some(
+    (port) => (port?.functionMask ?? 0) & (1 << 19),
+  );
+  if (action === 1) {
+    virtualTrialStartedAt = hasPort ? Date.now() : null;
+    virtualTrialState = hasPort ? 1 : 4;
+  } else if (action === 2) {
+    virtualTrialStartedAt = null;
+    virtualTrialState = 0;
+  }
+  const elapsed =
+    virtualTrialStartedAt === null ? 0 : Date.now() - virtualTrialStartedAt;
+  if (virtualTrialState === 1 && elapsed >= VIRTUAL_TRIAL_MS) {
+    virtualTrialState = 2;
+  }
+  const frames = virtualTrialState === 2 ? 3 : 0;
+  return Uint8Array.from([
+    virtualTrialState,
+    0,
+    4,
+    FC.FBUS_MASTER_CONFIG.pinSwap ? 1 : 0,
+    FC.FBUS_MASTER_CONFIG.inverted ? 1 : 0,
+    frames & 0xff,
+    frames >> 8,
+    hasPort ? 1 : 0,
+  ]);
+}
 
 // MSP2_WING_FBUS_SENSORS: count, then per sensor physical ID, source,
 // forwarded, packet count, name and app IDs.
@@ -595,13 +671,14 @@ export function getVirtualResponse(code, requestData) {
     case MSPCodes.MSP2_WING_SRXL2_ESC_CONFIG:
       return decodeVirtualReply(code, encodeSrxl2EscConfig());
     // Exactly four bytes, as msp.c requires: u16 rate, u8 interval, u8 channel.
+    // Motor 2 channel: 0 = off, 2..32 (channel 1 is motor 1), as the firmware.
     case MSPCodes.MSP2_WING_SET_SRXL2_ESC_CONFIG:
       if (requestData?.length === 4) {
         virtualSrxl2EscConfig.throttle_rate_hz =
           requestData[0] | (requestData[1] << 8);
         virtualSrxl2EscConfig.telem_interval_frames = requestData[2];
         virtualSrxl2EscConfig.motor2_channel =
-          requestData[3] < 32 ? requestData[3] : 0;
+          requestData[3] >= 2 && requestData[3] <= 32 ? requestData[3] : 0;
       }
       return undefined;
     case MSPCodes.MSP_SELECT_SETTING: {
@@ -661,7 +738,7 @@ export function getVirtualResponse(code, requestData) {
       const index = requestData[0];
       const config = FC.SERVO_CONFIG[index];
       if (config) {
-        clampServoConfig(config, isVirtualBusServo(index));
+        clampServoConfig(config);
       }
       return undefined;
     }
@@ -673,12 +750,29 @@ export function getVirtualResponse(code, requestData) {
       return decodeVirtualReply(code, encodeServoTrim());
     case MSPCodes.MSP2_WING_SERVO_TIMING:
       return decodeVirtualReply(code, encodeServoTiming());
+    case MSPCodes.MSP2_WING_SERVO_NAMES:
+      return decodeVirtualReply(code, encodeServoNames());
+    // Checked like the FC's setServoName(); the next MSP2_WING_SERVO_NAMES reads it back
+    case MSPCodes.MSP2_WING_SET_SERVO_NAME: {
+      const index = requestData[0];
+      const name = String.fromCharCode(...requestData.slice(1)).trim();
+      if (
+        index < VIRTUAL_SERVO_COUNT &&
+        name.length <= SERVO_NAME_BYTES &&
+        /^[\x20-\x7E]*$/.test(name)
+      ) {
+        virtualServoNames[index] = name;
+      }
+      return new Uint8Array(0);
+    }
     case MSPCodes.MSP2_WING_FBUS_SENSORS:
       return decodeVirtualReply(code, encodeFbusSensors());
     case MSPCodes.MSP2_WING_FBUS_SENSORS_STATUS:
       return decodeVirtualReply(code, encodeFbusSensorsStatus());
     case MSPCodes.MSP2_WING_SERIAL_STATUS:
       return decodeVirtualReply(code, encodeSerialStatus(requestData));
+    case MSPCodes.MSP2_WING_FBUS_MASTER_TRIAL:
+      return encodeFbusMasterTrial(requestData);
     // The sensors keep answering, so they show again at once with fresh counts
     case MSPCodes.MSP2_WING_CLEAR_FBUS_SENSORS:
       virtualFbusClearedAt = Date.now();
@@ -721,19 +815,6 @@ function applyVirtualModeOverride(permanentIds) {
   for (const index of virtualForcedModes) {
     FC.CONFIG.mode |= 1 << index;
   }
-}
-
-// Same PWM/bus split as the Servos tab: once SBUS or F.Bus output is on,
-// the last BUS_SERVO_CHANNELS entries of FC.SERVO_CONFIG are bus servos.
-function isVirtualBusServo(index) {
-  const busActive = FC.SERIAL_CONFIG.ports.some(
-    (port) =>
-      port.functions.includes("SBUS_OUT") ||
-      port.functions.includes("FBUS_OUT"),
-  );
-  return (
-    busActive && index >= FC.SERVO_CONFIG.length - Mixer.busServoChannels()
-  );
 }
 
 function getVirtualEscResponse(code, requestData) {
@@ -814,6 +895,9 @@ export function applyVirtualConfig() {
   FC.SERIAL_CONFIG.ports[2].functionMask = 1024; // ESC_SENSOR
   FC.SERIAL_CONFIG.ports[3].functionMask = 2; // GPS
 
+  // F.Bus master port wiring (pg/fbus_master.c defaults)
+  Object.assign(FC.FBUS_MASTER_CONFIG, { pinSwap: false, inverted: true });
+
   // GPS source (pg/gps.c defaults). With the GPS port above, GPS is active.
   Object.assign(FC.GPS_CONFIG, {
     provider: 0, // NMEA
@@ -880,10 +964,11 @@ export function applyVirtualConfig() {
     vbatmincellvoltage: 1,
     vbatmaxcellvoltage: 4,
     vbatwarningcellvoltage: 3,
-    capacity: 10000,
     voltageMeterSource: 2, // ESC, the firmware default
     currentMeterSource: 2, // ESC, the firmware default
     hasProfileCells: true,
+    // Two packs set up (a 3S and a 4S), the other profiles left at the firmware default of 0
+    capacities: [2200, 3300, 0, 0, 0, 0],
     cellCounts: [3, 4, 0, 0, 0, 0],
     vbatmincellvoltages: [1, 1, 1, 1, 1, 1],
     vbatmaxcellvoltages: [4, 4, 4, 4, 4, 4],
@@ -900,11 +985,11 @@ export function applyVirtualConfig() {
   });
 
   Object.assign(FC.BATTERY_STATE, {
-    cellCount: 10,
-    voltage: 20,
     mAhDrawn: 1000,
     amperage: 3,
   });
+  // Cells, capacity, voltage and charge level follow the active profile
+  selectVirtualBatteryProfile(0);
 
   // Gyro
   FC.FEATURE_CONFIG.features.DYN_NOTCH = true;
@@ -923,7 +1008,7 @@ export function applyVirtualConfig() {
   // Motors
   FC.MOTOR_DATA = new Array(8);
   Object.assign(FC.MOTOR_CONFIG, {
-    mincommand: 1000,
+    mincommand: 980,
     minthrottle: 1070,
     maxthrottle: 2000,
     motor_count_blheli: 2, // lets ESC2 (motor 2) be exercised in virtual mode
@@ -989,15 +1074,14 @@ export function applyVirtualConfig() {
     "RX_SET",
   ]);
 
-  FC.SERVO_CONFIG = new Array(26);
+  FC.SERVO_CONFIG = new Array(24);
   for (let i = 0; i < FC.SERVO_CONFIG.length; i++) {
     FC.SERVO_CONFIG[i] = {
       mid: 1500,
-      min: -700,
-      max: 700,
+      min: -600,
+      max: 600,
       rneg: 500,
       rpos: 500,
-      rate: 333,
       speed: 0,
       flags: 0,
     };

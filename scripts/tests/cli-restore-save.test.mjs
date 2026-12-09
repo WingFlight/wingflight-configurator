@@ -6,11 +6,18 @@ import { test } from 'node:test';
 // Exercise the real replayBackup()/endsWithSave() with the CLI engine stubbed
 // (cli_backup.js itself pulls in browser-only modules).
 const source = readFileSync(new URL('../../src/js/cli_backup.js', import.meta.url), 'utf8');
-const functions = ['endsWithSave', 'replayBackup'].map((name) => {
-    const match = source.match(new RegExp(`^(?:export )?(?:async )?function ${name}\\([^]*?\\n}`, 'm'));
-    assert.ok(match, name);
-    return match[0].replace('export ', '');
-}).join('\n');
+// replayBackup() first drops bus servo lines from backups made before MSP API
+// 22.16 (adaptBackupForServoList()), so that helper and its constants come too.
+const servoListConstants = source.match(/^const SERVO_LIST_API[^]*?\n\];/m);
+assert.ok(servoListConstants, 'servo list constants');
+const functions = [
+    servoListConstants[0],
+    ...['backupPredatesServoList', 'adaptBackupForServoList', 'endsWithSave', 'replayBackup'].map((name) => {
+        const match = source.match(new RegExp(`^(?:export )?(?:async )?function ${name}\\([^]*?\\n}`, 'm'));
+        assert.ok(match, name);
+        return match[0].replace('export ', '');
+    }),
+].join('\n');
 
 // Tail of a real `diff all` capture: the FC prints `save` and then its prompt.
 const capture = [
@@ -30,10 +37,13 @@ const capture = [
 function setup({ erroringLines = [] } = {}) {
     const sent = [];
     const context = {
-        SAVE_RETRY_ATTEMPTS: 2, CLI_IDLE_MS: 0, console: { log() {} },
+        SAVE_RETRY_ATTEMPTS: 2, CLI_IDLE_MS: 0, console: { log() {}, warn() {} },
         CONFIGURATOR: { cliEngineValid: true },
         waitForIdle: async () => {},
+        logged: [],
+        i18n: { getMessage: (key, args) => `${key}:${args}` },
     };
+    context.GUI = { log: (message) => context.logged.push(message) };
     let batchError = false;
     const fc = (line) => {
         sent.push(line);
@@ -69,4 +79,29 @@ test('reports failure when the FC never reboots', async () => {
     context.cliEngine.sendLine = () => {};
     context.cliEngine.executeCommands = async () => {};
     assert.equal(await context.replayBackup(context.cliEngine, capture), false);
+});
+
+// Bus servos were S9-S32 before MSP API 22.16; those lines would now move the wrong servo.
+function withLines(apiVersion, lines) {
+    return capture
+        .replace('# version', `# version\r\n# MSP API: ${apiVersion}`)
+        .replace('defaults nosave', ['defaults nosave', ...lines].join('\r\n'));
+}
+
+test('a backup from before MSP API 22.16 is replayed without its bus servo lines', async () => {
+    const { context, sent } = setup();
+    const backup = withLines('22.15', ['servo 1 1500 1000 2000', 'servo 9 1500 1000 2000', 'set bus_servo_clone_pwm = ON']);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.ok(sent.includes('servo 1 1500 1000 2000'));
+    assert.ok(!sent.includes('servo 9 1500 1000 2000'));
+    assert.ok(!sent.includes('set bus_servo_clone_pwm = ON'));
+    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:2']);
+});
+
+test('a backup from MSP API 22.16 on is replayed as it is', async () => {
+    const { context, sent } = setup();
+    const backup = withLines('22.16', ['servo 9 1500 1000 2000']);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.ok(sent.includes('servo 9 1500 1000 2000'));
+    assert.deepEqual(context.logged, []);
 });
