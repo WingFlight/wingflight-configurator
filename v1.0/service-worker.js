@@ -10,7 +10,7 @@
 // only ever reads from its own cache.
 
 const CACHE_PREFIX = `wingflight-configurator@${self.registration.scope}@`;
-const CACHE_VERSION = `${CACHE_PREFIX}0.0.44-a4fe0d33`;
+const CACHE_VERSION = `${CACHE_PREFIX}0.0.45-1ce7d634`;
 const APP_SHELL = [
   "./",
   "./index.html",
