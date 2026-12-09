@@ -128,16 +128,15 @@ function seedServoAndRxfailDefaults(groups) {
     const servos = groupBySymbol("servoParams_SystemArray");
     if (servos) {
         const view = new DataView(groups.get(servos.pgn).buffer);
-        const { stride, count } = servos.fields[0];
+        const { stride, count, fields } = servos.fields[0];
+        const off = Object.fromEntries(fields.map((f) => [f.name, f.off]));
         for (let i = 0; i < count; i++) {
-            const bus = i > 7;
             const at = i * stride;
-            view.setUint16(at, 1500, true); //                   mid
-            view.setInt16(at + 2, bus ? -500 : -700, true); //    min
-            view.setInt16(at + 4, bus ? 500 : 700, true); //      max
-            view.setUint16(at + 6, bus ? 1000 : 500, true); //    rneg
-            view.setUint16(at + 8, bus ? 1000 : 500, true); //    rpos
-            view.setUint16(at + 10, 50, true); //                 rate
+            view.setUint16(at + off.mid, 1500, true);
+            view.setInt16(at + off.min, -600, true);
+            view.setInt16(at + off.max, 600, true);
+            view.setUint16(at + off.rneg, 500, true);
+            view.setUint16(at + off.rpos, 500, true);
         }
     }
 }
@@ -791,14 +790,16 @@ if (adc && timerGroup) {
     b.groups.get(servoConfig.pgn).set([0x19, 0x1a], tags.off); // two PWM servos on A09, A10
 
     // servo
-    check("servo lists the PWM servos in use",
-        (await c.execute("servo")) === "# PWM Servos\nservo 1 1500 -700 700 500 500 50 0 0\nservo 2 1500 -700 700 500 500 50 0 0",
+    check("servo lists the servos in use",
+        (await c.execute("servo")) === "servo 1 1500 -600 600 500 500 0 0\nservo 2 1500 -600 600 500 500 0 0",
         await c.execute("servo"));
-    check("servo sets all nine values",
-        (await c.execute("servo 2 1520 -600 600 400 450 100 10 1")) === "servo 2 1520 -600 600 400 450 100 10 1");
-    await throwsAsync("servo refuses a mid below the pulse minimum", () => c.execute("servo 2 20 -600 600 400 450 100 10 1"));
-    await throwsAsync("servo refuses min above max", () => c.execute("servo 2 1500 600 -600 400 450 100 10 1"));
-    await throwsAsync("servo refuses unknown flags", () => c.execute("servo 2 1500 -600 600 400 450 100 10 4"));
+    check("servo sets all eight values",
+        (await c.execute("servo 2 1520 -600 600 400 450 10 1")) === "servo 2 1520 -600 600 400 450 10 1");
+    check("servo takes an older nine-value line without its rate",
+        (await c.execute("servo 2 1520 -600 600 400 450 100 10 1")) === "servo 2 1520 -600 600 400 450 10 1");
+    await throwsAsync("servo refuses a center below the center minimum", () => c.execute("servo 2 900 -600 600 400 450 10 1"));
+    await throwsAsync("servo refuses min above max", () => c.execute("servo 2 1500 600 -600 400 450 10 1"));
+    await throwsAsync("servo refuses unknown flags", () => c.execute("servo 2 1500 -600 600 400 450 10 4"));
     await throwsAsync("servo refuses a short line", () => c.execute("servo 2 1500"));
     check("servo flags toggles by name", (await c.execute("servo flags 2 +GEO")) === "servo flags 2 +REV +GEO");
     check("servo flags lists every PWM servo",
@@ -813,7 +814,7 @@ if (adc && timerGroup) {
         check("servo trim limits the trim to a share of the scale",
             (await c.execute("servo trim 2 500")) === `servo trim 2 ${limit}`, await c.execute("servo trim"));
         check("servo trim limits a negative trim too", (await c.execute("servo trim 2 -500")) === `servo trim 2 -${limit}`);
-        check("servo trim lists the PWM servos in use", (await c.execute("servo trim")) === `servo trim 1 0\nservo trim 2 -${limit}`);
+        check("servo trim lists the servos in use", (await c.execute("servo trim")) === `servo trim 1 0\nservo trim 2 -${limit}`);
         await throwsAsync("servo trim refuses servo 0", () => c.execute("servo trim 0 10"));
         await throwsAsync("servo trim refuses a short line", () => c.execute("servo trim 2"));
         const diffed = (await c.diff("all")).split("\n");
@@ -826,20 +827,33 @@ if (adc && timerGroup) {
     // servo: the center limits the travel (servoTravelMin/Max)
     if (manifest.raw.cli.limits.busServoSignalMax !== undefined) {
         const L = manifest.raw.cli.limits;
-        const warned = (await c.execute("servo 1 2000 -700 700 500 500 50 0 0")).split("\n");
+        const warned = (await c.execute("servo 1 2000 -600 600 500 500 0 0")).split("\n");
         check("servo warns when the center limits max",
-            warned[0] === `###WARNING: servo 1 max 700 limited to ${L.servoPulseMax - 2000} by center 2000 (output max ${L.servoPulseMax} us)###` &&
-                warned.at(-1) === "servo 1 2000 -700 700 500 500 50 0 0", warned.join(" | "));
+            warned[0] === `###WARNING: servo 1 max 600 limited to ${L.busServoSignalMax - 2000} by center 2000 (output max ${L.busServoSignalMax} us)###` &&
+                warned.at(-1) === "servo 1 2000 -600 600 500 500 0 0", warned.join(" | "));
         check("servo says nothing when the travel fits",
-            (await c.execute("servo 1 1500 -700 700 500 500 50 0 0")) === "servo 1 1500 -700 700 500 500 50 0 0");
+            (await c.execute("servo 1 1500 -600 600 500 500 0 0")) === "servo 1 1500 -600 600 500 500 0 0");
     }
 
+    // servo name: up to eight printable characters, words joined with one space
+    if (groupBySymbol("servoNames_SystemArray")) {
+        check("servo name sets a name", (await c.execute("servo name 2 L  ail")) === "servo name 2 L ail");
+        check("servo name lists the named servos", (await c.execute("servo name")) === "servo name 2 L ail");
+        await throwsAsync("servo name refuses a name past eight characters", () => c.execute("servo name 2 elevator1"));
+        await throwsAsync("servo name refuses servo 0", () => c.execute("servo name 0 x"));
+        check("servo name with no name clears it", (await c.execute("servo name 3")) === "servo name 3");
+        await c.execute("servo name 3 rudder");
+    }
+
+    // The 16-channel SBUS frame takes S1-S16 and S17-S18 as its digital channels.
     const busPort = manifest.raw.cli.serial_ports.find((id) => id >= 0 && id < 20);
-    await c.execute(`serial ${busPort} ${manifest.raw.cli.limits.busServoFunctionMask & -manifest.raw.cli.limits.busServoFunctionMask} 115200 57600 0 115200`);
+    const sbus = groupBySymbol("sbusOutConfig_System");
+    b.groups.get(sbus.pgn)[sbus.fields.find((f) => f.name === "channels").off] = 2; // BUS_OUT_CHANNELS_16
+    await c.execute(`serial ${busPort} ${1 << 18} 115200 57600 0 115200`); // FUNCTION_SBUS_OUT
     const withBus = (await c.execute("servo")).split("\n");
     check("servo lists the bus servos once SBUS out is on a port",
-        withBus.includes("servo 9 1500 -500 500 1000 1000 50 0 0") &&
-            withBus.at(-1).startsWith(`servo ${groupBySymbol("servoParams_SystemArray").length} `));
+        withBus.length === 18 && withBus.includes("servo 9 1500 -600 600 500 500 0 0") && withBus.at(-1).startsWith("servo 18 "),
+        withBus.join(" | "));
 
     // rxfail
     check("rxfail sets a value on a flight channel", (await c.execute("rxfail 3 s 1000")) === "rxfail 3 s 1000");
@@ -871,7 +885,11 @@ if (adc && timerGroup) {
 
     // diff and restore
     const diffed = (await c.diff("all")).split("\n");
-    check("diff carries the changed servo", diffed.includes("servo 2 1520 -600 600 400 450 100 10 3"));
+    check("diff carries the changed servo", diffed.includes("servo 2 1520 -600 600 400 450 10 3"));
+    if (groupBySymbol("servoNames_SystemArray")) {
+        check("diff carries the servo names", diffed.includes("servo name 2 L ail") && diffed.includes("servo name 3 rudder"),
+            diffed.filter((l) => l.startsWith("servo name")).join(" | "));
+    }
     check("diff carries only changed rxfail channels",
         diffed.filter((l) => l.startsWith("rxfail ")).join("|") === "rxfail 2 s 1000|rxfail 3 s 1000",
         diffed.filter((l) => l.startsWith("rxfail ")).join("|"));
@@ -888,7 +906,7 @@ if (adc && timerGroup) {
         }
     }
     check("the diff replays without a rejected line", refused.length === 0, refused.slice(0, 3).join(" | "));
-    for (const symbol of ["servoParams_SystemArray", "rxFailsafeChannelConfigs_SystemArray", "adjustmentRanges_SystemArray"]) {
+    for (const symbol of ["servoParams_SystemArray", "servoNames_SystemArray", "rxFailsafeChannelConfigs_SystemArray", "adjustmentRanges_SystemArray"]) {
         const pgn = groupBySymbol(symbol).pgn;
         check(`restoring reproduces ${symbol} byte for byte`,
             JSON.stringify([...fresh.groups.get(pgn)]) === JSON.stringify([...b.groups.get(pgn)]));
@@ -983,7 +1001,7 @@ for (const [text, hex, formatted] of LED_GOLDENS) {
     check("diff carries the mode colours",
         diffed.filter((l) => l.startsWith("mode_color ")).length === 3);
     // printConfig()'s order, for the blocks this diff has.
-    const ORDER = ["feature", "serial", "servo", "mixer input", "mixer rule", "beeper", "beacon", "map",
+    const ORDER = ["feature", "serial", "servo", "servo trim", "servo name", "mixer input", "mixer rule", "beeper", "beacon", "map",
         "led", "color", "mode_color", "aux", "adjfunc", "rxfail"];
     const headings = diffed.filter((l) => ORDER.includes(l.slice(2)) && l.startsWith("# ")).map((l) => l.slice(2));
     check("blocks come in the firmware's dump order",

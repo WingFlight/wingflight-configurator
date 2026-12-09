@@ -713,19 +713,35 @@ export async function mixerCommand(manifest, io, argument) {
 const SERVO_FLAG_REVERSED = 1 << 0;
 const SERVO_FLAG_GEO_CORR = 1 << 1;
 
+// serialPortFunction_e bits (io/serial.h) of the two bus outputs. The manifest
+// no longer carries them, as with FUNCTION_FBUS_MASTER in FbusMux.js.
+const FUNCTION_SBUS_OUT = 1 << 18;
+const FUNCTION_FBUS_MASTER = 1 << 19;
+
+// busOutChannelCount(): the channel count of a busOutChannels_e setting.
+const BUS_OUT_CHANNEL_COUNTS = [8, 12, 16, 24];
+
 function servoTables(manifest) {
     const cli = tables(manifest);
     const params = groupBySymbol(manifest, "servoParams_SystemArray");
     const config = groupBySymbol(manifest, "servoConfig_System");
     const serial = groupBySymbol(manifest, "serialConfig_System");
-    if (!params || !config || !serial || !cli.limits?.servoRateMax) {
+    if (!params || !config || !serial || cli.limits?.servoCenterMin === undefined) {
         throw new CliError("servo is not supported by this firmware's manifest");
     }
-    return { L: cli.limits, params, config, serial, count: repeatLayout(params).repeat.count };
+    return {
+        L: cli.limits,
+        params,
+        config,
+        serial,
+        sbus: groupBySymbol(manifest, "sbusOutConfig_System"),
+        fbus: groupBySymbol(manifest, "fbusMasterConfig_System"),
+        count: repeatLayout(params).repeat.count,
+    };
 }
 
 /**
- * getServoCount(): servoInit() counts the leading pins that are assigned. It
+ * servoPwmCount: servoInit() counts the leading pins that are assigned. It
  * also stops at a pin it cannot get a timer for, which only a board with a
  * broken resource map would hit -- and then this prints one servo more than
  * the firmware did, which replays harmlessly.
@@ -738,46 +754,77 @@ async function pwmServoCount(io, t) {
     return n;
 }
 
-/** serialConfigHasBusServos(): any port running SBUS out or FBUS master. */
-function hasBusServos(bytes, serial, mask) {
-    if (!bytes) return false;
+/** findSerialPortConfig(function) != NULL */
+function portHasFunction(bytes, serial, bit) {
     const ports = fieldNamed(serial.fields, "portConfigs");
     const fm = ports.fields.find((f) => f.name === "functionMask");
     for (let i = 0; i < ports.count; i++) {
-        if (getInt(bytes, ports.off + i * ports.stride + fm.off, fm.size, false) & mask) return true;
+        if (getInt(bytes, ports.off + i * ports.stride + fm.off, fm.size, false) & bit) return true;
     }
     return false;
 }
 
-function servoLine(index, s) {
-    return `servo ${index + 1} ${s.mid} ${s.min} ${s.max} ${s.rneg} ${s.rpos} ${s.rate} ${s.speed} ${s.flags}`;
+/** busOutChannelCount() of a bus output group's `channels` setting. */
+async function busChannelCount(io, group) {
+    const bytes = await readGroup(io, group);
+    const f = fieldNamed(group.fields, "channels");
+    const setting = getInt(bytes, f.off, f.size, false);
+    return BUS_OUT_CHANNEL_COUNTS[Math.min(setting, BUS_OUT_CHANNEL_COUNTS.length - 1)];
 }
 
-/** printServo(): the PWM servos in use, then S9.. when bus servos are in play. */
+/** busOutServoCount(): the 16-channel frame also takes S17 and S18 as its digital channels. */
+function busOutServoCount(channels) {
+    return channels === 16 ? 18 : channels;
+}
+
+/** getBusServoCount(): the servos the configured bus outputs take their values from. */
+async function busServoCount(io, t) {
+    const serial = await readGroup(io, t.serial);
+    let count = 0;
+    if (t.fbus && portHasFunction(serial, t.serial, FUNCTION_FBUS_MASTER)) {
+        count = Math.max(count, busOutServoCount(await busChannelCount(io, t.fbus)));
+    }
+    if (t.sbus && portHasFunction(serial, t.serial, FUNCTION_SBUS_OUT)) {
+        count = Math.max(count, busOutServoCount(Math.min(await busChannelCount(io, t.sbus), 16)));
+    }
+    return Math.min(count, t.count);
+}
+
+/**
+ * getServoCount(): the servos in use. Servo N is PWM output N where the board
+ * has one, and channel N of a bus output (SBUS, F.Bus) when one is set up.
+ */
+async function servoCount(io, t) {
+    return Math.max(await pwmServoCount(io, t), await busServoCount(io, t));
+}
+
+function servoLine(index, s) {
+    return `servo ${index + 1} ${s.mid} ${s.min} ${s.max} ${s.rneg} ${s.rpos} ${s.speed} ${s.flags}`;
+}
+
+/**
+ * Which servos a listing holds, as printServo(), printServoTrim() and
+ * printServoName(): the servos in use, and any other that isn't at its default.
+ * A diff then keeps only the changed ones.
+ */
+function listed(index, inUse, changed, onlyChanged, withDefaults) {
+    if (index >= inUse && (!withDefaults || !changed)) return false;
+    return !onlyChanged || changed;
+}
+
+/** printServo() */
 async function servoBlock(manifest, io, onlyChanged, withDefaults) {
     const t = servoTables(manifest);
     const live = await readGroup(io, t.params);
     const defaults = withDefaults ? await readDefaultGroup(io, t.params) : null;
-    const serialLive = await readGroup(io, t.serial);
-    const serialDefault = withDefaults ? await readDefaultGroup(io, t.serial) : null;
-    const mask = t.L.busServoFunctionMask;
     const stride = repeatLayout(t.params).repeat.stride;
     const changed = (i) => !defaults || !sameBytes(live, defaults, readElement(live, t.params, i).base, stride);
 
-    let printBus = hasBusServos(serialLive, t.serial, mask) || hasBusServos(serialDefault, t.serial, mask);
-    if (!printBus && defaults) {
-        for (let i = t.L.busServoOffset; i < t.count; i++) printBus ||= changed(i);
-    }
-
-    const pwm = await pwmServoCount(io, t);
-    const pwmLines = [];
-    for (let i = 0; i < pwm; i++) {
-        if (!onlyChanged || changed(i)) pwmLines.push(servoLine(i, readElement(live, t.params, i)));
-    }
-    const lines = pwmLines.length ? ["# PWM Servos", ...pwmLines] : [];
-    if (printBus) {
-        for (let i = t.L.busServoOffset; i < t.count; i++) {
-            if (!onlyChanged || changed(i)) lines.push(servoLine(i, readElement(live, t.params, i)));
+    const inUse = await servoCount(io, t);
+    const lines = [];
+    for (let i = 0; i < t.count; i++) {
+        if (listed(i, inUse, changed(i), onlyChanged, Boolean(defaults))) {
+            lines.push(servoLine(i, readElement(live, t.params, i)));
         }
     }
     return lines;
@@ -803,30 +850,20 @@ function trimLine(index, trim) {
 }
 
 /**
- * printServoTrim(): the saved trims of the PWM servos in use, then S9.. when bus
- * servos are in play or one of their trims was changed. After the servo lines,
- * so a restore sets the scales the trim limit is worked out from first.
+ * printServoTrim(): after the servo lines, so a restore sets the scales the
+ * trim limit is worked out from first.
  */
 async function servoTrimBlock(manifest, io, onlyChanged, withDefaults) {
     const t = trimTables(manifest);
     const live = await readGroup(io, t.trims);
     const defaults = withDefaults ? await readDefaultGroup(io, t.trims) : null;
-    const serialLive = await readGroup(io, t.serial);
-    const serialDefault = withDefaults ? await readDefaultGroup(io, t.serial) : null;
-    const mask = t.L.busServoFunctionMask;
     const trimOf = (bytes, i) => readElement(bytes, t.trims, i).trim;
     const changed = (i) => !defaults || trimOf(live, i) !== trimOf(defaults, i);
 
-    let printBus = hasBusServos(serialLive, t.serial, mask) || hasBusServos(serialDefault, t.serial, mask);
-    if (!printBus && defaults) {
-        for (let i = t.L.busServoOffset; i < t.count; i++) printBus ||= changed(i);
-    }
-
-    const pwm = await pwmServoCount(io, t);
+    const inUse = await servoCount(io, t);
     const lines = [];
     for (let i = 0; i < t.count; i++) {
-        if (i < t.L.busServoOffset ? i >= pwm : !printBus) continue;
-        if (!onlyChanged || changed(i)) lines.push(trimLine(i, trimOf(live, i)));
+        if (listed(i, inUse, changed(i), onlyChanged, Boolean(defaults))) lines.push(trimLine(i, trimOf(live, i)));
     }
     return lines;
 }
@@ -841,15 +878,80 @@ function clampTrim(t, servo, value) {
     return Math.min(Math.max(value, -limit), limit);
 }
 
+// --- servo name --------------------------------------------------------------
+
+function nameTables(manifest) {
+    const t = servoTables(manifest);
+    const names = groupBySymbol(manifest, "servoNames_SystemArray");
+    if (!names) {
+        throw new CliError("servo name is not supported by this firmware's manifest");
+    }
+    const { repeat, sub } = repeatLayout(names);
+    return { ...t, names, repeat, field: sub.name };
+}
+
+/** servoNames(i)->name: NUL-terminated, empty by default. */
+function nameAt(bytes, n, index) {
+    const at = n.repeat.off + index * n.repeat.stride + n.field.off;
+    let text = "";
+    for (let i = 0; i < n.field.count && bytes[at + i]; i++) text += String.fromCharCode(bytes[at + i]);
+    return text;
+}
+
+function nameLine(index, name) {
+    return name ? `servo name ${index + 1} ${name}` : `servo name ${index + 1}`;
+}
+
 /**
- * servoTravelMin/Max(): the travel the center leaves within the signal range,
- * the PWM pulse range or, for S9.., the bus servo signal range. Older manifests
- * do not carry the bus range; then nothing is said.
+ * printServoName(): the named servos, and in a diff any name that differs from
+ * the default (empty), so a restore also clears a name set since.
+ */
+async function servoNameBlock(manifest, io, onlyChanged, withDefaults) {
+    const n = nameTables(manifest);
+    const live = await readGroup(io, n.names);
+    const defaults = withDefaults ? await readDefaultGroup(io, n.names) : null;
+    const lines = [];
+    for (let i = 0; i < n.count; i++) {
+        const name = nameAt(live, n, i);
+        const equalsDefault = Boolean(defaults) && name === nameAt(defaults, n, i);
+        if (!name && (!defaults || equalsDefault)) continue;
+        if (!onlyChanged || !equalsDefault) lines.push(nameLine(i, name));
+    }
+    return lines;
+}
+
+export function servoNameLines(manifest, io, onlyChanged) {
+    return servoNameBlock(manifest, io, onlyChanged, true);
+}
+
+/**
+ * setServoName(): the words after the index joined with one space, trimmed,
+ * up to SERVO_NAME_LENGTH printable ASCII characters. No name clears it.
+ */
+async function setServoName(n, io, args) {
+    const index = atoi(args[1]);
+    if (index < 1 || index > n.count) throw new CliError("ARGUMENT OUT OF RANGE");
+    const name = args.slice(2).join(" ").trim();
+    const maxLength = n.field.count - 1;
+    if (name.length > maxLength) throw new CliError(`NAME LENGTH OUT OF RANGE 0 - ${maxLength}`);
+    if ([...name].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) > 0x7e)) {
+        throw new CliError("ARGUMENT OUT OF RANGE");
+    }
+    const bytes = new Array(n.field.count).fill(0);
+    for (let i = 0; i < name.length; i++) bytes[i] = name.charCodeAt(i);
+    await io.writeRange(n.names.pgn, n.repeat.off + (index - 1) * n.repeat.stride + n.field.off, bytes);
+    return nameLine(index - 1, name);
+}
+
+// --- servo -------------------------------------------------------------------
+
+/**
+ * servoTravelMin/Max(): the travel the center leaves within the servo signal
+ * range, which is the bus channel range for PWM and bus outputs alike.
  */
 function centerWarnings(t, index, s) {
-    const bus = index >= t.L.busServoOffset;
-    const minSignal = bus ? t.L.busServoSignalMin : t.L.servoPulseMin;
-    const maxSignal = bus ? t.L.busServoSignalMax : t.L.servoPulseMax;
+    const minSignal = t.L.busServoSignalMin;
+    const maxSignal = t.L.busServoSignalMax;
     if (minSignal === undefined || maxSignal === undefined) return [];
     const travelMax = Math.min(s.max, maxSignal - s.mid);
     const travelMin = Math.max(s.min, minSignal - s.mid);
@@ -867,11 +969,17 @@ function flagsText(index, flags) {
     return `servo flags ${index} ${flags & SERVO_FLAG_REVERSED ? "+" : "-"}REV ${flags & SERVO_FLAG_GEO_CORR ? "+" : "-"}GEO`;
 }
 
-/** `servo`, `servo flags ...`, `servo <n> <mid> <min> <max> <rneg> <rpos> <rate> <speed> <flags>`. */
+/**
+ * `servo`, `servo flags ...`, `servo trim ...`, `servo name ...` and
+ * `servo <n> <mid> <min> <max> <rneg> <rpos> <speed> <flags>`. A nine-value
+ * line from an older dump still has the per-servo update rate after rpos;
+ * that value is skipped, as cliServo() does.
+ */
 export async function servoCommand(manifest, io, argument) {
     const t = servoTables(manifest);
     const L = t.L;
-    const args = argument ? argument.split(/\s+/).slice(0, 9) : [];
+    const words = argument ? argument.split(/\s+/) : [];
+    const args = words.slice(0, 9);
     const count = args.length;
     const outOfRange = () => new CliError("ARGUMENT OUT OF RANGE");
 
@@ -882,6 +990,14 @@ export async function servoCommand(manifest, io, argument) {
     const sub = args[0].toLowerCase();
     if (sub === "status" || sub === "override") {
         throw new CliError(`servo ${sub} acts on live outputs and is not available in the configurator CLI`);
+    }
+
+    if (sub === "name") {
+        const n = nameTables(manifest);
+        if (words.length === 1) {
+            return (await servoNameBlock(manifest, io, false, false)).join("\n");
+        }
+        return setServoName(n, io, words);
     }
 
     if (sub === "trim") {
@@ -907,8 +1023,7 @@ export async function servoCommand(manifest, io, argument) {
     if (sub === "flags") {
         const live = await readGroup(io, t.params);
         if (count === 1) {
-            const serial = await readGroup(io, t.serial);
-            const n = hasBusServos(serial, t.serial, L.busServoFunctionMask) ? t.count : await pwmServoCount(io, t);
+            const n = await servoCount(io, t);
             const lines = [];
             for (let i = 0; i < n; i++) lines.push(flagsText(i + 1, readElement(live, t.params, i).flags));
             return lines.join("\n");
@@ -934,21 +1049,22 @@ export async function servoCommand(manifest, io, argument) {
         throw new CliError("INVALID ARGUMENT COUNT");
     }
 
-    if (count === 9) {
-        const [index, mid, min, max, rneg, rpos, rate, speed, flags] = args.map(atoi);
+    if (count === 8 || count === 9) {
+        const values = args.map(atoi);
+        if (count === 9) values.splice(6, 1); // the old per-servo update rate
+        const [index, mid, min, max, rneg, rpos, speed, flags] = values;
         const inRange = (v, lo, hi) => v >= lo && v <= hi;
-        if (!inRange(index, 1, t.count) || !inRange(mid, L.servoPulseMin, L.servoPulseMax) ||
+        if (!inRange(index, 1, t.count) || !inRange(mid, L.servoCenterMin, L.servoCenterMax) ||
             !inRange(min, L.servoLimitMin, L.servoLimitMax) || !inRange(max, L.servoLimitMin, L.servoLimitMax) || min > max ||
             !inRange(rneg, L.servoScaleMin, L.servoScaleMax) || !inRange(rpos, L.servoScaleMin, L.servoScaleMax) ||
-            !inRange(rate, L.servoRateMin, L.servoRateMax) || !inRange(speed, L.servoSpeedMin, L.servoSpeedMax) ||
-            flags > L.servoFlagsAll) {
+            !inRange(speed, L.servoSpeedMin, L.servoSpeedMax) || flags > L.servoFlagsAll) {
             throw outOfRange();
         }
-        const values = { mid, min, max, rneg, rpos, rate, speed, flags: flags & 0xffff };
+        const element = { mid, min, max, rneg, rpos, speed, flags: flags & 0xffff };
         const { repeat } = repeatLayout(t.params);
-        await io.writeRange(t.params.pgn, repeat.off + (index - 1) * repeat.stride, [...encodeElement(t.params, values)]);
+        await io.writeRange(t.params.pgn, repeat.off + (index - 1) * repeat.stride, [...encodeElement(t.params, element)]);
         // min/max are kept as given, but at this center the output may not reach them
-        return [...centerWarnings(t, index - 1, values), servoLine(index - 1, values)].join("\n");
+        return [...centerWarnings(t, index - 1, element), servoLine(index - 1, element)].join("\n");
     }
 
     throw new CliError("PARSING FAILED");
@@ -1572,6 +1688,7 @@ export const CONFIG_BLOCKS = [
         needs: ["servoTrims_SystemArray", "limits"],
         when: (cli) => cli.limits?.servoTrimLimitPercent !== undefined,
     },
+    { heading: "servo name", lines: servoNameLines, needs: ["servoNames_SystemArray", "limits"] },
     { heading: "mixer input", lines: mixerInputLines, needs: ["mixerInputs_SystemArray", "mixer_inputs", "limits"] },
     { heading: "mixer rule", lines: mixerRuleLines, needs: ["mixerRules_SystemArray", "mixer_ops", "mixer_inputs", "mixer_outputs", "limits"] },
     { heading: "beeper", lines: beeperLines, needs: ["beeperConfig_System", "beepers", "limits"] },
