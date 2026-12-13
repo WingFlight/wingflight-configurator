@@ -109,7 +109,7 @@ test('the XA style asks for full surface throw at full stick on every axis', () 
     const pidProfile = {};
     applyStyle(xa, rcTuning, pidProfile);
     assert.equal(rcTuning.roll_rc_rate, 1.6);
-    assert.equal(rcTuning.pitch_rc_expo, 0.4);
+    assert.equal(rcTuning.pitch_rc_expo, 0.6);
     assert.equal(matchingStyle(rcTuning, pidProfile).key, 'xa');
 });
 

@@ -40,7 +40,7 @@ export const STYLES = [
   {
     key: "xa",
     rate: { roll: 800, pitch: 650, yaw: 625 },
-    expo: 40,
+    expo: 60,
     relax: 7,
     relaxLevel: 15,
   },
