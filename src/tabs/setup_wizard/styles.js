@@ -3,7 +3,12 @@
 //    holds rate as deg/s / 500 and expo as a fraction). Pitch and yaw are
 //    slower than roll, about 0.8 and 0.6 of it: logs of a 3D model asked for
 //    500 deg/s on every axis reached about 400 on pitch and 115-230 on yaw
-//    with the surface pinned. Sport matches the firmware's default rates;
+//    with the surface pinned. Sport matches the firmware's default rates.
+//    XA is for extreme aerobatics: every axis is at or above 615 deg/s, the
+//    rate at which the default F (65) asks for full surface throw, so full
+//    stick reaches full throw in MANUAL and with the gyro gain turned down.
+//    Roll 800 is above the 600-730 deg/s a 3D model rolls at, so the gyro
+//    does not hold fast rolls back;
 //  - I-term relax score (1-10, pidItermRelaxCutoff() in the firmware's
 //    flight/pid.c: higher holds I back longer after a stick movement) and
 //    relax level (deg/s of stick movement at which I is held fully).
@@ -28,6 +33,13 @@ export const STYLES = [
   {
     key: "3d",
     rate: { roll: 500, pitch: 400, yaw: 300 },
+    expo: 60,
+    relax: 7,
+    relaxLevel: 15,
+  },
+  {
+    key: "xa",
+    rate: { roll: 800, pitch: 650, yaw: 625 },
     expo: 60,
     relax: 7,
     relaxLevel: 15,
