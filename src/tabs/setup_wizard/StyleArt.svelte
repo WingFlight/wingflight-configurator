@@ -1,7 +1,7 @@
 <script>
   // A small model on the kind of flight path each style is for: gentle
-  // turns (trainer), a loop (sport), a hover (3D). Decorative; the card's
-  // text names the style.
+  // turns (trainer), a loop (sport), a tumble (XA), a hover (3D).
+  // Decorative; the card's text names the style.
   let { style } = $props();
 </script>
 
@@ -30,6 +30,10 @@
     <circle class="path" cx="56" cy="32" r="24" />
     <path class="path" d="M4 58 L42 56" />
     {@render plane(80, 34, -95)}
+  {:else if style === "xa"}
+    <path class="path" d="M49 13 A22 22 0 1 1 40.9 43" />
+    <path class="arrow" d="M40.9 48.5 L40.9 43 L45.7 45.8" />
+    {@render plane(60, 32, 35)}
   {:else}
     <line class="ground" x1="20" y1="60" x2="100" y2="60" />
     <line class="path" x1="36" y1="52" x2="48" y2="52" />
@@ -72,6 +76,15 @@
     stroke-width: 1.6;
     stroke-dasharray: 4 3;
     stroke-linecap: round;
+    opacity: 0.7;
+  }
+
+  .arrow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     opacity: 0.7;
   }
 

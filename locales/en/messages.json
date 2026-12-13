@@ -10285,6 +10285,12 @@
     "setupWizardStyleHelp_3d": {
         "message": "Hovering, harriers, snaps and tumbles."
     },
+    "setupWizardStyle_xa": {
+        "message": "XA"
+    },
+    "setupWizardStyleHelp_xa": {
+        "message": "Extreme aerobatics: tumbles, pop tops and full-throw snaps."
+    },
     "setupWizardStyleRates": {
         "message": "$1 °/s, $2% expo"
     },
@@ -10299,6 +10305,9 @@
     },
     "setupWizardStyleRelax_3d": {
         "message": "I-term held back through big inputs, less bounce-back"
+    },
+    "setupWizardStyleRelax_xa": {
+        "message": "As 3D; full stick gives full surface throw"
     },
     "setupWizardStyleNow": {
         "message": "What the model has now"

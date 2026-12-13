@@ -97,6 +97,22 @@ test('flying styles set rates and I-term relax, and are recognised afterwards', 
     assert.equal(matchingStyle(rcTuning, pidProfile), null);
 });
 
+test('the XA style asks for full surface throw at full stick on every axis', () => {
+    // MANUAL's full-stick throw is F * 0.000025 * max rate; the firmware default F is 65
+    const xa = STYLES.find((s) => s.key === 'xa');
+    for (const axis of ['roll', 'pitch', 'yaw']) {
+        assert.ok(65 * 0.000025 * xa.rate[axis] >= 1, `${axis} ${xa.rate[axis]} deg/s`);
+        assert.ok(xa.rate[axis] <= 1000, `${axis} within rc_rate 200`);
+    }
+
+    const rcTuning = {};
+    const pidProfile = {};
+    applyStyle(xa, rcTuning, pidProfile);
+    assert.equal(rcTuning.roll_rc_rate, 1.6);
+    assert.equal(rcTuning.pitch_rc_expo, 0.4);
+    assert.equal(matchingStyle(rcTuning, pidProfile).key, 'xa');
+});
+
 test('mode range from a flicked switch', async () => {
     const { rangeForSwitch } = await import('../../src/tabs/setup_wizard/modeRanges.js');
     // 2-position switch, low to high and high to low
