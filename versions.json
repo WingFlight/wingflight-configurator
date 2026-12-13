@@ -350,6 +350,13 @@
       "title": "Virtual FC: battery capacities per profile, pack follows the active profile",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/250",
       "draft": false
+    },
+    {
+      "type": "branch",
+      "name": "feature-xa-style",
+      "path": "./feature-xa-style/",
+      "branch": "feature/xa-style",
+      "date": "2026-12-13T18:46:41Z"
     }
   ]
 }
