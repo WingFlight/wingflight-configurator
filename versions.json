@@ -357,6 +357,17 @@
       "path": "./feature-xa-style/",
       "branch": "feature/xa-style",
       "date": "2026-12-13T18:46:41Z"
+    },
+    {
+      "type": "pr",
+      "name": "254",
+      "path": "./pr/254/",
+      "branch": "feature/xa-style",
+      "date": "2026-12-13T18:51:53Z",
+      "number": 254,
+      "title": "Setup wizard: add an XA flying style",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/254",
+      "draft": false
     }
   ]
 }
