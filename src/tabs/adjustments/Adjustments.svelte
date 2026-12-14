@@ -2,9 +2,11 @@
   import diff from "microdiff";
   import { onMount, onDestroy } from "svelte";
 
+  import { AUTO_CHANNEL, channelFromFc } from "@/js/aux_channel.js";
   import * as config from "@/js/config.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
+  import { showErrorDialog } from "@/js/main.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
 
@@ -73,13 +75,13 @@
     { value: ALWAYS_ON_CH, label: $i18n.t("auxiliaryAlwaysChannelSelect") },
   ]);
   let adjChannelOptions = $derived([
-    { value: -1, label: $i18n.t("auxiliaryAutoChannelSelect") },
+    { value: AUTO_CHANNEL, label: $i18n.t("auxiliaryAutoChannelSelect") },
     ...channelOptions,
   ]);
 
   function autoSelectChannel() {
     const autoRows = visibleSlots.filter(
-      (i) => FC.ADJUSTMENT_RANGES[i].adjChannel === -1,
+      (i) => FC.ADJUSTMENT_RANGES[i].adjChannel === AUTO_CHANNEL,
     );
 
     if (autoRows.length === 0) {
@@ -239,6 +241,9 @@
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_RC);
     await MSP.promise(MSPCodes.MSP_ADJUSTMENT_RANGES);
+    for (const range of FC.ADJUSTMENT_RANGES) {
+      range.adjChannel = channelFromFc(range.adjChannel);
+    }
 
     initialVisibleSlots = FC.ADJUSTMENT_RANGES.map((range, i) => i).filter(
       (i) => FC.ADJUSTMENT_RANGES[i].adjFunction > 0,
@@ -258,7 +263,27 @@
     clearInterval(pollerInterval);
   });
 
+  // Resolves to false when nothing was saved.
   export async function onSave() {
+    const unassigned = visibleSlots
+      .map((i) => FC.ADJUSTMENT_RANGES[i])
+      .filter((range) => range.adjChannel === AUTO_CHANNEL);
+    if (unassigned.length > 0) {
+      showErrorDialog(
+        $i18n.t("auxiliaryChannelNotSet", {
+          names: unassigned
+            .map((range) =>
+              $i18n.t(
+                "adjustmentsFunction" +
+                  (FUNCTIONS[range.adjFunction] ?? FUNCTIONS[0]).name,
+              ),
+            )
+            .join(", "),
+        }),
+      );
+      return false;
+    }
+
     const dirtyIndices = new Set(changes.map((c) => c.path[1]));
     for (const index of dirtyIndices) {
       await new Promise((resolve) =>
@@ -270,6 +295,7 @@
 
     initialState = snapshotState();
     initialVisibleSlots = [...visibleSlots];
+    return true;
   }
 
   export async function onRevert() {

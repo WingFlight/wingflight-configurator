@@ -1,10 +1,12 @@
 <script>
   import { onMount, onDestroy } from "svelte";
 
+  import { AUTO_CHANNEL, channelFromFc } from "@/js/aux_channel.js";
   import * as config from "@/js/config.js";
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
+  import { showErrorDialog } from "@/js/main.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
   import {
@@ -137,7 +139,7 @@
   );
 
   let channelOptions = $derived([
-    { value: -1, label: $i18n.t("auxiliaryAutoChannelSelect") },
+    { value: AUTO_CHANNEL, label: $i18n.t("auxiliaryAutoChannelSelect") },
     ...Array.from({ length: auxChannelCount }, (_, i) => ({
       value: i,
       label: `CH #${i + 5}`,
@@ -182,7 +184,7 @@
         if (range.range.start >= range.range.end) continue; // invalid/unused slot
         result[modeIndex].push({
           type: "range",
-          channel: range.auxChannelIndex,
+          channel: channelFromFc(range.auxChannelIndex),
           logic: extra.modeLogic,
           start: range.range.start,
           end: range.range.end,
@@ -216,7 +218,8 @@
     const autoItems = [];
     for (const modeIndex of modeIndices) {
       for (const item of entries[modeIndex] ?? []) {
-        if (item.type === "range" && item.channel === -1) autoItems.push(item);
+        if (item.type === "range" && item.channel === AUTO_CHANNEL)
+          autoItems.push(item);
       }
     }
 
@@ -247,6 +250,7 @@
 
     if (channel !== -1) {
       for (const item of autoItems) item.channel = channel;
+      dirty = true;
       previousRcChannels = null;
     } else {
       previousRcChannels = rcChannels;
@@ -291,7 +295,7 @@
   function addRange(modeIndex) {
     entries[modeIndex].push({
       type: "range",
-      channel: -1,
+      channel: AUTO_CHANNEL,
       logic: 0,
       start: 1300,
       end: 1700,
@@ -324,7 +328,24 @@
     dirty = true;
   }
 
+  // Resolves to false when nothing was saved.
   export async function onSave() {
+    const unassigned = modeIndices.filter((modeIndex) =>
+      entries[modeIndex].some(
+        (item) => item.type === "range" && item.channel === AUTO_CHANNEL,
+      ),
+    );
+    if (unassigned.length > 0) {
+      showErrorDialog(
+        $i18n.t("auxiliaryChannelNotSet", {
+          names: unassigned
+            .map((i) => getModeDisplayName(FC.AUX_CONFIG[i]))
+            .join(", "),
+        }),
+      );
+      return false;
+    }
+
     const requiredCount = FC.MODE_RANGES.length;
     const newRanges = [];
     const newExtra = [];
@@ -373,6 +394,7 @@
     initialEntries = structuredClone($state.snapshot(entries));
     initialShownModes = [...shownModes];
     dirty = false;
+    return true;
   }
 
   export async function onRevert() {
