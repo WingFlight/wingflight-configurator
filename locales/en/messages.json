@@ -4953,6 +4953,21 @@
     "mixerWizardThrustVectorHint": {
         "message": "Check whichever axes your vectored mount can actually drive -- adds a Stabilized TV servo rule for each one checked. These are driven by a second PID loop, tuned independently from the main Roll/Pitch/Yaw loop on the Thrust Vector tab, while the THRUST VECTOR mode is active."
     },
+    "mixerWizardLandingGearTitle": {
+        "message": "Landing Gear"
+    },
+    "mixerWizardLandingGearRetracts": {
+        "message": "Retractable gear (one servo or retract controller, on a switch)"
+    },
+    "mixerWizardLandingGearChannel": {
+        "message": "Gear switch channel"
+    },
+    "mixerWizardLandingGearSteering": {
+        "message": "Steerable nose or tail wheel (follows the rudder stick)"
+    },
+    "mixerWizardLandingGearHint": {
+        "message": "The gear servos come straight from your radio, so the gyro never moves them and the setup wizard leaves them out of its surface steps. Set their direction and end points on the Servos tab, with the gear switch and rudder stick."
+    },
     "mixerWizardOverwriteWarning": {
         "message": "Applying the wizard replaces all current mixer rules."
     },
@@ -9560,7 +9575,7 @@
         "message": "Choose the model type and its options. This decides which servo drives which surface."
     },
     "setupWizardAirframeCurrent": {
-        "message": "$1: ailerons, tail, flaps and motors are set in its options."
+        "message": "$1: ailerons, tail, flaps, motors and landing gear are set in its options."
     },
     "setupWizardAirframeOptions": {
         "message": "Change options"

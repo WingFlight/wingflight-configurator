@@ -97,6 +97,27 @@ export const Mixer = {
     RC_CHANNEL_HIGH_FIRST: 30,
     RC_CHANNEL_HIGH_FIRST_NUMBER: 19,
 
+    // Mixer input for numbered RC channel `channel` (5 to 18, or up to 24
+    // with has24Channels()). The inverse of rcChannelNumber() for that run.
+    rcChannelInput: function (channel) {
+        if (channel >= this.RC_CHANNEL_HIGH_FIRST_NUMBER) {
+            return channel - this.RC_CHANNEL_HIGH_FIRST_NUMBER + this.RC_CHANNEL_HIGH_FIRST;
+        }
+        return channel + 8;
+    },
+
+    // Landing gear in the model setup. The retract switch can be any channel
+    // from CH #6 up: CH #5 (AUX1) is the flap channel, and the setup wizard
+    // moves every servo on it as a flap. The steered wheel follows the RC
+    // yaw input (mixerInputRCChannelYaw).
+    GEAR_CHANNEL_DEFAULT: 6,
+    STEERING_INPUT: 11,
+
+    gearChannels: function () {
+        const last = this.has24Channels() ? 24 : 18;
+        return Array.from({ length: last - 5 }, (_, i) => i + 6);
+    },
+
     // Physical channel number (1-based) for an inputNames[] index in the
     // combined bypass-Roll/Pitch/Yaw/Throttle + raw-CH#5-18 run, or
     // undefined if it can't be determined (a bypass index without a loaded
@@ -570,7 +591,20 @@ export const Mixer = {
             rules.push(rule(OP_SET, TV_PITCH, nextServo++, 1000));
         }
         if (options.thrustVectorYaw) {
-            rules.push(rule(OP_SET, TV_YAW, nextServo, 1000));
+            rules.push(rule(OP_SET, TV_YAW, nextServo++, 1000));
+        }
+
+        // Landing gear goes after every other servo, so adding it doesn't
+        // renumber the surfaces. Both are straight from the radio: a retract
+        // follows its switch, and a steered wheel follows the rudder stick
+        // (the RC yaw input, not the stabilized one, so the gyro doesn't
+        // move it and the setup wizard doesn't take it for a rudder).
+        if (options.landingGear) {
+            const channel = options.gearChannel ?? Mixer.GEAR_CHANNEL_DEFAULT;
+            rules.push(rule(OP_SET, Mixer.rcChannelInput(channel), nextServo++, 1000));
+        }
+        if (options.steerableWheel) {
+            rules.push(rule(OP_SET, Mixer.STEERING_INPUT, nextServo, 1000));
         }
 
         return rules;

@@ -37,6 +37,11 @@
   let thrustVectorRoll = $state(false);
   let thrustVectorPitch = $state(false);
   let thrustVectorYaw = $state(false);
+  // Retracts on a switch channel, and a nose or tail wheel steered by the
+  // rudder stick (Mixer.buildWizardRules()).
+  let landingGear = $state(false);
+  let gearChannel = $state(Mixer.GEAR_CHANNEL_DEFAULT);
+  let steerableWheel = $state(false);
 
   // Flaperons need a separate servo on each aileron.
   let canFlaperon = $derived(
@@ -68,6 +73,9 @@
     thrustVectorRoll = false;
     thrustVectorPitch = false;
     thrustVectorYaw = false;
+    landingGear = false;
+    gearChannel = Mixer.GEAR_CHANNEL_DEFAULT;
+    steerableWheel = false;
 
     dialogEl.showModal();
   }
@@ -85,6 +93,9 @@
     thrustVectorRoll,
     thrustVectorPitch,
     thrustVectorYaw,
+    landingGear,
+    gearChannel,
+    steerableWheel,
   });
 
   // Servo outputs these choices need that the board doesn't have, warned
@@ -273,6 +284,33 @@
       </div>
     {/if}
 
+    <div class="wizardSection">
+      <div class="wizardSectionTitle">
+        {$i18n.t("mixerWizardLandingGearTitle")}
+      </div>
+      <label class="wizardOption">
+        <input type="checkbox" bind:checked={landingGear} />
+        <span>{$i18n.t("mixerWizardLandingGearRetracts")}</span>
+      </label>
+      {#if landingGear}
+        <label class="wizardOption wizardSubOption">
+          <span>{$i18n.t("mixerWizardLandingGearChannel")}</span>
+          <select bind:value={gearChannel}>
+            {#each Mixer.gearChannels() as channel (channel)}
+              <option value={channel}>CH #{channel}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      <label class="wizardOption">
+        <input type="checkbox" bind:checked={steerableWheel} />
+        <span>{$i18n.t("mixerWizardLandingGearSteering")}</span>
+      </label>
+      {#if landingGear || steerableWheel}
+        <div class="wizardHint">{$i18n.t("mixerWizardLandingGearHint")}</div>
+      {/if}
+    </div>
+
     <div class="note">
       <p>{$i18n.t("mixerWizardOverwriteWarning")}</p>
     </div>
@@ -317,11 +355,16 @@
     margin: 4px 0;
     font-weight: normal;
 
-    input {
+    input,
+    select {
       display: inline-block;
       width: auto;
       margin-right: 6px;
       vertical-align: middle;
+    }
+
+    select {
+      margin-left: 6px;
     }
   }
 

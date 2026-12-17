@@ -48,10 +48,22 @@ const SURFACE_ABBREVIATIONS = {
 // Thrust-vector mixer inputs (MIXER_IN_STABILIZED_TV_ROLL/PITCH/YAW)
 const TV_NAMES = { 27: "TV ROLL", 28: "TV PITCH", 29: "TV YAW" };
 
+// Landing gear from the model setup (Mixer.buildWizardRules()): a steered
+// wheel on the RC yaw input, and a retract on any other numbered RC channel
+// (the flap channel is already named FLAP as a surface).
+const STEERING_NAME = "STEER";
+const GEAR_NAME = "GEAR";
+const STEERING_INPUT = 11;
+const OP_SET = 1;
+
+function isNumberedRcChannel(input) {
+  return (input >= 13 && input <= 26) || (input >= 30 && input <= 35);
+}
+
 // A name assignServoNames() could have written, so one left on a servo the
 // mix no longer drives can be told from a name the pilot typed
 const GENERATED_NAME = new RegExp(
-  `^((L |R )?(${Object.values(SURFACE_ABBREVIATIONS).join("|")})( \\d+)?|${Object.values(TV_NAMES).join("|")})$`,
+  `^((L |R )?(${Object.values(SURFACE_ABBREVIATIONS).join("|")})( \\d+)?|${[...Object.values(TV_NAMES), STEERING_NAME, GEAR_NAME].join("|")})$`,
 );
 
 // Names for the servos a mixer rule set drives, by 0-based servo: a pair of
@@ -76,8 +88,13 @@ export function namesFromRules(rules) {
 
   for (const rule of rules) {
     const servo = rule.dst - 1;
-    if (TV_NAMES[rule.src] && servo >= 0 && servo < SERVO_COUNT && !names.has(servo)) {
+    if (servo < 0 || servo >= SERVO_COUNT || names.has(servo)) continue;
+    if (TV_NAMES[rule.src]) {
       names.set(servo, TV_NAMES[rule.src]);
+    } else if (rule.oper === OP_SET && rule.src === STEERING_INPUT) {
+      names.set(servo, STEERING_NAME);
+    } else if (rule.oper === OP_SET && isNumberedRcChannel(rule.src)) {
+      names.set(servo, GEAR_NAME);
     }
   }
 
