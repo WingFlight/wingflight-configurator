@@ -249,13 +249,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-remote-view",
-      "path": "./feature-remote-view/",
-      "branch": "feature/remote-view",
-      "date": "2026-10-27T18:39:32Z"
-    },
-    {
-      "type": "branch",
       "name": "feature-rpm-sensor-check",
       "path": "./feature-rpm-sensor-check/",
       "branch": "feature/rpm-sensor-check",
