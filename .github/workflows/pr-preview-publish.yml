@@ -69,8 +69,8 @@ jobs:
     if: needs.resolve.outputs.number != ''
     runs-on: ubuntu-latest
 
-    # Shared with PR Preview Cleanup, so closing a PR mid-deploy waits for the
-    # deploy and then removes it, instead of racing it.
+    # One deploy per PR at a time. A preview deployed just as its PR closes
+    # is removed by the next Pages Sweep (at the latest the daily one).
     concurrency:
       group: pages-pr-${{ needs.resolve.outputs.number }}
       cancel-in-progress: false
