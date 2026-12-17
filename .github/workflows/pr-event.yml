@@ -32,4 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Note the event
-        run: echo "PR #${{ github.event.pull_request.number }} ${{ github.event.action }}"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: echo "PR $PR_NUMBER $ACTION"
