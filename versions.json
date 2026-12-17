@@ -212,13 +212,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-aegis-brand",
-      "path": "./feature-aegis-brand/",
-      "branch": "feature/aegis-brand",
-      "date": "2026-10-27T19:59:07Z"
-    },
-    {
-      "type": "branch",
       "name": "feature-expert-basic",
       "path": "./feature-expert-basic/",
       "branch": "feature/expert-basic",
