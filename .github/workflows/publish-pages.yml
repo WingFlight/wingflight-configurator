@@ -2,7 +2,7 @@ name: Publish GitHub Pages
 
 # Deploys the gh-pages branch to GitHub Pages (Settings -> Pages -> Source:
 # "GitHub Actions"). The workflows that change gh-pages -- Deploy Web App,
-# PR Preview Publish, PR Preview Cleanup and PR Branch Info -- only push to
+# PR Preview Publish and Pages Sweep -- only push to
 # the branch; this one runs after each of them and publishes whatever the
 # branch holds.
 #
@@ -17,8 +17,7 @@ on:
     workflows:
       - Deploy Web App
       - PR Preview Publish
-      - PR Preview Cleanup
-      - PR Branch Info
+      - Pages Sweep
     types:
       - completed
   workflow_dispatch:

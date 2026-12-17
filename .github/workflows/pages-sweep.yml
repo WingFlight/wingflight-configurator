@@ -1,0 +1,110 @@
+name: Pages Sweep
+
+# Brings the gh-pages branch in line with the repository
+# (.github/scripts/pages_sweep.sh): removes the previews of PRs that are
+# closed or no longer labelled "preview", removes the deploys of branches that
+# are gone, and updates the PR details beside every other branch deploy.
+# Publish GitHub Pages then puts the change live.
+#
+# Runs after every PR Event (a PR opened, edited, unlabelled, closed, ...),
+# once a day in case a run was missed, and by hand. It works from what
+# gh-pages holds, not from the event, so any run catches up on everything.
+#
+# workflow_run runs the default branch's copy of this file with a write
+# token; it never checks out or runs a PR's code.
+
+on:
+  workflow_run:
+    workflows:
+      - PR Event
+    types:
+      - completed
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# One sweep at a time. A newer pending run replaces an older one, which is
+# fine: each sweep covers everything.
+concurrency:
+  group: pages-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Sweep gh-pages
+    runs-on: ubuntu-latest
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Checkout GitHub Pages branch
+        uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Sweep and publish to GitHub Pages branch
+        id: sweep
+        shell: bash
+        run: |
+          cd pages
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          export REMOVED_PRS_FILE="$RUNNER_TEMP/removed-prs"
+
+          # Same retry-on-rejected-push loop as deploy-web.yml.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin gh-pages
+            git reset --hard origin/gh-pages
+
+            bash ../.github/scripts/pages_sweep.sh
+
+            cp ../.github/pages/index.html index.html
+            python3 ../.github/scripts/generate_versions.py
+
+            git add .
+            if git diff --cached --quiet; then
+              echo "No GitHub Pages changes to publish"
+              exit 0
+            fi
+            git commit -m "sweep: remove stale previews and deploys, update PR details"
+
+            if git push origin gh-pages; then
+              echo "removed_prs=$(paste -sd ' ' "$REMOVED_PRS_FILE")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "gh-pages push rejected (attempt $attempt); retrying"
+            sleep $((attempt * 5))
+          done
+
+          echo "Failed to publish to gh-pages after 5 attempts"
+          exit 1
+
+      - name: Update the removed previews' PR comments
+        if: steps.sweep.outputs.removed_prs != ''
+        shell: bash
+        env:
+          REMOVED_PRS: ${{ steps.sweep.outputs.removed_prs }}
+        run: |
+          MARKER="<!-- pr-preview -->"
+          for PR_NUMBER in $REMOVED_PRS; do
+            COMMENT_ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\"))) | .id" | head -n 1)"
+            if [ -n "$COMMENT_ID" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
+                -f body="$MARKER
+          **Web preview:** removed. Add the \`preview\` label to deploy it again." >/dev/null
+            fi
+          done

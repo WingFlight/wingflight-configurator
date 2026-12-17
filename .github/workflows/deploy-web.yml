@@ -9,8 +9,9 @@ name: Deploy Web App
 #   pull request        -> /pr/<number>/  (pr-preview-*.yml, "preview" label)
 #
 # A branch deploy also gets /<dir>.json beside it naming the branch and its
-# open PR, if any (.github/scripts/branch_info.sh; pr-branch-info.yml keeps
-# it current between pushes). Deleting a branch removes both again.
+# open PR, if any (.github/scripts/branch_info.sh; pages-sweep.yml keeps
+# it current between pushes). Deleting a branch removes both again, and
+# Pages Sweep removes any a missed delete left behind.
 #
 # Each release line is installed as an app of its own (see
 # release-channel.mjs), and /v<x.y>/ is the directory to install it from.

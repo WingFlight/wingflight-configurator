@@ -3,7 +3,7 @@
 # Prints the landing-page details for a branch deploy as JSON: the branch,
 # the date it was deployed and, when the branch has an open PR in this
 # repository, that PR's number, title, url and draft state. deploy-web.yml
-# and pr-branch-info.yml write it beside the build as <deploy_path>.json,
+# and pages_sweep.sh write it beside the build as <deploy_path>.json,
 # which generate_versions.py folds into versions.json.
 #
 # Usage: branch_info.sh <branch> <date>

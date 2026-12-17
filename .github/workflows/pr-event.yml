@@ -1,0 +1,38 @@
+name: PR Event
+
+# Does nothing itself: its runs trigger Pages Sweep (workflow_run), which
+# removes a closed or unlabelled PR's preview and keeps the PR details beside
+# branch deploys current.
+#
+# Pages Sweep used to be two pull_request_target workflows (PR Preview
+# Cleanup and PR Branch Info). From 2026-12-09 every run of those failed to
+# start, with no change to them, while pull_request and workflow_run runs
+# kept working. This is the same split PR Preview Build and PR Preview
+# Publish use: a pull_request run with no token rights, and the write in a
+# workflow_run that only runs the default branch's code.
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - edited
+      - ready_for_review
+      - converted_to_draft
+      - unlabeled
+      - closed
+    branches:
+      - master
+
+permissions: {}
+
+jobs:
+  note:
+    name: Note PR Event
+    runs-on: ubuntu-latest
+    steps:
+      - name: Note the event
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: echo "PR $PR_NUMBER $ACTION"
