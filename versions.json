@@ -226,11 +226,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-fb-defaults",
-      "path": "./feature-fb-defaults/"
-    },
-    {
-      "type": "branch",
       "name": "feature-fbus-ota",
       "path": "./feature-fbus-ota/",
       "branch": "feature/fbus-ota",
@@ -260,20 +255,10 @@
     },
     {
       "type": "branch",
-      "name": "feature-gps-arm-without-fix",
-      "path": "./feature-gps-arm-without-fix/"
-    },
-    {
-      "type": "branch",
       "name": "feature-gps-nav-warning",
       "path": "./feature-gps-nav-warning/",
       "branch": "feature/gps-nav-warning",
       "date": "2026-11-03T18:51:36Z"
-    },
-    {
-      "type": "branch",
-      "name": "feature-modes-picker",
-      "path": "./feature-modes-picker/"
     },
     {
       "type": "branch",
@@ -293,13 +278,6 @@
       "type": "branch",
       "name": "feature-parameter-addressing",
       "path": "./feature-parameter-addressing/"
-    },
-    {
-      "type": "branch",
-      "name": "feature-pwm-warning",
-      "path": "./feature-pwm-warning/",
-      "branch": "feature/pwm-warning",
-      "date": "2026-10-06T23:05:19Z"
     },
     {
       "type": "branch",
@@ -349,28 +327,6 @@
       "number": 250,
       "title": "Virtual FC: battery capacities per profile, pack follows the active profile",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/250",
-      "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "256",
-      "path": "./pr/256/",
-      "branch": "feature/landing-gear",
-      "date": "2026-12-17T18:45:45Z",
-      "number": 256,
-      "title": "Model setup: add a landing gear option",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/256",
-      "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "254",
-      "path": "./pr/254/",
-      "branch": "feature/xa-style",
-      "date": "2026-12-13T18:53:10Z",
-      "number": 254,
-      "title": "Setup wizard: add an XA flying style",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/254",
       "draft": false
     }
   ]
