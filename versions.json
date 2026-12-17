@@ -364,6 +364,17 @@
     },
     {
       "type": "pr",
+      "name": "256",
+      "path": "./pr/256/",
+      "branch": "feature/landing-gear",
+      "date": "2026-12-17T18:45:45Z",
+      "number": 256,
+      "title": "Model setup: add a landing gear option",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/256",
+      "draft": false
+    },
+    {
+      "type": "pr",
       "name": "254",
       "path": "./pr/254/",
       "branch": "feature/xa-style",
