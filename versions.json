@@ -244,6 +244,17 @@
     },
     {
       "type": "branch",
+      "name": "feature-pages-sweep",
+      "path": "./feature-pages-sweep/",
+      "branch": "feature/pages-sweep",
+      "date": "2026-12-17T19:35:50Z",
+      "number": 257,
+      "title": "Replace the pull_request_target Pages workflows with a sweep",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/257",
+      "draft": false
+    },
+    {
+      "type": "branch",
       "name": "feature-parameter-addressing",
       "path": "./feature-parameter-addressing/"
     },
