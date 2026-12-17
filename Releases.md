@@ -1,3 +1,10 @@
+# 0.0.46
+
+Use with the 0.0.46 firmware (MSP API 22.16); the 0.0.43 to 0.0.45 firmware works too.
+Add an XA flying style to the Setup Wizard: roll 800, pitch 650, yaw 625 deg/s at 60% expo, so full stick reaches full surface throw in MANUAL and with the gyro gain turned down.
+Add a landing gear option to Model setup: retracts on a switch (CH6) and a nose or tail wheel steered by the rudder stick. Both come straight from the radio, the Setup Wizard leaves them out of its surface steps, and their servos are named GEAR and STEER.
+Stop modes and adjustments being saved with the channel on AUTO, which left them without a switch and without a warning.
+
 # 0.0.45
 
 Use with the 0.0.45 firmware (MSP API 22.16); the 0.0.43 and 0.0.44 firmware works too.
