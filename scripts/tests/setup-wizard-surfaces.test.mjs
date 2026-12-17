@@ -125,3 +125,11 @@ test('mode range from a flicked switch', async () => {
     // radios with 988-2012 endpoints still reach the end stops
     assert.deepEqual(rangeForSwitch(988, 2012), { start: 1500, end: 2100 });
 });
+
+test('landing gear servos are not surfaces', () => {
+    // Model setup gear: a retract on CH #6 and a wheel on the RC yaw input
+    // (Mixer.buildWizardRules()). The wizard must not move either one.
+    const rules = [rule(SET, 3, 1, 1000), rule(SET, 14, 2, 1000), rule(SET, 11, 3, 1000)];
+    const surfaces = surfacesFromRules(rules, 8);
+    assert.deepEqual(surfaces.map((s) => [s.servo, s.kind]), [[0, 'rudder']]);
+});
