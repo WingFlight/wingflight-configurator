@@ -5121,6 +5121,12 @@
     "mixerWizardThrustVectorRoll": {
         "message": "Roll"
     },
+    "mixerWizardThrustVectorRollNeedsTwoMotors": {
+        "message": "Needs two motors: roll comes from tilting two motors against each other. One motor on the centre line can't roll the model."
+    },
+    "mixerWizardThrustVectorRollTwoMotors": {
+        "message": "One tilt servo per motor (left, then right), moving against each other for roll. With Pitch, the same two servos also move together for pitch."
+    },
     "mixerWizardThrustVectorPitch": {
         "message": "Pitch"
     },
@@ -9666,12 +9672,6 @@
     "setupWizardMotorTestCheckBidirectional": {
         "message": "Forward must blow air back over the plane, as if pulling it forward. If it runs the wrong way, reverse the direction in the ESC's settings or swap two motor wires. Reverse must run the other way."
     },
-    "setupWizardMotorMidStick": {
-        "message": "Throttle stick at $1 µs ($2 µs from the middle)."
-    },
-    "setupWizardMotorMidStickOk": {
-        "message": "In the deadband: the motor is stopped and you can arm here."
-    },
     "setupWizardMotorNeutralTitle": {
         "message": "ESC neutral (arming point)"
     },
@@ -9689,6 +9689,12 @@
     },
     "setupWizardMotorNeutralAfterReboot": {
         "message": "The ESC gets the new value once the board runs bidirectional throttle: save and reboot, then come back to this step to try it live."
+    },
+    "setupWizardMotorMidStick": {
+        "message": "Throttle stick at $1 µs ($2 µs from the middle)."
+    },
+    "setupWizardMotorMidStickOk": {
+        "message": "In the deadband: the motor is stopped and you can arm here."
     },
     "setupWizardMotorMidStickOff": {
         "message": "Outside the ±$1 µs deadband. Put the stick in the middle; if it can't get there, centre the radio's throttle or widen the deadband on the Receiver tab."
@@ -9764,6 +9770,15 @@
     },
     "setupWizardGimbalQuestion_yaw": {
         "message": "Does the thrust tilt to the right?"
+    },
+    "setupWizardGimbalQuestion_rollTwin": {
+        "message": "Left motor: does its thrust tilt up? Right motor: down?"
+    },
+    "setupWizardGimbalRollDirection": {
+        "message": "Roll direction (two motors)"
+    },
+    "setupWizardGimbalRollAfterPitch": {
+        "message": "Check pitch first: a pitch fix reverses the servo, which turns roll round as well."
     },
     "setupWizardGimbalQuestion_roll": {
         "message": "Does the gimbal roll right?"

@@ -104,6 +104,23 @@ export function gimbalsFromRules(rules, servoCount) {
   return [...byServo.values()].sort((a, b) => a.servo - b.servo);
 }
 
+// Servos (0-based) with a thrust vector roll rule. Two or more is roll from two
+// motors tilting against each other (Mixer setup with two motors), not a gimbal
+// rolling one motor.
+export function vectorRollServos(rules, servoCount) {
+  const roll = VECTOR_AXES.find((a) => a.key === "roll").input;
+  const servos = new Set();
+  for (const rule of rules) {
+    if (rule.oper !== OP_SET && rule.oper !== OP_ADD) continue;
+    if (rule.src !== roll) continue;
+    if (rule.weight === 0 && rule.weightNeg === 0) continue;
+    const servo = rule.dst - 1;
+    if (servo < 0 || servo >= servoCount) continue;
+    servos.add(servo);
+  }
+  return [...servos].sort((a, b) => a - b);
+}
+
 // Servo numbers (1-based) that the surface mix drives but that are past the
 // board's servo outputs (up to `slots`), so surfacesFromRules() leaves them
 // out. The firmware only counts servo pins with a timer assigned

@@ -16,7 +16,11 @@
   import NumberInput from "@/components/NumberInput.svelte";
   import Switch from "@/components/Switch.svelte";
 
-  import { SERVO_FLAG_REVERSE } from "./surfaces.js";
+  import {
+    SERVO_FLAG_REVERSE,
+    VECTOR_AXES,
+    vectorRollServos,
+  } from "./surfaces.js";
 
   // Thrust vector gimbal: the servos that tilt the motor (thrust vector
   // mixer inputs), and for bidirectional (4D) throttle the surfaces linked
@@ -90,6 +94,40 @@
     const config = FC.SERVO_CONFIG[gimbal.servo];
     config.flags ^= SERVO_FLAG_REVERSE;
     wiz.sendServo(gimbal.servo);
+  }
+
+  //// Roll from two motors: each motor has a tilt servo, and roll tilts them
+  //// against each other (left motor's thrust up and right one's down for
+  //// right roll). The question is per servo, so a reversed servo and swapped
+  //// sides both show up.
+
+  const TV_ROLL_INPUT = VECTOR_AXES.find((a) => a.key === "roll").input;
+
+  let rollServos = $derived(vectorRollServos(FC.MIXER_RULES, wiz.servoCount));
+  let twinRoll = $derived(rollServos.length >= 2);
+
+  function questionKey(axis) {
+    return axis === "roll" && twinRoll ? "rollTwin" : axis;
+  }
+
+  // A servo tilting for pitch that also carries roll: its direction comes
+  // from the pitch check, so a wrong roll turns round its roll rule only.
+  function hasSecondaryRoll(gimbal) {
+    return (
+      twinRoll && gimbal.axis !== "roll" && rollServos.includes(gimbal.servo)
+    );
+  }
+
+  async function answerRoll(gimbal, correct) {
+    answers[`${gimbal.servo}:roll`] = correct ? "ok" : "fixed";
+    if (correct) return;
+    FC.MIXER_RULES = FC.MIXER_RULES.map((r) =>
+      r.oper !== 0 && r.src === TV_ROLL_INPUT && r.dst === gimbal.servo + 1
+        ? { ...r, weight: -r.weight, weightNeg: -r.weightNeg }
+        : r,
+    );
+    await new Promise((resolve) => mspHelper.sendMixerRules(resolve));
+    wiz.markChanged();
   }
 
   // Moves one servo back and forth so the pilot can see which one it is.
@@ -253,7 +291,11 @@
           >
             {$i18n.t(`setupWizardGimbalHold_${gimbal.axis}`)}
           </button>
-          <span>{$i18n.t(`setupWizardGimbalQuestion_${gimbal.axis}`)}</span>
+          <span
+            >{$i18n.t(
+              `setupWizardGimbalQuestion_${questionKey(gimbal.axis)}`,
+            )}</span
+          >
           <button class="btn" onclick={() => answer(gimbal, true)}>
             {$i18n.t("setupWizardGimbalYes")}
           </button>
@@ -267,6 +309,39 @@
           {/if}
         </div>
       </div>
+
+      {#if hasSecondaryRoll(gimbal)}
+        <div class="block">
+          <span class="label">{$i18n.t("setupWizardGimbalRollDirection")}</span>
+          <div class="row">
+            <button
+              class={["btn", holding === `${key}:roll` && "primary"]}
+              onclick={() =>
+                holding === `${key}:roll`
+                  ? release()
+                  : hold(key, "roll", {
+                      roll: CHECK.roll.sign * CHECK_DEFLECTION,
+                    })}
+            >
+              {$i18n.t("setupWizardGimbalHold_roll")}
+            </button>
+            <span>{$i18n.t("setupWizardGimbalQuestion_rollTwin")}</span>
+            <button class="btn" onclick={() => answerRoll(gimbal, true)}>
+              {$i18n.t("setupWizardGimbalYes")}
+            </button>
+            <button class="btn" onclick={() => answerRoll(gimbal, false)}>
+              {$i18n.t("setupWizardGimbalNo")}
+            </button>
+            {#if answers[`${key}:roll`] === "ok"}
+              <span class="good">{$i18n.t("setupWizardGimbalOk")}</span>
+            {:else if answers[`${key}:roll`] === "fixed"}
+              <span class="good">{$i18n.t("setupWizardGimbalReversed")}</span>
+            {/if}
+          </div>
+          <span class="muted">{$i18n.t("setupWizardGimbalRollAfterPitch")}</span
+          >
+        </div>
+      {/if}
 
       <div class="block">
         <span class="label">{$i18n.t("setupWizardGimbalLimits")}</span>
