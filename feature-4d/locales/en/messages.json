@@ -2693,6 +2693,9 @@
     "motorsBidirectionalNote": {
         "message": "Bidirectional (4D) throttle is on (Receiver tab). Zero thrust is <strong>$1 μs</strong>: set the ESC's PPM center throttle to it and its direction to bidirectional, or move the ESC neutral in the Setup Wizard (Motor step) to where your ESC initialises."
     },
+    "motorsBidirectionalSrxl2Note": {
+        "message": "Bidirectional (4D) throttle is on (Receiver tab). Set the SRXL2 ESC to bidirectional in its own setup. The ESC neutral of the Setup Wizard applies to PWM and OneShot ESCs only."
+    },
     "motorsBidirectionalDshotNote": {
         "message": "Bidirectional (4D) throttle is on (Receiver tab). Set the ESC's motor direction to bidirectional (3D)."
     },
