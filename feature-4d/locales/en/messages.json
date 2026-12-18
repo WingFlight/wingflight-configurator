@@ -2691,7 +2691,7 @@
         "message": "Off: the stick moves the surfaces the same way in both directions, so flying backwards the plane turns the other way, as without a gyro. On: the stick reverses together with this axis' gyro, so the plane responds the same way in both directions. Also in MANUAL. No effect with <strong>Never</strong>."
     },
     "motorsBidirectionalNote": {
-        "message": "Bidirectional (4D) throttle is on (Receiver tab). Zero thrust is the middle of the motor range: set the ESC's PPM center throttle to <strong>$1 μs</strong> and its direction to bidirectional."
+        "message": "Bidirectional (4D) throttle is on (Receiver tab). Zero thrust is <strong>$1 μs</strong>: set the ESC's PPM center throttle to it and its direction to bidirectional, or move the ESC neutral in the Setup Wizard (Motor step) to where your ESC initialises."
     },
     "motorsBidirectionalDshotNote": {
         "message": "Bidirectional (4D) throttle is on (Receiver tab). Set the ESC's motor direction to bidirectional (3D)."
@@ -5120,6 +5120,12 @@
     },
     "mixerWizardThrustVectorRoll": {
         "message": "Roll"
+    },
+    "mixerWizardThrustVectorRollNeedsTwoMotors": {
+        "message": "Needs two motors: roll comes from tilting two motors against each other. One motor on the centre line can't roll the model."
+    },
+    "mixerWizardThrustVectorRollTwoMotors": {
+        "message": "One tilt servo per motor (left, then right), moving against each other for roll. With Pitch, the same two servos also move together for pitch."
     },
     "mixerWizardThrustVectorPitch": {
         "message": "Pitch"
@@ -9652,7 +9658,7 @@
         "message": "Set the ESC's motor direction to bidirectional (3D) in BLHeliSuite or your ESC's tool. The deadband, reverse limit and timing are on the Receiver tab."
     },
     "setupWizardMotorBidirectionalPwm": {
-        "message": "Set the ESC's motor direction to bidirectional (3D), and its PPM center throttle to $1 µs (the middle of the motor range). The deadband, reverse limit and timing are on the Receiver tab."
+        "message": "Set the ESC's motor direction to bidirectional (3D). The FC sends $1 µs for zero thrust: set the ESC's PPM center throttle to it, or move the ESC neutral below to where your ESC initialises. The deadband, reverse limit and timing are on the Receiver tab."
     },
     "setupWizardMotorTestDirection": {
         "message": "Direction"
@@ -9665,6 +9671,24 @@
     },
     "setupWizardMotorTestCheckBidirectional": {
         "message": "Forward must blow air back over the plane, as if pulling it forward. If it runs the wrong way, reverse the direction in the ESC's settings or swap two motor wires. Reverse must run the other way."
+    },
+    "setupWizardMotorNeutralTitle": {
+        "message": "ESC neutral (arming point)"
+    },
+    "setupWizardMotorNeutralHelp": {
+        "message": "The pulse the FC sends for zero thrust, and all the time while disarmed. A 3D ESC initialises only when it sees its own neutral at power-up. If yours doesn't, move this to the ESC's neutral instead of reprogramming the ESC (BLHeli, AM32). Forward thrust runs from here to max throttle, reverse from here to min throttle."
+    },
+    "setupWizardMotorNeutralAuto": {
+        "message": "Auto ($1 µs)"
+    },
+    "setupWizardMotorNeutralLive": {
+        "message": "Send to the ESC as I change it (the propeller is removed)"
+    },
+    "setupWizardMotorNeutralLiveHelp": {
+        "message": "To find the point: propeller off, FC on USB, ESC battery unplugged. Plug the battery in. If the ESC plays its ready tones, it initialised at this value. If not, unplug it, move the value a few µs and try again. Save once it arms. The ESC may spin the motor when the value moves while it is armed."
+    },
+    "setupWizardMotorNeutralAfterReboot": {
+        "message": "The ESC gets the new value once the board runs bidirectional throttle: save and reboot, then come back to this step to try it live."
     },
     "setupWizardMotorMidStick": {
         "message": "Throttle stick at $1 µs ($2 µs from the middle)."
@@ -9746,6 +9770,15 @@
     },
     "setupWizardGimbalQuestion_yaw": {
         "message": "Does the thrust tilt to the right?"
+    },
+    "setupWizardGimbalQuestion_rollTwin": {
+        "message": "Left motor: does its thrust tilt up? Right motor: down?"
+    },
+    "setupWizardGimbalRollDirection": {
+        "message": "Roll direction (two motors)"
+    },
+    "setupWizardGimbalRollAfterPitch": {
+        "message": "Check pitch first: a pitch fix reverses the servo, which turns roll round as well."
     },
     "setupWizardGimbalQuestion_roll": {
         "message": "Does the gimbal roll right?"
