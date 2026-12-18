@@ -56,7 +56,7 @@
           <InfoNote>
             <!-- eslint-disable-next-line svelte/no-at-html-tags -->
             {@html $i18n.t("motorsBidirectionalNote", {
-              1: escNeutralPulse(FC.MOTOR_CONFIG),
+              1: escNeutralPulse(FC.MOTOR_CONFIG, FC.REVERSE_FLIGHT_CONFIG),
             })}
           </InfoNote>
         {/if}

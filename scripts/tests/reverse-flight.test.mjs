@@ -6,6 +6,7 @@ import {
     writeReverseFlightConfig,
     motorMaskForThrottleMode,
     escNeutralPulse,
+    escNeutralAuto,
     coupledMaskFromGyro,
     isThrustAxis,
     setThrustAxis,
@@ -79,6 +80,8 @@ test('config reply decodes in firmware order', () => {
         // the coupled axis (yaw) follows the thrust, the others the motion
         reverse_gyro: [REVERSE_GYRO_MOTION, REVERSE_GYRO_MOTION, REVERSE_GYRO_THRUST],
         reverse_stick: [false, false, false],
+        has_esc_neutral: false,
+        esc_neutral: 0,
     });
 });
 
@@ -169,4 +172,38 @@ test('bidirectional throttle sets every motor bidirectional', () => {
 test('ESC neutral is the middle of the motor range', () => {
     assert.equal(escNeutralPulse({ minthrottle: 1070, maxthrottle: 2000 }), 1535);
     assert.equal(escNeutralPulse({ minthrottle: 1000, maxthrottle: 2000 }), 1500);
+});
+
+// The per-axis reply with esc_neutral appended (1467 us)
+const NEUTRAL_REPLY = [...DELTA_REPLY, 0xbb, 0x05];
+
+test('esc_neutral decodes after the stick mask', () => {
+    const config = readReverseFlightConfig(reader(NEUTRAL_REPLY));
+    assert.equal(config.has_esc_neutral, true);
+    assert.equal(config.esc_neutral, 1467);
+    // firmware without it: auto
+    const older = readReverseFlightConfig(reader(DELTA_REPLY));
+    assert.equal(older.has_esc_neutral, false);
+    assert.equal(older.esc_neutral, 0);
+});
+
+test('set payload with esc_neutral is the 23 bytes msp.c expects', () => {
+    const config = readReverseFlightConfig(reader(NEUTRAL_REPLY));
+    const bytes = encode(config);
+    assert.equal(bytes.length, 23);
+    assert.deepEqual(bytes.slice(21), [0xbb, 0x05]);
+    config.esc_neutral = 0;
+    assert.deepEqual(encode(config).slice(21), [0, 0]);
+    // firmware without it still gets 21
+    assert.equal(encode(readReverseFlightConfig(reader(DELTA_REPLY))).length, 21);
+});
+
+test('zero thrust pulse follows esc_neutral inside the motor range', () => {
+    const motor = { minthrottle: 1000, maxthrottle: 2000 };
+    assert.equal(escNeutralAuto(motor), 1500);
+    assert.equal(escNeutralPulse(motor, { esc_neutral: 0 }), 1500);
+    assert.equal(escNeutralPulse(motor, { esc_neutral: 1467 }), 1467);
+    assert.equal(escNeutralPulse(motor, null), 1500);
+    // outside the range the firmware falls back to the middle
+    assert.equal(escNeutralPulse({ minthrottle: 1470, maxthrottle: 2000 }, { esc_neutral: 1467 }), 1735);
 });

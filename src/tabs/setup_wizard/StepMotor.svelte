@@ -11,6 +11,10 @@
     THROTTLE_MODE_BIDIRECTIONAL,
     motorMaskForThrottleMode,
     escNeutralPulse,
+    escNeutralAuto,
+    ESC_NEUTRAL_AUTO,
+    ESC_NEUTRAL_MIN,
+    ESC_NEUTRAL_MAX,
   } from "@/js/ReverseFlight.js";
 
   import MotorArt from "./MotorArt.svelte";
@@ -112,6 +116,69 @@
     wiz.markChanged();
   }
 
+  //// ESC neutral (esc_neutral): the pulse for zero thrust, which the FC also
+  //// sends while disarmed. A 3D ESC initialises only if it sees its own
+  //// neutral at power-up, so this is the arming point. Analog protocols only:
+  //// DShot carries zero thrust as a command, not a pulse width.
+  const NEUTRAL_PROTOCOLS = [
+    "PWM",
+    "ONESHOT125",
+    "ONESHOT42",
+    "MULTISHOT",
+    "CASTLE",
+  ];
+  const NEUTRAL_STEP_US = 1;
+  const NEUTRAL_SEND_DELAY_MS = 100;
+
+  let showNeutral = $derived(
+    bidirectional &&
+      reverseFlight?.has_esc_neutral &&
+      NEUTRAL_PROTOCOLS.includes(current),
+  );
+  let neutralIsAuto = $derived(reverseFlight?.esc_neutral === ESC_NEUTRAL_AUTO);
+  let neutralPulse = $derived(escNeutralPulse(FC.MOTOR_CONFIG, reverseFlight));
+  let neutralChanged = $state(false);
+  // Sends each change straight away, so the ESC sees it while disarmed. Only
+  // while the motor driver already runs bidirectional and nothing on this
+  // step waits for a reboot: before that the motor isn't sent a neutral.
+  let neutralLive = $state(false);
+  let neutralLiveAvailable = $derived(
+    runningBidirectional && !changed && !throttleChanged,
+  );
+  let neutralTimer;
+
+  function sendReverseFlightConfig() {
+    return MSP.promise(
+      MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG),
+    );
+  }
+
+  function sendNeutralSoon() {
+    if (!neutralLive || !neutralLiveAvailable || wiz.armed) return;
+    clearTimeout(neutralTimer);
+    neutralTimer = setTimeout(sendReverseFlightConfig, NEUTRAL_SEND_DELAY_MS);
+  }
+
+  function setNeutral(value) {
+    if (!reverseFlight) return;
+    reverseFlight.esc_neutral =
+      value === ESC_NEUTRAL_AUTO
+        ? ESC_NEUTRAL_AUTO
+        : Math.min(
+            ESC_NEUTRAL_MAX,
+            Math.max(ESC_NEUTRAL_MIN, Math.round(value)),
+          );
+    neutralChanged = true;
+    wiz.markChanged();
+    sendNeutralSoon();
+  }
+
+  function setNeutralLive(on) {
+    neutralLive = on;
+    if (on && neutralChanged) sendNeutralSoon();
+  }
+
   function choose(choice) {
     setProtocol(indexOf(choice.protocol));
   }
@@ -136,11 +203,9 @@
         mspHelper.crunch(MSPCodes.MSP_SET_MOTOR_CONFIG),
       );
     }
-    if (throttleChanged && FC.REVERSE_FLIGHT_CONFIG) {
-      await MSP.promise(
-        MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG,
-        mspHelper.crunch(MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG),
-      );
+    if ((throttleChanged || neutralChanged) && FC.REVERSE_FLIGHT_CONFIG) {
+      clearTimeout(neutralTimer);
+      await sendReverseFlightConfig();
     }
   });
 
@@ -174,6 +239,12 @@
     stopSpin();
     statusStopped = true;
     clearTimeout(statusTimer);
+    // A change still waiting is sent, so the FC holds what the step showed
+    // (Save writes it, Revert sends the snapshot back).
+    if (neutralTimer && neutralLive && neutralLiveAvailable) {
+      clearTimeout(neutralTimer);
+      sendReverseFlightConfig();
+    }
   });
 </script>
 
@@ -251,10 +322,63 @@
         {$i18n.t("setupWizardMotorBidirectionalDshot")}
       {:else}
         {$i18n.t("setupWizardMotorBidirectionalPwm", {
-          1: escNeutralPulse(FC.MOTOR_CONFIG),
+          1: neutralPulse,
         })}
       {/if}
     </p>
+    {#if showNeutral}
+      <section class="neutral">
+        <strong>{$i18n.t("setupWizardMotorNeutralTitle")}</strong>
+        <p class="muted">{$i18n.t("setupWizardMotorNeutralHelp")}</p>
+        <div class="neutral-row">
+          <button
+            class="btn"
+            aria-label="−{NEUTRAL_STEP_US} µs"
+            disabled={wiz.armed}
+            onclick={() => setNeutral(neutralPulse - NEUTRAL_STEP_US)}>−</button
+          >
+          <input
+            type="range"
+            aria-label={$i18n.t("setupWizardMotorNeutralTitle")}
+            min={ESC_NEUTRAL_MIN}
+            max={ESC_NEUTRAL_MAX}
+            step={NEUTRAL_STEP_US}
+            value={neutralPulse}
+            disabled={wiz.armed}
+            oninput={(e) => setNeutral(Number(e.target.value))}
+          />
+          <button
+            class="btn"
+            aria-label="+{NEUTRAL_STEP_US} µs"
+            disabled={wiz.armed}
+            onclick={() => setNeutral(neutralPulse + NEUTRAL_STEP_US)}>+</button
+          >
+          <span class="neutral-value">{neutralPulse} µs</span>
+          <button
+            class={["btn", neutralIsAuto && "primary"]}
+            disabled={wiz.armed}
+            onclick={() => setNeutral(ESC_NEUTRAL_AUTO)}
+          >
+            {$i18n.t("setupWizardMotorNeutralAuto", {
+              1: escNeutralAuto(FC.MOTOR_CONFIG),
+            })}
+          </button>
+        </div>
+        {#if neutralLiveAvailable}
+          <label class="prop">
+            <input
+              type="checkbox"
+              checked={neutralLive}
+              onchange={(e) => setNeutralLive(e.target.checked)}
+            />
+            {$i18n.t("setupWizardMotorNeutralLive")}
+          </label>
+          <p class="muted">{$i18n.t("setupWizardMotorNeutralLiveHelp")}</p>
+        {:else}
+          <p class="muted">{$i18n.t("setupWizardMotorNeutralAfterReboot")}</p>
+        {/if}
+      </section>
+    {/if}
     {#if stick}
       <div class={["midstick", stick.inDeadband ? "ok" : "off"]}>
         <i
@@ -385,6 +509,36 @@
 </div>
 
 <style lang="scss">
+  .neutral {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-sunken);
+    max-width: 70ch;
+  }
+
+  .neutral-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 160px;
+    }
+  }
+
+  .neutral-value {
+    min-width: 5em;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
   .midstick {
     display: flex;
     align-items: center;

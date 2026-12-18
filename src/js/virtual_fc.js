@@ -621,7 +621,8 @@ function encodeReverseFlightConfig() {
     .push8(c.reverse_gyro[2])
     .push8(
       c.reverse_stick.reduce((m, on, axis) => (on ? m | (1 << axis) : m), 0),
-    );
+    )
+    .push16(c.esc_neutral);
   return Uint8Array.from(buffer);
 }
 
@@ -676,12 +677,12 @@ export function getVirtualResponse(code, requestData) {
       return decodeVirtualReply(code, encodeReverseFlightConfig());
     case MSPCodes.MSP2_WING_REVERSE_FLIGHT_STATUS:
       return decodeVirtualReply(code, encodeReverseFlightStatus());
-    // 14, 17 or 21 bytes, as msp.c accepts: the settings and the motor mask, then
-    // the vario settings, then the per-axis gyro modes and the stick mask. Without
-    // the gyro modes the coupled-axes byte sets THRUST on its axes.
+    // 14, 17, 21 or 23 bytes, as msp.c accepts: the settings and the motor mask, then
+    // the vario settings, then the per-axis gyro modes and the stick mask, then
+    // esc_neutral. Without the gyro modes the coupled-axes byte sets THRUST on its axes.
     case MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG: {
       const len = requestData?.length;
-      if (len === 14 || len === 17 || len === 21) {
+      if (len === 14 || len === 17 || len === 21 || len === 23) {
         const u16 = (i) => requestData[i] | (requestData[i + 1] << 8);
         const c = virtualReverseFlightConfig;
         Object.assign(c, {
@@ -700,7 +701,10 @@ export function getVirtualResponse(code, requestData) {
           c.reverse_vario_crossover = u16(14);
           c.reverse_vario_fade = requestData[16];
         }
-        if (len === 21) {
+        if (len === 23) {
+          c.esc_neutral = Math.min(u16(21), 2000);
+        }
+        if (len >= 21) {
           c.reverse_gyro = [0, 1, 2].map((axis) =>
             Math.min(requestData[17 + axis], REVERSE_GYRO_NONE),
           );

@@ -40,6 +40,14 @@ export const COUPLED_AXIS_ROLL = 1 << REVERSE_AXIS_ROLL;
 export const COUPLED_AXIS_PITCH = 1 << REVERSE_AXIS_PITCH;
 export const COUPLED_AXIS_YAW = 1 << REVERSE_AXIS_YAW;
 
+// esc_neutral: the pulse (us) a bidirectional PWM/OneShot ESC gets for zero thrust,
+// also while disarmed, which is when a 3D ESC initialises. 0 is the middle of
+// min_throttle..max_throttle. The firmware takes 0..2000 and falls back to the middle
+// for a value outside the motor range; the Configurator offers the range ESCs use.
+export const ESC_NEUTRAL_AUTO = 0;
+export const ESC_NEUTRAL_MIN = 1400;
+export const ESC_NEUTRAL_MAX = 1600;
+
 // pg/reverse_flight.c defaults
 export const REVERSE_FLIGHT_DEFAULTS = {
   throttle_mode: THROTTLE_MODE_NORMAL,
@@ -56,6 +64,7 @@ export const REVERSE_FLIGHT_DEFAULTS = {
   // [roll, pitch, yaw]: REVERSE_GYRO_* and stick reversal on/off
   reverse_gyro: [REVERSE_GYRO_MOTION, REVERSE_GYRO_MOTION, REVERSE_GYRO_MOTION],
   reverse_stick: [false, false, false],
+  esc_neutral: ESC_NEUTRAL_AUTO,
 };
 
 // The coupled-axes byte older firmware reads: the axes whose gyro follows the thrust
@@ -138,13 +147,17 @@ export function readReverseFlightConfig(data) {
     config.reverse_gyro = gyroFromCoupledMask(coupledMask);
     config.reverse_stick = [false, false, false];
   }
+
+  // esc_neutral, after the stick mask
+  config.has_esc_neutral = config.has_axis_modes && data.byteLength >= 27;
+  config.esc_neutral = config.has_esc_neutral ? data.readU16() : ESC_NEUTRAL_AUTO;
   return config;
 }
 
 // MSP2_WING_SET_REVERSE_FLIGHT_CONFIG: the read without its version byte, the
 // neutral and the motor count (14 bytes). To firmware with per-axis gyro modes also
 // the vario settings, the three gyro modes and the stick mask (21 bytes); it then
-// ignores the coupled-axes byte.
+// ignores the coupled-axes byte. Then esc_neutral when the firmware has it (23 bytes).
 export function writeReverseFlightConfig(buffer, config) {
   buffer
     .push8(config.throttle_mode)
@@ -172,6 +185,9 @@ export function writeReverseFlightConfig(buffer, config) {
           0,
         ),
       );
+    if (config.has_esc_neutral) {
+      buffer.push16(config.esc_neutral);
+    }
   }
 }
 
@@ -206,8 +222,18 @@ export function motorMaskForThrottleMode(throttleMode, motorCount) {
   return (1 << Math.max(motorCount, 1)) - 1;
 }
 
-// ESC PPM centre for a bidirectional PWM/OneShot motor: the firmware maps zero
-// thrust to the middle of min_throttle..max_throttle.
-export function escNeutralPulse(motorConfig) {
+// The middle of min_throttle..max_throttle: zero thrust with esc_neutral 0.
+export function escNeutralAuto(motorConfig) {
   return Math.round((motorConfig.minthrottle + motorConfig.maxthrottle) / 2);
+}
+
+// Pulse the firmware sends a bidirectional PWM/OneShot motor for zero thrust
+// (reverseFlightBidirPulse() in pg/reverse_flight.h): esc_neutral when it lies
+// inside min_throttle..max_throttle, else the middle of that range.
+export function escNeutralPulse(motorConfig, reverseConfig = null) {
+  const neutral = reverseConfig?.esc_neutral ?? ESC_NEUTRAL_AUTO;
+  if (neutral > motorConfig.minthrottle && neutral < motorConfig.maxthrottle) {
+    return neutral;
+  }
+  return escNeutralAuto(motorConfig);
 }
