@@ -15,6 +15,7 @@
     ESC_NEUTRAL_AUTO,
     ESC_NEUTRAL_MIN,
     ESC_NEUTRAL_MAX,
+    ESC_NEUTRAL_PROTOCOLS,
   } from "@/js/ReverseFlight.js";
 
   import MotorArt from "./MotorArt.svelte";
@@ -120,20 +121,13 @@
   //// sends while disarmed. A 3D ESC initialises only if it sees its own
   //// neutral at power-up, so this is the arming point. Analog protocols only:
   //// DShot carries zero thrust as a command, not a pulse width.
-  const NEUTRAL_PROTOCOLS = [
-    "PWM",
-    "ONESHOT125",
-    "ONESHOT42",
-    "MULTISHOT",
-    "CASTLE",
-  ];
   const NEUTRAL_STEP_US = 1;
   const NEUTRAL_SEND_DELAY_MS = 100;
 
   let showNeutral = $derived(
     bidirectional &&
       reverseFlight?.has_esc_neutral &&
-      NEUTRAL_PROTOCOLS.includes(current),
+      ESC_NEUTRAL_PROTOCOLS.includes(current),
   );
   let neutralIsAuto = $derived(reverseFlight?.esc_neutral === ESC_NEUTRAL_AUTO);
   let neutralPulse = $derived(escNeutralPulse(FC.MOTOR_CONFIG, reverseFlight));

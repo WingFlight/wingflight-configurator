@@ -591,8 +591,20 @@ const virtualReverseFlightConfig = {
   motor_bidir_mask: 0,
 };
 
+// Same as the firmware's getThrottleNeutral(): the middle of the throttle range, which
+// is rc_center unless rc_min_throttle/rc_max_throttle move it.
 function virtualThrottleNeutral() {
-  return FC.RC_CONFIG?.rc_center ?? 1500;
+  const rc = FC.RC_CONFIG ?? {};
+  const center = rc.rc_center ?? 1500;
+  const deflection = rc.rc_deflection ?? 400;
+  const clamp = (v) => Math.min(Math.max(v, 885), 2115);
+  const min = rc.rc_min_throttle
+    ? clamp(rc.rc_min_throttle)
+    : center - deflection * 0.9;
+  const max = rc.rc_max_throttle
+    ? clamp(rc.rc_max_throttle)
+    : center + deflection * 0.9;
+  return Math.round((min + Math.max(max, min + 10)) / 2);
 }
 
 function encodeReverseFlightConfig() {
@@ -1170,7 +1182,9 @@ export function applyVirtualConfig() {
   };
 
   // Mirrors the boxes wingflight-firmware reports (msp/msp_box.c) for a board with an
-  // accelerometer and no GPS, LED strip or thrust vector: names and permanent IDs pair by index.
+  // accelerometer and no GPS or LED strip: names and permanent IDs pair by index. The
+  // firmware always offers the thrust vector modes; they are last here so the mode bits
+  // of the others keep their place.
   FC.AUX_CONFIG = [
     "ARM",
     "ANGLE",
@@ -1187,8 +1201,12 @@ export function applyVirtualConfig() {
     "MANUAL",
     "AUTO TRIM",
     "TRADITIONAL",
+    "THRUST VECTOR",
+    "THRUST VECTOR ATTITUDE HOLD",
   ];
-  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 65];
+  FC.AUX_CONFIG_IDS = [
+    0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 65, 63, 64,
+  ];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

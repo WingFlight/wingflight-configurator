@@ -48,6 +48,16 @@ export const ESC_NEUTRAL_AUTO = 0;
 export const ESC_NEUTRAL_MIN = 1400;
 export const ESC_NEUTRAL_MAX = 1600;
 
+// Throttle protocols (names as in the Motors tab) that send zero thrust as a pulse
+// width, so esc_neutral applies. DShot sends it as a command; SRXL2 has its own path.
+export const ESC_NEUTRAL_PROTOCOLS = [
+  "PWM",
+  "ONESHOT125",
+  "ONESHOT42",
+  "MULTISHOT",
+  "CASTLE",
+];
+
 // pg/reverse_flight.c defaults
 export const REVERSE_FLIGHT_DEFAULTS = {
   throttle_mode: THROTTLE_MODE_NORMAL,

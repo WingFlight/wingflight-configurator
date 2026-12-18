@@ -266,15 +266,22 @@
     return mspHelper.sendModeOverride(ids, OVERRIDE_TIMEOUT_MS);
   }
 
+  // Only a loaded value that isn't "off": until the overrides are read (or for an
+  // input this firmware doesn't have) the value is missing, and sending it would
+  // hold that input at zero.
+  function isHeld(value, off) {
+    return Number.isFinite(value) && value !== off;
+  }
+
   function refreshOverrides() {
     sendModeOverride(forced ? [forced.id] : []);
     for (const input of HELD_INPUTS) {
-      if (FC.MIXER_OVERRIDE[input] !== Mixer.OVERRIDE_OFF) {
+      if (isHeld(FC.MIXER_OVERRIDE?.[input], Mixer.OVERRIDE_OFF)) {
         mspHelper.sendMixerOverride(input, undefined, OVERRIDE_TIMEOUT_MS);
       }
     }
     for (let i = 0; i < servoCount; i++) {
-      if (FC.SERVO_OVERRIDE[i] !== SERVO_OVERRIDE_OFF) {
+      if (isHeld(FC.SERVO_OVERRIDE?.[i], SERVO_OVERRIDE_OFF)) {
         mspHelper.sendServoOverride(i, undefined, OVERRIDE_TIMEOUT_MS);
       }
     }
