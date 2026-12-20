@@ -8203,6 +8203,12 @@
     "modeHelp MANUAL": {
         "message": "Turns stabilization off but keeps your rates and expo. Full-stick throw follows the F gain and rates, so it is less than full travel; set throws in PASSTHROUGH mode instead."
     },
+    "mode RATE": {
+        "message": "RATE"
+    },
+    "modeHelp RATE": {
+        "message": "Opts into the I-term in plain rate flight: the stabilizer holds a trim or disturbance correction after the stick is released, unlike the default Traditional feel. Lets the out-of-trim alert, Tune Advisor and Prop-Hang Relax work."
+    },
     "mode TRADITIONAL": {
         "message": "TRADITIONAL"
     },
@@ -10227,6 +10233,12 @@
     },
     "setupWizardModesHelp_manual": {
         "message": "Stabilization off, with your rates kept. A good bail-out if the stabilizer misbehaves."
+    },
+    "setupWizardModes_rate": {
+        "message": "RATE"
+    },
+    "setupWizardModesHelp_rate": {
+        "message": "Stabilized rate flight with the I-term active: it holds a correction after the stick returns to center. Traditional is the default without it."
     },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"
