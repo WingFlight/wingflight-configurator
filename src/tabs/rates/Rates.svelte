@@ -3,6 +3,7 @@
   import { onMount, onDestroy } from "svelte";
 
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
+  import { BASE_MODE_DEFAULTS, baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
@@ -13,6 +14,7 @@
   import Select from "@/components/Select.svelte";
 
   import RatesTable from "./RatesTable.svelte";
+  import ThrowsTable from "./ThrowsTable.svelte";
   import RateCurveChart from "./RateCurveChart.svelte";
   import Dynamics from "./Dynamics.svelte";
   import RatePreview from "./RatePreview.svelte";
@@ -70,7 +72,13 @@
   let liveSetpoints = $state({ roll: 0, pitch: 0, yaw: 0 });
 
   function snapshotState() {
-    return $state.snapshot({ RC_TUNING: FC.RC_TUNING });
+    return $state.snapshot({
+      RC_TUNING: FC.RC_TUNING,
+      BASE_MODE_CONFIG: {
+        stick_throw: FC.BASE_MODE_CONFIG.stick_throw,
+        throw_expo: FC.BASE_MODE_CONFIG.throw_expo,
+      },
+    });
   }
 
   let changes = $derived.by(() => {
@@ -82,6 +90,9 @@
   });
 
   let dirty = $derived(changes.length > 0);
+  let baseModeDirty = $derived(
+    changes.some((change) => change.path[0] === "BASE_MODE_CONFIG"),
+  );
   let showToolbar = $derived(!loading && dirty);
 
   let rateProfileTabs = $derived(
@@ -187,6 +198,7 @@
   onMount(async () => {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
+    await MSP.promise(MSPCodes.MSP2_WING_BASE_MODE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
 
@@ -286,6 +298,11 @@
 
     Object.assign(FC.RC_TUNING, DYNAMICS_DEFAULTS);
 
+    if (FC.BASE_MODE_CONFIG.hasBaseMode) {
+      FC.BASE_MODE_CONFIG.stick_throw = [...BASE_MODE_DEFAULTS.stick_throw];
+      FC.BASE_MODE_CONFIG.throw_expo = [...BASE_MODE_DEFAULTS.throw_expo];
+    }
+
     resetDialogEl.close();
   }
 
@@ -294,6 +311,18 @@
   }
 
   export async function onSave() {
+    // The firmware refuses the base mode write while armed, so keep it ahead
+    // of the other writes and stop before EEPROM_WRITE if it is refused.
+    if (FC.BASE_MODE_CONFIG.hasBaseMode && baseModeDirty) {
+      const response = await MSP.promise(
+        MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
+      );
+      if (baseModeWriteRefused(response)) {
+        GUI.log($i18n.t("baseModeSaveRefused"));
+        return;
+      }
+    }
     await MSP.promise(
       MSPCodes.MSP_SET_RC_TUNING,
       mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING),
@@ -306,6 +335,14 @@
 
   export async function onRevert() {
     Object.assign(FC.RC_TUNING, initialState.RC_TUNING);
+    if (FC.BASE_MODE_CONFIG.hasBaseMode) {
+      FC.BASE_MODE_CONFIG.stick_throw = [
+        ...initialState.BASE_MODE_CONFIG.stick_throw,
+      ];
+      FC.BASE_MODE_CONFIG.throw_expo = [
+        ...initialState.BASE_MODE_CONFIG.throw_expo,
+      ];
+    }
   }
 
   export function isDirty() {
@@ -351,6 +388,9 @@
   <div class="content">
     <div>
       <RatesTable {maxAngularRoll} {maxAngularPitch} {maxAngularYaw} />
+      {#if FC.BASE_MODE_CONFIG.hasBaseMode}
+        <ThrowsTable />
+      {/if}
       <RateCurveChart
         {currentRates}
         {maxAngularVel}

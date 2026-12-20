@@ -167,6 +167,15 @@
     "backupOldBusServosSkipped": {
         "message": "<span class=\"message-negative\">Restore:</span> $1 line(s) for servo 9 and above were left out, because this backup was made before MSP API 22.16 and numbers bus servos differently. Set those servos and their mixer rules up again by hand."
     },
+    "backupPreDampedBaseModeRefused": {
+        "message": "<span class=\"message-negative\">Restore stopped:</span> this backup was made before MSP API 22.17 (DAMPED base mode). The base mode, flight modes and gain meanings changed, so it is not replayed automatically. Set the model up again with the Setup Wizard, or copy individual settings over by hand."
+    },
+    "backupPreDampedBaseModeWarning": {
+        "message": "<span class=\"message-negative\">Warning:</span> This backup was made before MSP API 22.17 (DAMPED base mode). The base mode, flight modes, throws, axis feel and feedforward gain changed, so restoring it will probably leave the model misconfigured. A fresh setup is recommended; only execute this if you know which lines are still valid."
+    },
+    "baseModeSaveRefused": {
+        "message": "<span class=\"message-negative\">Not saved:</span> the base mode settings (base mode, flaps, throws and axis feel) cannot be changed while armed. Disarm the model and save again."
+    },
     "eepromSaved": {
         "message": "EEPROM <span class=\"message-positive\">saved</span>"
     },
@@ -1917,6 +1926,42 @@
     "configurationFeaturesHelp": {
         "message": "<strong>Note:</strong> Not all features are supported by all flight controllers. If you enable a specific feature, and it is disabled after you hit 'Save and Reboot', it means that this feature is not supported."
     },
+    "configurationBaseMode": {
+        "message": "Base Mode"
+    },
+    "configurationRateDefault": {
+        "message": "Rate by default"
+    },
+    "configurationRateDefaultHelp": {
+        "message": "When on, the base mode is RATE and the RATE switch selects DAMPED. RATE is blocked while the flaps are deployed."
+    },
+    "configurationFlapChannel": {
+        "message": "Flap channel"
+    },
+    "configurationFlapChannelHelp": {
+        "message": "Channel the flaps are on, used to block RATE while they are deployed. Auto uses the channel of the flap compensation mixer rule."
+    },
+    "configurationFlapAuto": {
+        "message": "Auto"
+    },
+    "configurationFlapNone": {
+        "message": "None"
+    },
+    "configurationFlapChannelCh": {
+        "message": "CH $1"
+    },
+    "configurationFlapRetracted": {
+        "message": "Flaps retracted [%]"
+    },
+    "configurationFlapRetractedHelp": {
+        "message": "Flap channel position with the flaps up, percent (-100 to 100)."
+    },
+    "configurationFlapThreshold": {
+        "message": "Flap threshold [%]"
+    },
+    "configurationFlapThresholdHelp": {
+        "message": "How far the flap channel must move from the retracted position to count as deployed (1-100%)."
+    },
     "configurationBoardAlignment": {
         "message": "Board and Sensor Alignment"
     },
@@ -2516,8 +2561,7 @@
         "message": "Feedforward"
     },
     "profilesFeedforwardHelp": {
-        "message": "This is an additional pushing term based on stick input. FF helps the P-term push the craft for commanded stick moves, does not react to any aircraft movements though. The FF-term pushes based on the difference between the commanded Setpoint (deg/sec). Higher values (gains) will result in a sharper response to stick input. Too high of values may result in overshoot, as well as strikeback at the end of control inputs. Too low or zero (0) values will result in a slow and delayed response to stick inputs, as well as continued rotation after the stick is released.",
-        "description": "Feedforward Term helpicon message on PID table titlebar"
+        "message": "Feedforward match in percent (0-200). RATE takes its feedforward from the throw: at 100 the feedforward alone gives the throw at the full-stick rate, and P and I only correct towards the commanded rate. Below 100 leaves more to P and I for light airframes with very large surfaces; 0 switches it off. DAMPED and MANUAL do not use F."
     },
     "profilesBoost": {
         "message": "Boost"
@@ -5964,6 +6008,9 @@
     "firmwareFlasherWizardRestorePrompt": {
         "message": "Flashing complete. Restore your saved configuration onto the new firmware now?"
     },
+    "firmwareFlasherWizardRestoreReSetupRequired": {
+        "message": "This backup was made before the new DAMPED base mode (MSP API 22.17). The flight modes, base mode, throws, axis feel and feedforward gain changed, so the backup is not restored automatically. Set the model up again with the Setup Wizard or the Configuration, Rates and Profiles tabs."
+    },
     "firmwareFlasherWizardRestoreNow": {
         "message": "Restore Now"
     },
@@ -6065,6 +6112,9 @@
     },
     "firmwareFlasherFinishedTitle": {
         "message": "All done -- the update is complete"
+    },
+    "firmwareFlasherFinishedRestoreReSetupRequired": {
+        "message": "The old configuration was not restored: the new DAMPED base mode needs a fresh setup."
     },
     "firmwareFlasherFinishedRestoreSkipped": {
         "message": "Configuration restore was skipped."
@@ -6900,6 +6950,21 @@
     "profilesPropHangFadeHelp": {
         "message": "Time over which the roll I-term comes back after the hang ends"
     },
+    "profilesAxisFeel": {
+        "message": "Axis feel"
+    },
+    "profilesGyroAuthority": {
+        "message": "Gyro authority [%]"
+    },
+    "profilesGyroAuthorityHelp": {
+        "message": "Cap on the P and D terms in DAMPED, as a percentage of full surface travel. 100 leaves them uncapped; lower values let the aircraft rotate more freely with the gyro only damping."
+    },
+    "profilesItermStickLimit": {
+        "message": "I-term stick limit [%]"
+    },
+    "profilesItermStickLimitHelp": {
+        "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
+    },
     "profilesItermDecayGroup": {
         "message": "I-Term Decay"
     },
@@ -7139,6 +7204,18 @@
     },
     "rateSetupRatesPreview": {
         "message": "Rates Preview"
+    },
+    "rateSetupThrows": {
+        "message": "Throws"
+    },
+    "rateSetupThrowsHelp": {
+        "message": "Full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw, and its expo. RATE takes its feedforward from the same throw."
+    },
+    "rateSetupThrow": {
+        "message": "Throw [%]"
+    },
+    "rateSetupThrowExpo": {
+        "message": "Expo [%]"
     },
     "rateSetupDynamic": {
         "message": "Dynamics"
@@ -8195,16 +8272,19 @@
         "message": "MANUAL"
     },
     "modeHelp GYRO OFF": {
-        "message": "Turns stabilization off but keeps your rates and expo. Full-stick throw follows the F gain and rates, so it is less than full travel; set throws in PASSTHROUGH mode instead."
+        "message": "Turns stabilization off: the stick moves the surface through the throw and throw expo, with no gyro damping. Full-stick throw is the throw setting in the current rate profile."
     },
     "mode MANUAL": {
         "message": "MANUAL"
     },
     "modeHelp MANUAL": {
-        "message": "Turns stabilization off but keeps your rates and expo. Full-stick throw follows the F gain and rates, so it is less than full travel; set throws in PASSTHROUGH mode instead."
+        "message": "Turns stabilization off: the stick moves the surface through the throw and throw expo, with no gyro damping. Full-stick throw is the throw setting in the current rate profile."
     },
-    "mode TRADITIONAL": {
-        "message": "TRADITIONAL"
+    "mode RATE": {
+        "message": "RATE"
+    },
+    "modeHelp RATE": {
+        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. Blocked while the flaps are deployed. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
@@ -10227,6 +10307,12 @@
     },
     "setupWizardModesHelp_manual": {
         "message": "Stabilization off, with your rates kept. A good bail-out if the stabilizer misbehaves."
+    },
+    "setupWizardModes_rate": {
+        "message": "RATE"
+    },
+    "setupWizardModesHelp_rate": {
+        "message": "Rate command base mode. Blocked while the flaps are deployed; otherwise the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps."
     },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"

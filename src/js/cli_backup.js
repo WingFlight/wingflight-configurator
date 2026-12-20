@@ -54,6 +54,7 @@ export function isWingflightBackup(text) {
 // the same as before. The API version is in the banner `dump`/`diff` open
 // with ("... MSP API: 22.15"); text without one is replayed as it is.
 const SERVO_LIST_API = { major: 22, minor: 16 };
+const DAMPED_BASE_MODE_API = { major: 22, minor: 17 };
 const BACKUP_API_VERSION = /^#.*\bMSP API:\s*(\d+)\.(\d+)/m;
 const OLD_BUS_SERVO_LINES = [
   /^servo\s+(trim\s+)?(9|[12]\d|3[0-2])\b/i,
@@ -61,17 +62,36 @@ const OLD_BUS_SERVO_LINES = [
   /^set\s+bus_servo_clone_pwm\b/i,
 ];
 
-export function backupPredatesServoList(text) {
+function backupApiVersion(text) {
   const match = text ? BACKUP_API_VERSION.exec(text) : null;
   if (!match) {
-    return false;
+    return null;
   }
-  const major = Number(match[1]);
-  const minor = Number(match[2]);
+  return { major: Number(match[1]), minor: Number(match[2]) };
+}
+
+function backupApiPredates(text, api) {
+  const version = backupApiVersion(text);
   return (
-    major < SERVO_LIST_API.major ||
-    (major === SERVO_LIST_API.major && minor < SERVO_LIST_API.minor)
+    !!version &&
+    (version.major < api.major ||
+      (version.major === api.major && version.minor < api.minor))
   );
+}
+
+export function backupPredatesServoList(text) {
+  return backupApiPredates(text, SERVO_LIST_API);
+}
+
+// MSP API 22.17 replaced the always-on RATE loop with DAMPED as the base
+// mode, made RATE a switch, retired TRADITIONAL, read the F gain as a 0-200
+// percent match instead of a gain and added throws and per-axis damping.
+// Settings in an older backup don't mean the same thing once replayed into
+// 22.17 firmware, so it is not restored automatically: the model has to be
+// set up again. The API version is in the banner `dump`/`diff` open with;
+// text without one is not blocked here.
+export function backupPredatesDampedBaseMode(text) {
+  return backupApiPredates(text, DAMPED_BASE_MODE_API);
 }
 
 // Returns the text to replay and the lines that were left out of it.
@@ -237,7 +257,15 @@ function endsWithSave(text) {
  * false if the text looked like a backup but the FC never rebooted after
  * all the retries.
  */
-export async function replayBackup(cliEngine, backupText) {
+export async function replayBackup(cliEngine, backupText, { allowPreDampedBaseMode = false } = {}) {
+  if (backupPredatesDampedBaseMode(backupText) && !allowPreDampedBaseMode) {
+    console.warn(
+      "Restore: refused a backup made before MSP API 22.17 (DAMPED base mode)",
+    );
+    GUI.log(i18n.getMessage("backupPreDampedBaseModeRefused"));
+    return false;
+  }
+
   const { text: commandsText, skipped } = adaptBackupForServoList(backupText);
   if (skipped.length > 0) {
     console.warn(
@@ -333,6 +361,14 @@ async function captureOverSerial(port, baud, command, onStatus) {
  * `onStatus`, if given, is called with "connecting" then "running".
  */
 export async function restoreOverSerial(port, baud, backupText, onStatus) {
+  if (backupPredatesDampedBaseMode(backupText)) {
+    console.warn(
+      "Restore: refused a backup made before MSP API 22.17 (DAMPED base mode)",
+    );
+    GUI.log(i18n.getMessage("backupPreDampedBaseModeRefused"));
+    return false;
+  }
+
   let valid = false;
   let cliEngine;
   let onReceive;

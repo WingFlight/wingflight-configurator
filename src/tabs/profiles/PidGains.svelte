@@ -20,13 +20,14 @@
     },
     { key: "I", label: "profilesIntegral", help: "profilesIntegralHelp" },
     { key: "D", label: "profilesDerivative", help: "profilesDerivativeHelp" },
-    // Firmware floors F at 50 (PID_F_GAIN_MIN): MANUAL mode flies on the F-term
-    // alone, so F = 0 meant no surface movement in MANUAL.
+    // F is the feedforward match in percent (0-200): at 100 the feedforward
+    // alone gives the throw at the full-stick rate.
     {
       key: "F",
       label: "profilesFeedforward",
       help: "profilesFeedforwardHelp",
-      min: 50,
+      min: 0,
+      max: 200,
     },
     { key: "B", label: "profilesBoost", help: "profilesBoostHelp" },
   ];
@@ -46,7 +47,7 @@
   >
     <NumberInput
       min={GAINS[gainIndex].min ?? 0}
-      max="1000"
+      max={GAINS[gainIndex].max ?? 1000}
       bind:value={FC.PIDS[axisIndex][gainIndex]}
     />
     {#if adjustment}

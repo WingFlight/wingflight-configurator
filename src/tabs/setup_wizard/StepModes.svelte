@@ -28,6 +28,7 @@
       names: ["MANUAL", "GYRO OFF"],
       icon: "fa-hand-paper",
     },
+    { id: 66, key: "rate", names: ["RATE"], icon: "fa-tachometer-alt" },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
     // See the Trim and gain step.
