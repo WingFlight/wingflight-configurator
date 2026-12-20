@@ -262,6 +262,13 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
+    },
+    {
+      "type": "branch",
+      "name": "feature-trad-default",
+      "path": "./feature-trad-default/",
+      "branch": "feature/trad-default",
+      "date": "2026-12-20T21:58:58Z"
     }
   ]
 }
