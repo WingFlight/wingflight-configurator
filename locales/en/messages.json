@@ -170,6 +170,27 @@
     "backupPreDampedBaseModeWarning": {
         "message": "<strong>Base mode has been forced to the new default, DAMPED.</strong> This backup predates the DAMPED base mode (or still sets the removed Rate by default option). RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
     },
+    "radioTrimUpgradeTitle": {
+        "message": "Change your radio before you fly"
+    },
+    "radioTrimUpgradeIntro": {
+        "message": "This backup was made for firmware that had its own servo trim, so your radio is probably set up with its trims taken off the main mix and sent to the flight controller on extra mixer lines. That trim no longer exists. The radio's own trims now move the surfaces directly, as on a model without a stabilizer. Until you change the radio, your trims will do nothing."
+    },
+    "radioTrimUpgradeStep1": {
+        "message": "<b>Delete the trim mixes.</b> On the radio, remove the mixer lines (and any channels) you added to send the aileron, elevator and rudder trims to the flight controller. The Servo Trim adjustments they drove have been removed from the firmware."
+    },
+    "radioTrimUpgradeStep2": {
+        "message": "<b>Turn the trims back on in the main mix.</b> On the aileron, elevator and rudder mixer lines, switch the trim back on (EdgeTX: the mixer line's <i>Trim</i> option; Ethos: the mix's <i>Trim</i> setting). If you turned the trims off another way, for example in the flight modes, undo that too."
+    },
+    "radioTrimUpgradeStep3": {
+        "message": "<b>Centre the trims.</b> Set every trim to zero. Servo trims saved by the old firmware were moved into the servo centres when the backup was restored, so the surfaces already start where you had them trimmed."
+    },
+    "radioTrimUpgradeStep4": {
+        "message": "<b>Check on the bench.</b> In DAMPED or MANUAL, each trim click must now move its surface the right way. Trim the model in flight with the radio trims. If you fly RATE, also set up TRIM CAPTURE on the Modes tab."
+    },
+    "radioTrimUpgradeAcknowledge": {
+        "message": "I will make these changes on my radio before flying"
+    },
     "backupMigratedDampedBaseMode": {
         "message": "<span class=\"message-negative\">Warning:</span> Base mode was forced to the new default DAMPED (RATE is selected with the RATE switch) and this backup's settings were updated for the DAMPED base mode. Double-check every setting before flying."
     },

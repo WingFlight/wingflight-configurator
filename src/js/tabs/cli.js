@@ -9,6 +9,7 @@ import {
     backupNeedsDampedBaseModeWarning,
     backupPredatesFirmware,
 } from '@/js/cli_backup.js';
+import { radioTrimChecklistHtml } from '@/js/radio_trim_upgrade.js';
 
 const tab = {
     tabName: 'cli',
@@ -164,7 +165,10 @@ tab.initialize = function (callback) {
                 const needsDampedWarning = backupNeedsDampedBaseModeWarning(result);
                 reSetupWarning.toggleClass('upgrade-warning', needsDampedWarning);
                 if (needsDampedWarning) {
-                    reSetupWarning.html(i18n.getMessage('backupPreDampedBaseModeWarning')).show();
+                    reSetupWarning.html(
+                        i18n.getMessage('backupPreDampedBaseModeWarning') +
+                        radioTrimChecklistHtml((key) => i18n.getMessage(key)),
+                    ).show();
                 } else if (backupPredatesFirmware(result, FC.CONFIG.apiVersion)) {
                     reSetupWarning.html(i18n.getMessage('backupOldFirmwareWarning')).show();
                 } else {

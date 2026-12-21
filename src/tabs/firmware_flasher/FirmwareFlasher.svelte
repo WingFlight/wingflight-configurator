@@ -36,6 +36,7 @@
 
   import HelpIcon from "@/components/HelpIcon.svelte";
   import Page from "@/components/Page.svelte";
+  import RadioTrimChecklist from "@/components/RadioTrimChecklist.svelte";
   import Select from "@/components/Select.svelte";
   import StepIndicator from "@/components/StepIndicator.svelte";
   import Switch from "@/components/Switch.svelte";
@@ -385,6 +386,9 @@
   let backupBaud = null;
 
   let restoreRun = $state({ status: "idle" }); // idle | prompt | waiting | connecting | running | done | failed | skipped
+  // Ticked on the restore step for a pre-22.17 backup: the radio's trim
+  // set-up has to change, and the restore waits for the user to say so.
+  let radioTrimAck = $state(false);
   let restorePort = null;
   let restoreBaud = null;
   let restoreText = null;
@@ -452,6 +456,11 @@
   function restoreBeforeExit() {
     cancelExit();
     wizardStep = 6;
+    // A pre-22.17 backup needs the radio trim checklist ticked first: stay on
+    // the restore step, where it is shown.
+    if (restoreRun.predatesDampedBaseMode && !radioTrimAck) {
+      return;
+    }
     runRestore();
   }
 
@@ -520,6 +529,7 @@
       foreignFirmware: false,
     };
     restoreRun = { status: "idle" };
+    radioTrimAck = false;
     backupPort = null;
     backupBaud = null;
     restorePort = null;
@@ -1398,6 +1408,7 @@
     restorePort = port;
     restoreBaud = baud;
     restoreRun.predatesDampedBaseMode = backupNeedsDampedBaseModeWarning(text);
+    radioTrimAck = false;
     restoreRun.status = "prompt";
     wizardStep = 6;
   }
@@ -2765,6 +2776,10 @@
               <p class="upgrade-warning" role="alert">
                 {$i18n.t("firmwareFlasherWizardRestoreReSetupRequired")}
               </p>
+              <RadioTrimChecklist
+                acknowledgeable
+                bind:acknowledged={radioTrimAck}
+              />
             {:else}
               <p>{$i18n.t("firmwareFlasherWizardRestorePrompt")}</p>
             {/if}
@@ -2775,7 +2790,11 @@
               <button class="btn" onclick={skipRestore}>
                 {$i18n.t("firmwareFlasherWizardSkip")}
               </button>
-              <button class="btn primary" onclick={runRestore}>
+              <button
+                class="btn primary"
+                disabled={restoreRun.predatesDampedBaseMode && !radioTrimAck}
+                onclick={runRestore}
+              >
                 {$i18n.t("firmwareFlasherWizardRestoreNow")}
               </button>
             </div>
@@ -2846,6 +2865,9 @@
             <p class="upgrade-warning" role="alert">
               {$i18n.t("firmwareFlasherWizardRestoreReSetupRequired")}
             </p>
+            <RadioTrimChecklist />
+          {:else if restoreRun.status === "skipped" && restoreRun.predatesDampedBaseMode}
+            <RadioTrimChecklist />
           {/if}
           <p>{$i18n.t("firmwareFlasherFinishedInstructions")}</p>
         </div>
