@@ -2,7 +2,7 @@
   // "On the radio first": a knob or a switch reaches the flight controller
   // only when a mix on the radio puts it on a channel. Detect and Assign
   // watch the channels, so without that mix nothing is found. Shown on the
-  // Trim and gain step (kind "knob") and the Mode switches step (kind
+  // Gain step (kind "knob") and the Mode switches step (kind
   // "switch"), with Ethos as the worked example.
   //
   // The screenshots are from the Ethos simulator (FrSkyRC/ethos-tools,
@@ -62,7 +62,7 @@
           <button
             type="button"
             class={["shot", enlarged === image && "enlarged"]}
-            title={$i18n.t("setupWizardTrimButtonsZoom")}
+            title={$i18n.t("setupWizardZoomImage")}
             onclick={() => (enlarged = enlarged === image ? null : image)}
           >
             <img

@@ -256,7 +256,7 @@
     const us = FC.SERVO_DATA?.[servo];
     const config = FC.SERVO_CONFIG[servo];
     if (!us || !config) return null;
-    return commandFromOutput(config, us, FC.SERVO_SAVED_TRIM?.[servo] ?? 0);
+    return commandFromOutput(config, us);
   }
 
   function percent(value, digits = 0) {

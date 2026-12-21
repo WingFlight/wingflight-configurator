@@ -91,14 +91,7 @@ class FlightController {
   SENSOR_DATA = $state();
   SERIAL_CONFIG = $state();
   SERVO_CONFIG = $state();
-  // Live, unsaved per-servo trim from Mapped ServoTrim adjustments (MSP_SERVO_TRIM;
-  // null when the FC does not have it). Read-only, and kept apart from SERVO_CONFIG so it never counts as a
-  // change to save.
-  SERVO_RUNTIME_TRIM = $state();
   SERVO_TIMING = $state();
-  // Saved per-servo trim in us (MSP_SERVO_TRIM, appended after the live trim; null when
-  // the FC does not have it). Added at the output on top of the center, never changing it.
-  SERVO_SAVED_TRIM = $state();
   SERVO_NAMES = $state();
   SERVO_CURVES = $state();
   SERVO_DATA = $state();
@@ -367,9 +360,7 @@ class FlightController {
     this.ADJUSTMENT_RANGES =        [];
 
     this.SERVO_CONFIG =             [];
-    this.SERVO_RUNTIME_TRIM =       null;
     this.SERVO_TIMING =             null;
-    this.SERVO_SAVED_TRIM =         null;
     this.SERVO_NAMES =              null;
     this.SERVO_CURVES =             [];
 

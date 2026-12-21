@@ -3,7 +3,7 @@ import { GainCurve } from "@/js/GainCurve.js";
 import { MixerCurve } from "@/js/MixerCurve.js";
 import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
-import { clampServoConfig, servoTrimLimit } from "@/js/servoLimits.js";
+import { clampServoConfig } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
 
 // MSP_SELECT_SETTING's index offset for "select rate profile N" (see Rates.svelte)
@@ -391,17 +391,6 @@ function encodeTvEffectivePidGains() {
     buffer.push32(centi(B));
   });
 
-  return Uint8Array.from(buffer);
-}
-
-// MSP_SERVO_TRIM: count, live (runtime) trims, then saved trims, one S16 each in
-// FC.SERVO_CONFIG order. No pot is moving in virtual mode, so the live trims stay 0.
-function encodeServoTrim() {
-  const count = FC.SERVO_CONFIG.length;
-  const buffer = [];
-  buffer.push8(count);
-  for (let i = 0; i < count; i++) buffer.push16(0);
-  for (let i = 0; i < count; i++) buffer.push16(FC.SERVO_SAVED_TRIM?.[i] ?? 0);
   return Uint8Array.from(buffer);
 }
 
@@ -833,8 +822,6 @@ export function getVirtualResponse(code, requestData) {
       return decodeVirtualReply(code, encodeEffectivePidGains());
     case MSPCodes.MSP2_WING_TV_EFFECTIVE_PID_GAINS:
       return decodeVirtualReply(code, encodeTvEffectivePidGains());
-    case MSPCodes.MSP_SERVO_TRIM:
-      return decodeVirtualReply(code, encodeServoTrim());
     case MSPCodes.MSP2_WING_SERVO_TIMING:
       return decodeVirtualReply(code, encodeServoTiming());
     case MSPCodes.MSP2_WING_SERVO_NAMES:
@@ -864,17 +851,6 @@ export function getVirtualResponse(code, requestData) {
     case MSPCodes.MSP2_WING_CLEAR_FBUS_SENSORS:
       virtualFbusClearedAt = Date.now();
       return new Uint8Array(0);
-    // Limited like the FC's setServoSavedTrim(); the next MSP_SERVO_TRIM reads it back.
-    case MSPCodes.MSP2_WING_SET_SERVO_TRIM: {
-      const index = requestData[0];
-      const config = FC.SERVO_CONFIG[index];
-      if (config && FC.SERVO_SAVED_TRIM) {
-        const trim = ((requestData[1] | (requestData[2] << 8)) << 16) >> 16;
-        const limit = servoTrimLimit(config);
-        FC.SERVO_SAVED_TRIM[index] = Math.min(Math.max(trim, -limit), limit);
-      }
-      return new Uint8Array(0);
-    }
     case MSPCodes.MSP2_WING_SET_MODE_OVERRIDE:
       applyVirtualModeOverride(requestData.slice(3));
       return new Uint8Array(0);
@@ -1238,7 +1214,7 @@ export function applyVirtualConfig() {
     "BLACKBOX ERASE",
     "GOVERNOR",
     "MANUAL",
-    "AUTO TRIM",
+    "TRIM CAPTURE",
     "RATE",
   ];
   FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66];
@@ -1316,10 +1292,6 @@ export function applyVirtualConfig() {
 
   // One balance curve per servo, same count as MSP_SERVO_CONFIGURATIONS
   FC.SERVO_CURVES = FC.SERVO_CONFIG.map(() => ServoBalanceCurve.nullCurve());
-
-  // Live and saved servo trims (MSP_SERVO_TRIM): servoTrims PG default is 0
-  FC.SERVO_RUNTIME_TRIM = FC.SERVO_CONFIG.map(() => 0);
-  FC.SERVO_SAVED_TRIM = FC.SERVO_CONFIG.map(() => 0);
 
   // Failsafe/arming: pg/failsafe.c and pg/arming.c defaults
   Object.assign(FC.FAILSAFE_CONFIG, {

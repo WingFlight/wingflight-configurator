@@ -196,8 +196,8 @@ export const MSPCodes = {
 
     MSP_MULTIPLE_MSP:               230,
     MSP_SERVO_CURVES:               231,
-    MSP_SERVO_TRIM:                 233,
     MSP_SET_SERVO_CURVE:            232,
+    // 233 was MSP_SERVO_TRIM (removed with the servo trim system) -- do not reuse.
 
     MSP_MODE_RANGES_EXTRA:          238,
     MSP_SET_ACC_TRIM:               239,
@@ -245,7 +245,7 @@ export const MSPCodes = {
     MSP2_WING_MODE_OVERRIDE:          0x5F1A,
     MSP2_WING_SET_MODE_OVERRIDE:      0x5F1B,
     MSP2_WING_SET_SERVO_PROBE:        0x5F1C,
-    MSP2_WING_SET_SERVO_TRIM:         0x5F1D,
+    // 0x5F1D was MSP2_WING_SET_SERVO_TRIM (removed with the servo trim system) -- do not reuse.
     // 0x5F1E-0x5F21: FBUS OTA (firmware #207)
     MSP2_WING_FBUS_MUX_CONFIG:        0x5F22,
     MSP2_WING_SET_FBUS_MUX_CONFIG:    0x5F23,

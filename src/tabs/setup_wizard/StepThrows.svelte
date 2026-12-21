@@ -3,7 +3,7 @@
 
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { servoStickConfig } from "@/js/servoLimits.js";
+  import { servoUsableTravel } from "@/js/servoLimits.js";
 
   import LivePulse from "./LivePulse.svelte";
   import PassthroughStatus from "./PassthroughStatus.svelte";
@@ -96,16 +96,13 @@
   // The servo's config with the Min/Max the output can use at this center,
   // as on the Servos tab.
   function stickConfig(servo) {
-    return servoStickConfig(
-      FC.SERVO_CONFIG[servo],
-      FC.SERVO_SAVED_TRIM?.[servo] ?? 0,
-    );
+    const config = FC.SERVO_CONFIG[servo];
+    return { ...config, ...servoUsableTravel(config) };
   }
 
   // Which scale field this stick direction uses on this servo, and the most
   // it may be before full stick passes that side's binding limit: null when
-  // the side has no travel left (the saved trim has used it), so no scale
-  // fits.
+  // the side has no travel left, so no scale fits.
   function sideOf(surface, axis, direction) {
     const config = stickConfig(surface.servo);
     const output = outputForAxis(surface, axis, direction.stick, wiz.axisGains);

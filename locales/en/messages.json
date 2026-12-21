@@ -3202,6 +3202,9 @@
     "auxiliaryGroupFlight": {
         "message": "Flight Modes"
     },
+    "auxiliaryGroupRate": {
+        "message": "RATE + TRIM CAPTURE"
+    },
     "auxiliaryGroupThrustVector": {
         "message": "Thrust Vectoring"
     },
@@ -3461,9 +3464,6 @@
     "adjustmentsFunctionHelpBouncebackRoll": {
         "message": "How strongly the roll axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
     },
-    "adjustmentsFunctionHelpServoTrimRoll": {
-        "message": "Trim in µs for servos on the roll axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
-    },
     "adjustmentsFunctionHelpTVMasterGainRoll": {
         "message": "Thrust vector loop: scales roll P, I, D and F together, live, without changing the stored gains."
     },
@@ -3529,9 +3529,6 @@
     },
     "adjustmentsFunctionHelpBouncebackPitch": {
         "message": "How strongly the pitch axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
-    },
-    "adjustmentsFunctionHelpServoTrimPitch": {
-        "message": "Trim in µs for servos on the pitch axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
     },
     "adjustmentsFunctionHelpTVMasterGainPitch": {
         "message": "Thrust vector loop: scales pitch P, I, D and F together, live, without changing the stored gains."
@@ -3599,9 +3596,6 @@
     "adjustmentsFunctionHelpBouncebackYaw": {
         "message": "How strongly the yaw axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
     },
-    "adjustmentsFunctionHelpServoTrimYaw": {
-        "message": "Trim in µs for servos on the yaw axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
-    },
     "adjustmentsFunctionHelpTVMasterGainYaw": {
         "message": "Thrust vector loop: scales yaw P, I, D and F together, live, without changing the stored gains."
     },
@@ -3658,9 +3652,6 @@
     },
     "adjustmentsGroupAccTrim": {
         "message": "Accelerometer Trim"
-    },
-    "adjustmentsGroupServoTrims": {
-        "message": "Servo Trims"
     },
     "adjustmentsGroupThrustVector": {
         "message": "Thrust Vector"
@@ -3835,15 +3826,6 @@
     },
     "adjustmentsFunctionAttHoldGain": {
         "message": "Attitude Hold Gain"
-    },
-    "adjustmentsFunctionServoTrimRoll": {
-        "message": "Servo Trim Roll"
-    },
-    "adjustmentsFunctionServoTrimPitch": {
-        "message": "Servo Trim Pitch"
-    },
-    "adjustmentsFunctionServoTrimYaw": {
-        "message": "Servo Trim Yaw"
     },
     "adjustmentsFunctionTVMasterGainRoll": {
         "message": "TV Master Gain Roll"
@@ -4078,30 +4060,6 @@
     },
     "servoMidHelp": {
         "message": "Center position in µs. The servo arm should be level in this position."
-    },
-    "servoLiveTrimHelp": {
-        "message": "Live trim in µs from a Mapped ServoTrim adjustment. The servo Center is unchanged; this is not saved and starts from zero after a reboot."
-    },
-    "servoTrimColumn": {
-        "message": "Trim"
-    },
-    "servoTrimColumnHelp": {
-        "message": "Saved trim in µs, added on top of Center. Stepped ServoTrim adjustments and Auto Trim set it; it never changes Center or the Min/Max end stops, and the output stays inside Min/Max. Limited to 20% of the larger Scale. While a ServoTrim adjustment covers the servo, the field is read-only and shows the trim in use (saved plus live). A badge shows a ServoTrim Roll/Pitch/Yaw adjustment range (Adjustments tab) for this servo's stabilized axis, highlighted when active, with the controlling AUX channel."
-    },
-    "servoTrimBadgesHelp": {
-        "message": "Shows a badge when a ServoTrim Roll/Pitch/Yaw adjustment range (Adjustments tab) is configured for this servo's stabilized axis. Highlighted when currently active, with the controlling AUX channel."
-    },
-    "servoTrimDrivenHelp": {
-        "message": "Set by a ServoTrim adjustment (Adjustments tab), so it can't be edited here. Shows the trim in use: saved $1 µs (Stepped, Auto Trim) plus live $2 µs (Mapped, not saved). Clear trims sets the saved part to 0."
-    },
-    "servoTrimClear": {
-        "message": "Clear trims"
-    },
-    "servoTrimToCenter": {
-        "message": "Move trims into Center"
-    },
-    "servoTrimActionsHelp": {
-        "message": "Clear trims sets every trim in this table to 0. Move trims into Center adds each trim to its Center and sets the trim to 0: the servo stays where it is, but the Min/Max end stops move with the Center."
     },
     "servoMin": {
         "message": "Min"
@@ -8284,16 +8242,22 @@
         "message": "RATE"
     },
     "modeHelp RATE": {
-        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. Blocked while the flaps are deployed. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps."
+        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. Blocked while the flaps are deployed. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
     },
-    "mode AUTO TRIM": {
-        "message": "AUTO TRIM"
+    "mode TRIM CAPTURE": {
+        "message": "TRIM CAPTURE"
     },
-    "modeHelp AUTO TRIM": {
-        "message": "While armed, records the current control-surface trim over a couple of seconds and saves it as the servo trim. The servo centers don't change. Switching off before disarming cancels the change."
+    "modeHelp TRIM CAPTURE": {
+        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
+    },
+    "modeHelp THRUST VECTOR": {
+        "message": "Enables the independent thrust-vector PID loop. Its output reaches the aircraft only when a Stabilized TV Roll/Pitch/Yaw mixer rule drives an output; when off, the loop resets and the TV inputs stay at zero."
+    },
+    "modeHelp THRUST VECTOR ATTITUDE HOLD": {
+        "message": "Holds the thrust-vector nozzle's attitude and heading when its stick is centred, independently of the main flight modes. Only takes effect while THRUST VECTOR is also engaged; axes with no Stabilized TV mixer rule are left free."
     },
     "mode BEEPER": {
         "message": "BEEPER"
@@ -9168,20 +9132,17 @@
     "setupWizardOpenReceiver": {
         "message": "Open the Receiver tab"
     },
-    "setupWizardTrimGainIntro": {
-        "message": "Two things you'll want in the air on the first flights: a way to trim, and a knob to turn the stabilizer gain up or down."
+    "setupWizardGainIntro": {
+        "message": "A knob to turn the stabilizer gain up or down is worth having for the first flights."
     },
-    "setupWizardTrimGainFull": {
+    "setupWizardGainFull": {
         "message": "Every adjustment slot is in use. Free one on the Adjustments tab."
     },
-    "setupWizardTrimGainChannel": {
+    "setupWizardGainChannel": {
         "message": "CH $1"
     },
-    "setupWizardTrimGainShared": {
+    "setupWizardGainShared": {
         "message": "CH $1 is also used by $2. That works, but they will all move together."
-    },
-    "setupWizardTrimUse": {
-        "message": "$1 trim"
     },
     "setupWizardGainUse": {
         "message": "the gain knob"
@@ -9192,125 +9153,14 @@
     "setupWizardModeUse": {
         "message": "the $1 switch"
     },
-    "setupWizardTrimGainDetect": {
+    "setupWizardGainDetect": {
         "message": "Detect"
     },
     "setupWizardRecommended": {
         "message": "Recommended"
     },
-    "setupWizardTrimTitle": {
-        "message": "Trim"
-    },
-    "setupWizardTrimQuestion": {
-        "message": "How do you want to trim?"
-    },
-    "setupWizardTrimRadio_programmable": {
-        "message": "A channel per trim"
-    },
-    "setupWizardTrimRadioHelp_programmable": {
-        "message": "Each trim on its own spare channel, moved by the trim buttons. The radio keeps the trim."
-    },
-    "setupWizardTrimRadio_buttons": {
-        "message": "Trim buttons on one channel"
-    },
-    "setupWizardTrimRadioHelp_buttons": {
-        "message": "All the trim buttons on one spare channel. The flight controller keeps the trim and saves it when you disarm."
-    },
-    "setupWizardTrimButtonsIntro": {
-        "message": "Each trim button puts its own value on one spare channel. A press moves the flight controller's trim by $1 µs; hold the button to repeat. The steps below use Ethos as the example; on other radios (EdgeTX, OpenTX, Jeti and so on) set up the same mix and weights, with each trim button as the switch for its mix line."
-    },
-    "setupWizardTrimButtonsStep1": {
-        "message": "<b>Model → Trims</b>: leave the aileron, elevator and rudder trims enabled, with <b>Audio</b> on so each press clicks."
-    },
-    "setupWizardTrimButtonsStep2": {
-        "message": "<b>Model → Mixes</b>: in the Ailerons, Elevator and Rudder mixes, turn <b>Trim</b> OFF. The trim buttons then only drive the TRIM mix below. A trim left on a stick is read as a small stick input, which the stabilizer holds against."
-    },
-    "setupWizardTrimButtonsStep3": {
-        "message": "Add a <b>Free mix</b> named TRIM: <b>Active condition</b> Always on, <b>Source</b> Maximum, <b>Operation</b> Add, <b>Output</b> a spare channel (CH8 here). Then <b>Add a new action</b> for each trim button, with these weights:"
-    },
-    "setupWizardTrimButtonsStep4": {
-        "message": "Click Detect and press any trim button."
-    },
-    "setupWizardTrimButtonsLayout": {
-        "message": "T1, T2 and T4 are the aileron, elevator and rudder trims on this radio. If yours differ, use your own aileron, elevator and rudder trims with the weights shown."
-    },
-    "setupWizardTrimButtonsButton": {
-        "message": "Trim button"
-    },
-    "setupWizardTrimButtonsWeight": {
-        "message": "Weight"
-    },
-    "setupWizardTrimButtonsTrims": {
-        "message": "Trims"
-    },
-    "setupWizardTrimButtonsImage1": {
-        "message": "Ethos Trims page: Trim Rudder with Audio on"
-    },
-    "setupWizardTrimButtonsImage2": {
-        "message": "Ethos Ailerons mix with Trim off"
-    },
-    "setupWizardTrimButtonsImage3": {
-        "message": "Ethos TRIM free mix: source Maximum, operation Add, an action per trim button, output CH8"
-    },
-    "setupWizardTrimButtonsZoom": {
+    "setupWizardZoomImage": {
         "message": "Click to enlarge or shrink"
-    },
-    "setupWizardTrimButtonsUse": {
-        "message": "Trim buttons"
-    },
-    "setupWizardTrimButtonsPress": {
-        "message": "Press any trim button…"
-    },
-    "setupWizardTrimButtonsCheck": {
-        "message": "Press each trim button: its box lights up. If one doesn't, check its weight in the TRIM mix."
-    },
-    "setupWizardTrimButtonsIdle": {
-        "message": "No trim button pressed (CH $1 reads $2 µs)."
-    },
-    "setupWizardTrimRadio_other": {
-        "message": "Auto trim only"
-    },
-    "setupWizardTrimRadioHelp_other": {
-        "message": "No trim channels: trim with the Auto trim switch. For radios that can't send their trims."
-    },
-    "setupWizardTrimProgrammable": {
-        "message": "The flight controller needs one spare channel for each trim, moved by the aileron, elevator and rudder trim buttons. The radio keeps the trim. The steps below use Ethos as the example; on other radios (EdgeTX, OpenTX, Jeti and so on) set up the same mixes, with each trim as the source of its own channel."
-    },
-    "setupWizardTrimChannelsStep1": {
-        "message": "<b>Model → Trims</b>: for the aileron, elevator and rudder trims set <b>Step</b> to Coarse, so each press moves the trim noticeably. Leave <b>Range</b> at 25%."
-    },
-    "setupWizardTrimChannelsStep2": {
-        "message": "<b>Model → Mixes</b>: in the Ailerons, Elevators and Rudders mixes, turn <b>Trim</b> OFF. The trims then only drive the trim channels below. A trim left on a stick is read as a small stick input, which the stabilizer holds against."
-    },
-    "setupWizardTrimChannelsStep3": {
-        "message": "Add a <b>Free mix</b> named ROLL TRIM: <b>Active condition</b> Always on, <b>Source</b> Trims → Trim Aileron, <b>Operation</b> Add, <b>Weight</b> 100%, <b>Output</b> a spare channel (CH9 here)."
-    },
-    "setupWizardTrimChannelsStep4": {
-        "message": "Add PITCH TRIM (source Trim Elevator) and YAW TRIM (source Trim Rudder) the same way, each on its own spare channel (CH10 and CH11 here)."
-    },
-    "setupWizardTrimChannelsStep5": {
-        "message": "Click Detect next to each trim below and press that trim."
-    },
-    "setupWizardTrimChannelsImage1": {
-        "message": "Ethos Trims page: Trim Rudder with Step Coarse and Range 25%"
-    },
-    "setupWizardTrimChannelsImage2": {
-        "message": "Ethos Rudders mix with Trim off"
-    },
-    "setupWizardTrimChannelsImage3": {
-        "message": "Ethos ROLL TRIM free mix: source Trim Aileron, operation Add, weight 100%, output CH9"
-    },
-    "setupWizardTrimChannelsImage4": {
-        "message": "Ethos Mixes list: ROLL, PITCH and YAW TRIM on CH9, CH10 and CH11"
-    },
-    "setupWizardTrimPress": {
-        "message": "Press and hold the $1 trim…"
-    },
-    "setupWizardTrimAuto": {
-        "message": "Use Auto trim: you'll give it a switch on the next step. Fly straight and level with it on for a few seconds, then land and disarm to keep the trim."
-    },
-    "setupWizardTrimAutoEveryone": {
-        "message": "Auto trim is on the next step for any radio, to make a trim permanent."
     },
     "setupWizardGainTitle": {
         "message": "Gain"
@@ -9526,7 +9376,7 @@
         "message": "Gyro direction"
     },
     "setupWizardStep_trimGain": {
-        "message": "Trim and gain"
+        "message": "Gain"
     },
     "setupWizardStep_modes": {
         "message": "Mode switches"
@@ -10278,6 +10128,15 @@
     "setupWizardModesGroupOptional": {
         "message": "Optional"
     },
+    "setupWizardModesGroupRate": {
+        "message": "RATE + TRIM CAPTURE"
+    },
+    "setupWizardModesRateHint": {
+        "message": "Flying RATE? Assign both switches. Capture the radio trim in MANUAL or DAMPED first; RATE then applies the captured trim as a surface offset instead of reading it as a rotation command."
+    },
+    "setupWizardModesRateNoTrim": {
+        "message": "RATE is assigned but TRIM CAPTURE is not. Without TRIM CAPTURE, RATE reads the radio trim as a command to keep rotating."
+    },
     "setupWizardModesRequired": {
         "message": "Required"
     },
@@ -10312,7 +10171,7 @@
         "message": "RATE"
     },
     "setupWizardModesHelp_rate": {
-        "message": "Rate command base mode. Blocked while the flaps are deployed; otherwise the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps."
+        "message": "Rate command base mode. Blocked while the flaps are deployed; otherwise the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
     },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"
@@ -10326,11 +10185,11 @@
     "setupWizardModesHelp_trainer": {
         "message": "Normal rate flying inside bank and pitch limits: the stabilizer stops the model rolling or pitching past them. It doesn't level the wings for you."
     },
-    "setupWizardModes_autoTrim": {
-        "message": "AUTO TRIM"
+    "setupWizardModes_trimCapture": {
+        "message": "TRIM CAPTURE"
     },
-    "setupWizardModesHelp_autoTrim": {
-        "message": "Fly straight and level with it on for a few seconds, then land and disarm: the trim is saved as the servo trim (see the Servos tab). The servo centers don't change. Switch it off before disarming to cancel."
+    "setupWizardModesHelp_trimCapture": {
+        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
     },
     "setupWizardModesAssigned": {
         "message": "On a switch"
