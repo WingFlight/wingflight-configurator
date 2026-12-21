@@ -8,13 +8,14 @@ const ALWAYS_ON_CH = 255;
 // Adjustment functions, roll/pitch/yaw (fc/rc_adjustments.h).
 export const MASTER_GAIN = { roll: 85, pitch: 84, yaw: 86 };
 
-// Values the full channel travel maps to. A gain knob covers 0-150% master
-// gain: fully down turns the stabilizer off and center is 75%. Pilots found
-// the default gains too hot much above 100%, so the knob's top end stops at
-// 150% (the firmware allows 200%), leaving finer control over the useful
-// part.
+// Values the full channel travel maps to. A gain knob covers 0-180% master
+// gain: fully down turns the stabilizer off and center is 90%. Pilots found
+// the default gains too hot much above 100%, so the knob's top end stops
+// well short of the firmware's 300%, leaving finer control over the useful
+// part; 180% (was 150%) leaves headroom for models that need more gain. A
+// knob set up before keeps the range it was saved with.
 export const GAIN_MIN = 0;
-export const GAIN_MAX = 150;
+export const GAIN_MAX = 180;
 
 // The channel span mapped onto min-max: 25 us past 1000-2000 at each end
 // (ranges are stored in 25 us steps), so a radio's full travel (about
