@@ -478,7 +478,7 @@
                     {:else}
                       <NumberInput
                         min="0"
-                        max="200"
+                        max="300"
                         bind:value={FC.TV_PID_PROFILE[axis.gainKey]}
                       />
                     {/if}

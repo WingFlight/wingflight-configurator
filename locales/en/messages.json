@@ -9238,7 +9238,7 @@
         "message": "On other radios (EdgeTX, OpenTX, Jeti and so on) do the same: one mix per control, with the control as its source and a spare channel as its output."
     },
     "setupWizardGainText": {
-        "message": "A knob or slider to turn the stabilizer up or down in flight: up if the model wanders, down if it wobbles. Fully down turns the stabilizer off, center is 75% and fully up is 150%."
+        "message": "A knob or slider to turn the stabilizer up or down in flight: up if the model wanders, down if it wobbles. Fully down turns the stabilizer off, center is 90% and fully up is 180%."
     },
     "setupWizardGainMode_single": {
         "message": "One knob"
@@ -9265,7 +9265,7 @@
         "message": "Turn the knob or slider…"
     },
     "setupWizardGainCentre": {
-        "message": "Fly the first flight with the knob at center (75%)."
+        "message": "Fly the first flight with the knob at center (90%)."
     },
     "setupWizardOpenAdjustments": {
         "message": "Open the Adjustments tab"

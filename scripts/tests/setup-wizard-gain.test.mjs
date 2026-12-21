@@ -16,13 +16,13 @@ function off() {
   };
 }
 
-test("a gain knob spans 0-150% and is 75% centered", () => {
+test("a gain knob spans 0-180% and is 90% centered", () => {
   const range = gainRange("pitch", 2);
   assert.equal(range.adjFunction, 84);
-  assert.equal(mappedValue(range, 1500), 75);
+  assert.equal(mappedValue(range, 1500), 90);
   assert.equal(mappedValue(range, 975), 0);
-  assert.equal(mappedValue(range, 2025), 150);
-  assert.equal(mappedValue(range, 2100), 150);
+  assert.equal(mappedValue(range, 2025), 180);
+  assert.equal(mappedValue(range, 2100), 180);
 });
 
 test("slotFor reuses the function's own slot, else the first free one", () => {

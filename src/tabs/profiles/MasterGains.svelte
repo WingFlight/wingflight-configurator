@@ -186,7 +186,7 @@
                   {:else}
                     <NumberInput
                       min={axis.gainMin ?? 0}
-                      max={axis.gainMax ?? 200}
+                      max={axis.gainMax ?? 300}
                       bind:value={FC.PID_PROFILE[axis.gainKey]}
                     />
                   {/if}
