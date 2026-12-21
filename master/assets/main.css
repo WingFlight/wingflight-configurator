@@ -1967,6 +1967,36 @@ dialog .dialog_toolbar .btn a.disabled {
     padding: 12px 14px;
 }
 
+/* Radio trim checklist inside the CLI's upgrade warning (the flasher uses
+   RadioTrimChecklist.svelte). */
+.upgrade-warning .radio-trim-checklist {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--error);
+    color: var(--color-text);
+    font-weight: normal;
+}
+
+.upgrade-warning .radio-trim-checklist p {
+    margin: 0 0 6px;
+}
+
+.upgrade-warning .radio-trim-title {
+    color: var(--error);
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.upgrade-warning .radio-trim-checklist ol {
+    margin: 0;
+    padding-left: 1.4em;
+    list-style: decimal;
+}
+
+.upgrade-warning .radio-trim-checklist li {
+    margin-bottom: 4px;
+}
+
 code {
     font-family: var(--font-mono);
     font-size: 0.92em;
