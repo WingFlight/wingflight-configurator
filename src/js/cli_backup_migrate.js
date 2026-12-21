@@ -1,0 +1,524 @@
+// Translates CLI backups made before MSP API 22.17 (DAMPED base mode) into
+// the current settings model. The old firmware was always in rate mode, had
+// a separate Shape (`srate`) exponent, an absolute F gain (0-1000), no
+// throws, and saved servo trims that were removed. The translation below
+// keeps as much of the old model as the new settings can represent:
+//
+//  - base mode is forced to the new default DAMPED (RATE is only the RATE
+//    switch now); the retired TRADITIONAL switch (box 65) is dropped, and
+//    `rate_default` lines are removed from any backup;
+//  - old Shape + Expo curves are folded into the shared cubic Expo (matching
+//    at half stick, leaving the default 30 / Shape 5 alone);
+//  - throws are set to the old full-stick MANUAL travel at the default F;
+//  - old F gains are converted to the new 0-200% feedforward match so the
+//    full-stick feedforward matches the old RATE gain;
+//  - old saved servo trims (`servo trim`) are folded into the servo center
+//    and end stops, since saved trims no longer exist;
+//  - removed Shape/servo-trim adjustments and removed settings are dropped.
+//
+// The shape of the stick curve and the fact that old profiles combine
+// freely mean the result is a best fit: the user still has to double-check
+// the model before flying.
+
+const DAMPED_BASE_MODE_API = { major: 22, minor: 17 };
+const BACKUP_API_VERSION = /^#.*\bMSP API:\s*(\d+)\.(\d+)/m;
+
+const PROFILE_COUNT = 6;
+const AXES = ["roll", "pitch", "yaw"];
+const SERVO_COUNT = 24;
+
+const OLD_DEFAULT_RC_RATES = [50, 40, 30];
+const OLD_DEFAULT_RC_EXPO = [30, 30, 30];
+const OLD_DEFAULT_S_RATE = [5, 5, 5];
+const OLD_DEFAULT_F_GAIN = [65, 65, 65];
+const OLD_DEFAULT_EXPO = 30;
+const OLD_DEFAULT_SRATE = 5;
+
+const OLD_F_GAIN_MIN = 50;
+const OLD_F_TERM_SCALE = 0.000025;
+const OLD_MANUAL_MIN_THROW = 0.3;
+const NEW_DEFAULT_GYRO_AUTHORITY = 40;
+
+const DEFAULT_SERVO = {
+  mid: 1500,
+  min: -600,
+  max: 600,
+  rneg: 500,
+  rpos: 500,
+  speed: 0,
+  flags: 0,
+};
+
+const OLD_EXPO_NAMES = new Set([
+  "roll_expo",
+  "pitch_expo",
+  "yaw_expo",
+  "roll_srate",
+  "pitch_srate",
+  "yaw_srate",
+]);
+const OLD_F_GAIN_NAMES = new Set(["roll_f_gain", "pitch_f_gain", "yaw_f_gain"]);
+const REMOVED_ADJUSTMENT_FUNCTIONS = new Set([5, 6, 7, 89, 90, 91]);
+const F_GAIN_ADJUSTMENT_AXIS = new Map([
+  [17, 1], // PITCH_F_GAIN
+  [21, 0], // ROLL_F_GAIN
+  [25, 2], // YAW_F_GAIN
+]);
+
+function parseBackupApiVersion(text) {
+  const match = text ? BACKUP_API_VERSION.exec(text) : null;
+  if (!match) {
+    return null;
+  }
+  return { major: Number(match[1]), minor: Number(match[2]) };
+}
+
+function backupPredatesDampedBaseMode(text) {
+  const version = parseBackupApiVersion(text);
+  return (
+    !!version &&
+    (version.major < DAMPED_BASE_MODE_API.major ||
+      (version.major === DAMPED_BASE_MODE_API.major &&
+        version.minor < DAMPED_BASE_MODE_API.minor))
+  );
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function parseIntValue(value, fallback) {
+  const parsed = Number.parseInt(String(value).trim(), 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function axisIndex(name) {
+  return AXES.indexOf(name);
+}
+
+// Old rate curve: x(1-e) + x^(srate/16 + 2) * e. New curve: x(1-e') + x^3 * e'.
+// Match both at half stick so small and full stick stay where they were.
+function translateExpo(expo, srate) {
+  if (expo === OLD_DEFAULT_EXPO && srate === OLD_DEFAULT_SRATE) {
+    return OLD_DEFAULT_EXPO;
+  }
+  const e = clamp(expo, 0, 100) / 100;
+  const shape = clamp(srate, 0, 100) / 16 + 2;
+  const x = 0.5;
+  const oldCurve = x * (1 - e) + Math.pow(x, shape) * e;
+  const cubicExpo = (x - oldCurve) / (x - x * x * x);
+  return Math.round(clamp(cubicExpo, 0, 1) * 100);
+}
+
+// New throws are the old full-stick MANUAL travel at the default F gain
+// (the same formula the new firmware's own throw defaults use).
+function oldFullStickThrow(rcRate, fGain) {
+  const fullRate = rcRate * 5;
+  return Math.max(
+    OLD_F_TERM_SCALE * fGain * fullRate,
+    OLD_MANUAL_MIN_THROW,
+  );
+}
+
+function translateThrow(rcRate) {
+  const oldThrow = oldFullStickThrow(rcRate, OLD_DEFAULT_F_GAIN[0]);
+  return Math.round(clamp(oldThrow, 0.1, 1) * 100);
+}
+
+function parseServoLine(tokens) {
+  if (tokens.length < 9) {
+    return null;
+  }
+  const values = tokens.slice(2, 9).map((token) => parseIntValue(token, NaN));
+  if (values.some((value) => !Number.isFinite(value))) {
+    return null;
+  }
+  return {
+    mid: values[0],
+    min: values[1],
+    max: values[2],
+    rneg: values[3],
+    rpos: values[4],
+    speed: values[5],
+    flags: values[6],
+  };
+}
+
+function applyServoTrim(servo, trim) {
+  if (!trim) {
+    return servo;
+  }
+  // Old output was `mid + clamp(scale * signal + trim, min, max)`. A new
+  // servo has no trim, so move the center by trim and shift min/max the
+  // other way to keep the same absolute end stops.
+  return {
+    ...servo,
+    mid: clamp(servo.mid + trim, 1000, 2000),
+    min: clamp(servo.min - trim, -1000, 0),
+    max: clamp(servo.max - trim, 0, 1000),
+  };
+}
+
+function formatServoLine(index, servo) {
+  return `servo ${index} ${servo.mid} ${servo.min} ${servo.max} ${servo.rneg} ${servo.rpos} ${servo.speed} ${servo.flags}`;
+}
+
+/**
+ * Translates a pre-22.17 CLI backup to the current settings. Returns the
+ * (possibly unchanged) text, whether it was an old backup, and any notes
+ * about lines/values that were dropped or approximated.
+ */
+export function migrateBackupForDampedBaseMode(text) {
+  const predates = backupPredatesDampedBaseMode(text);
+  if (!predates && !/^\s*set\s+rate_default\s*=/im.test(text)) {
+    return { text, migrated: false, notes: [] };
+  }
+
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const notes = [];
+
+  const rateProfiles = Array.from({ length: PROFILE_COUNT }, () => ({
+    rcRate: [...OLD_DEFAULT_RC_RATES],
+    expo: [...OLD_DEFAULT_RC_EXPO],
+    srate: [...OLD_DEFAULT_S_RATE],
+  }));
+  const pidProfiles = Array.from({ length: PROFILE_COUNT }, () => ({
+    fGain: [...OLD_DEFAULT_F_GAIN],
+  }));
+
+  const records = [];
+  const servoTrims = new Map();
+  const servoLines = new Set();
+
+  let currentProfile = 0;
+  let currentRateProfile = 0;
+  let pendingProfileRestore = false;
+  let pendingRateRestore = false;
+  let restoredRateProfile = null;
+  let lastRateProfile = 0;
+  let hasProfileHeader = false;
+  let hasRateProfileHeader = false;
+  let hadTraditionalSwitch = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    const record = { raw, trimmed, type: "other" };
+    records.push(record);
+
+    if (!trimmed) {
+      continue;
+    }
+    if (trimmed.startsWith("#")) {
+      if (/restore original profile selection/i.test(trimmed)) {
+        pendingProfileRestore = true;
+      }
+      if (/restore original rateprofile selection/i.test(trimmed)) {
+        pendingRateRestore = true;
+      }
+      record.type = "comment";
+      continue;
+    }
+
+    let match;
+    if ((match = /^profile\s+(\d+)\b/i.exec(trimmed))) {
+      record.type = "profile";
+      record.index = Number(match[1]);
+      if (pendingProfileRestore) {
+        record.restore = true;
+        pendingProfileRestore = false;
+        currentProfile = record.index;
+      } else {
+        record.header = true;
+        hasProfileHeader = true;
+        currentProfile = record.index;
+      }
+      continue;
+    }
+    if ((match = /^rateprofile\s+(\d+)\b/i.exec(trimmed))) {
+      record.type = "rateprofile";
+      record.index = Number(match[1]);
+      lastRateProfile = record.index;
+      if (pendingRateRestore) {
+        record.restore = true;
+        restoredRateProfile = record.index;
+        pendingRateRestore = false;
+        currentRateProfile = record.index;
+      } else {
+        record.header = true;
+        hasRateProfileHeader = true;
+        currentRateProfile = record.index;
+      }
+      continue;
+    }
+    if ((match = /^set\s+([a-z0-9_]+)\s*=\s*(.*)$/i.exec(trimmed))) {
+      record.type = "set";
+      record.name = match[1].toLowerCase();
+      record.value = match[2].trim();
+
+      const axis = axisIndex(record.name.replace(/_(rc_rate|expo|srate|f_gain)$/, ""));
+      if (axis >= 0) {
+        if (record.name.endsWith("_rc_rate")) {
+          rateProfiles[clamp(currentRateProfile, 0, PROFILE_COUNT - 1)].rcRate[axis] =
+            parseIntValue(record.value, OLD_DEFAULT_RC_RATES[axis]);
+        } else if (record.name.endsWith("_expo")) {
+          rateProfiles[clamp(currentRateProfile, 0, PROFILE_COUNT - 1)].expo[axis] =
+            parseIntValue(record.value, OLD_DEFAULT_EXPO);
+        } else if (record.name.endsWith("_srate")) {
+          rateProfiles[clamp(currentRateProfile, 0, PROFILE_COUNT - 1)].srate[axis] =
+            parseIntValue(record.value, OLD_DEFAULT_SRATE);
+        } else if (record.name.endsWith("_f_gain")) {
+          pidProfiles[clamp(currentProfile, 0, PROFILE_COUNT - 1)].fGain[axis] =
+            parseIntValue(record.value, OLD_DEFAULT_F_GAIN[axis]);
+        }
+      }
+      continue;
+    }
+    if ((match = /^servo\s+trim\s+(\d+)\s+(-?\d+)\s*$/i.exec(trimmed))) {
+      record.type = "servo_trim";
+      record.index = Number(match[1]);
+      record.trim = Number(match[2]);
+      servoTrims.set(record.index, record.trim);
+      continue;
+    }
+    if ((match = /^servo\s+(\d+)\s+/i.exec(trimmed))) {
+      record.type = "servo";
+      record.index = Number(match[1]);
+      if (record.index >= 1 && record.index <= SERVO_COUNT) {
+        servoLines.add(record.index);
+      }
+      continue;
+    }
+    if (/^adjfunc\s+/i.test(trimmed)) {
+      record.type = "adjfunc";
+      record.tokens = trimmed.split(/\s+/);
+      continue;
+    }
+    if (/^aux\s+/i.test(trimmed)) {
+      record.type = "aux";
+      record.tokens = trimmed.split(/\s+/);
+      if (record.tokens[2] === "65" || record.tokens[7] === "65") {
+        hadTraditionalSwitch = true;
+      }
+      continue;
+    }
+  }
+
+  const activeRateProfile = clamp(
+    restoredRateProfile ?? lastRateProfile ?? 0,
+    0,
+    PROFILE_COUNT - 1,
+  );
+
+  const throws = rateProfiles.map((profile) =>
+    profile.rcRate.map((rcRate) => translateThrow(rcRate)),
+  );
+  const expos = rateProfiles.map((profile) =>
+    profile.expo.map((expo, axis) =>
+      translateExpo(expo, profile.srate[axis]),
+    ),
+  );
+
+  const activeRate = rateProfiles[activeRateProfile];
+  const activeThrow = throws[activeRateProfile];
+  const convertFGain = (axis, oldGain) => {
+    const rcRate = activeRate.rcRate[axis];
+    const throwFraction = (activeThrow[axis] || 30) / 100;
+    const oldTerm = OLD_F_TERM_SCALE * oldGain * rcRate * 5;
+    return Math.round(clamp((100 * oldTerm) / throwFraction, 0, 200));
+  };
+  const fGains = pidProfiles.map((profile) =>
+    profile.fGain.map((oldGain, axis) => convertFGain(axis, oldGain)),
+  );
+
+  const gyroAuthority = hadTraditionalSwitch
+    ? [100, 100, 100]
+    : [NEW_DEFAULT_GYRO_AUTHORITY, NEW_DEFAULT_GYRO_AUTHORITY, NEW_DEFAULT_GYRO_AUTHORITY];
+
+  const output = [];
+  let emittedProfile = false;
+  let emittedRateProfile = false;
+
+  const emitProfile = (index) => {
+    if (!predates || index < 0 || index >= PROFILE_COUNT) {
+      return;
+    }
+    const values = fGains[index];
+    output.push(
+      `set roll_f_gain = ${values[0]}`,
+      `set pitch_f_gain = ${values[1]}`,
+      `set yaw_f_gain = ${values[2]}`,
+      `set gyro_authority = ${gyroAuthority.join(",")}`,
+      "set iterm_stick_limit = 0,0,0",
+    );
+    emittedProfile = true;
+  };
+
+  const emitRateProfile = (index) => {
+    if (!predates || index < 0 || index >= PROFILE_COUNT) {
+      return;
+    }
+    const expo = expos[index];
+    const thr = throws[index];
+    output.push(
+      `set roll_expo = ${expo[0]}`,
+      `set pitch_expo = ${expo[1]}`,
+      `set yaw_expo = ${expo[2]}`,
+      `set throw = ${thr.join(",")}`,
+    );
+    emittedRateProfile = true;
+  };
+
+  const translated = new Set();
+  for (const record of records) {
+    switch (record.type) {
+      case "profile":
+        output.push(record.raw);
+        if (record.header) {
+          emitProfile(record.index);
+        }
+        break;
+      case "rateprofile":
+        output.push(record.raw);
+        if (record.header) {
+          emitRateProfile(record.index);
+        }
+        break;
+      case "set":
+        if (record.name === "rate_default") {
+          if (!translated.has("rate_default")) {
+            notes.push("removed rate_default setting");
+            translated.add("rate_default");
+          }
+          break;
+        }
+        if (!predates) {
+          output.push(record.raw);
+          break;
+        }
+        if (record.name === "throw_expo") {
+          notes.push("removed throw_expo setting");
+          translated.add("throw_expo");
+          break;
+        }
+        if (OLD_EXPO_NAMES.has(record.name)) {
+          translated.add("rate");
+          break;
+        }
+        if (OLD_F_GAIN_NAMES.has(record.name)) {
+          translated.add("f_gain");
+          break;
+        }
+        output.push(record.raw);
+        break;
+      case "aux": {
+        const tokens = record.tokens;
+        if (predates && (tokens[2] === "65" || tokens[7] === "65")) {
+          translated.add("traditional");
+          break;
+        }
+        output.push(record.raw);
+        break;
+      }
+      case "servo": {
+        if (!predates) {
+          output.push(record.raw);
+          break;
+        }
+        const trim = servoTrims.get(record.index);
+        if (!trim) {
+          output.push(record.raw);
+          break;
+        }
+        const tokens = record.trimmed.split(/\s+/);
+        const servo = parseServoLine(tokens);
+        if (!servo) {
+          output.push(record.raw);
+          break;
+        }
+        output.push(formatServoLine(record.index, applyServoTrim(servo, trim)));
+        translated.add("servo_trim");
+        break;
+      }
+      case "servo_trim": {
+        if (!predates) {
+          output.push(record.raw);
+          break;
+        }
+        if (!record.trim || servoLines.has(record.index)) {
+          break;
+        }
+        if (record.index < 1 || record.index > SERVO_COUNT) {
+          break;
+        }
+        const servo = applyServoTrim(DEFAULT_SERVO, record.trim);
+        output.push(formatServoLine(record.index, servo));
+        translated.add("servo_trim");
+        break;
+      }
+      case "adjfunc": {
+        if (!predates) {
+          output.push(record.raw);
+          break;
+        }
+        const tokens = [...record.tokens];
+        const func = parseIntValue(tokens[2], -1);
+        if (REMOVED_ADJUSTMENT_FUNCTIONS.has(func)) {
+          notes.push(`removed adjustment function ${func}`);
+          translated.add("adjfunc");
+          break;
+        }
+        const axis = F_GAIN_ADJUSTMENT_AXIS.get(func);
+        if (axis !== undefined && tokens.length >= 14) {
+          tokens[12] = String(
+            convertFGain(axis, parseIntValue(tokens[12], OLD_F_GAIN_MIN)),
+          );
+          tokens[13] = String(
+            convertFGain(axis, parseIntValue(tokens[13], OLD_F_GAIN_MIN)),
+          );
+          output.push(tokens.join(" "));
+          translated.add("f_gain");
+          break;
+        }
+        output.push(record.raw);
+        break;
+      }
+      default: {
+        const isSave = /^(save|batch\s+end)\b/i.test(record.trimmed);
+        if (predates && isSave && !emittedProfile && !hasProfileHeader) {
+          emitProfile(0);
+        }
+        if (predates && isSave && !emittedRateProfile && !hasRateProfileHeader) {
+          emitRateProfile(0);
+        }
+        output.push(record.raw);
+        break;
+      }
+    }
+  }
+
+  if (predates && !emittedProfile) {
+    emitProfile(0);
+  }
+  if (predates && !emittedRateProfile) {
+    emitRateProfile(0);
+  }
+
+  if (translated.has("traditional")) {
+    notes.push(
+      "removed retired TRADITIONAL switch assignment; base mode forced to DAMPED",
+    );
+  }
+  if (translated.has("rate")) {
+    notes.push("converted Shape and Expo to shared cubic Expo");
+  }
+  if (translated.has("f_gain")) {
+    notes.push("converted F gain to feedforward match percent");
+  }
+  if (translated.has("servo_trim")) {
+    notes.push("folded saved servo trims into servo centers");
+  }
+
+  return { text: output.join(eol), migrated: true, notes };
+}

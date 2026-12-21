@@ -20,7 +20,7 @@
     restoreOverSerial,
     saveBackupToFile,
     isWingflightBackup,
-    backupPredatesDampedBaseMode,
+    backupNeedsDampedBaseModeWarning,
     readHardwareConfigOverSerial,
     BACKUP_TYPES,
   } from "@/js/cli_backup.js";
@@ -1397,21 +1397,12 @@
     restoreText = text;
     restorePort = port;
     restoreBaud = baud;
-    restoreRun.reSetupRequired = backupPredatesDampedBaseMode(text);
+    restoreRun.predatesDampedBaseMode = backupNeedsDampedBaseModeWarning(text);
     restoreRun.status = "prompt";
     wizardStep = 6;
   }
 
   async function runRestore() {
-    // A backup from before the DAMPED base mode is never replayed: the
-    // prompt only offers skipping it (and skips again here in case the
-    // restore is reached from the exit dialog).
-    if (backupPredatesDampedBaseMode(restoreText)) {
-      restoreRun.reSetupRequired = true;
-      restoreRun.status = "skipped";
-      wizardStep = 7;
-      return;
-    }
     restoreRun.status = "waiting";
     GUI.connect_lock = true;
 
@@ -2770,26 +2761,24 @@
         </button>
         {#if restoreRun.status === "prompt"}
           <div class="backup-panel">
-            {#if restoreRun.reSetupRequired}
-              <p class="detect-fallback-notice" role="alert">
+            {#if restoreRun.predatesDampedBaseMode}
+              <p class="upgrade-warning" role="alert">
                 {$i18n.t("firmwareFlasherWizardRestoreReSetupRequired")}
               </p>
-              <div class="buttons">
-                <button class="btn primary" onclick={skipRestore}>
-                  {$i18n.t("firmwareFlasherWizardSkip")}
-                </button>
-              </div>
             {:else}
               <p>{$i18n.t("firmwareFlasherWizardRestorePrompt")}</p>
-              <div class="buttons">
-                <button class="btn" onclick={skipRestore}>
-                  {$i18n.t("firmwareFlasherWizardSkip")}
-                </button>
-                <button class="btn primary" onclick={runRestore}>
-                  {$i18n.t("firmwareFlasherWizardRestoreNow")}
-                </button>
-              </div>
             {/if}
+            <p class="detect-fallback-notice" role="alert">
+              {$i18n.t("firmwareFlasherWizardRestoreCheckAll")}
+            </p>
+            <div class="buttons">
+              <button class="btn" onclick={skipRestore}>
+                {$i18n.t("firmwareFlasherWizardSkip")}
+              </button>
+              <button class="btn primary" onclick={runRestore}>
+                {$i18n.t("firmwareFlasherWizardRestoreNow")}
+              </button>
+            </div>
           </div>
         {:else if ["waiting", "connecting", "running"].includes(restoreRun.status)}
           <div class="backup-panel">
@@ -2846,13 +2835,18 @@
             {:else if restoreRun.status === "skipped"}
               <li>
                 {$i18n.t(
-                  restoreRun.reSetupRequired
+                  restoreRun.predatesDampedBaseMode
                     ? "firmwareFlasherFinishedRestoreReSetupRequired"
                     : "firmwareFlasherFinishedRestoreSkipped",
                 )}
               </li>
             {/if}
           </ul>
+          {#if restoreRun.status === "done" && restoreRun.predatesDampedBaseMode}
+            <p class="upgrade-warning" role="alert">
+              {$i18n.t("firmwareFlasherWizardRestoreReSetupRequired")}
+            </p>
+          {/if}
           <p>{$i18n.t("firmwareFlasherFinishedInstructions")}</p>
         </div>
 
@@ -2898,6 +2892,9 @@
     {#if exitSaveFailed}
       <p role="alert">{$i18n.t("firmwareFlasherRestoreExitSaveFailed")}</p>
     {/if}
+    <p class="detect-fallback-notice" role="alert">
+      {$i18n.t("firmwareFlasherWizardRestoreCheckAll")}
+    </p>
     <div class="buttons">
       <button class="btn" disabled={savingExitBackup} onclick={cancelExit}
         >{$i18n.t("firmwareFlasherRestoreExitStay")}</button
@@ -2908,14 +2905,12 @@
       <button class="btn" disabled={savingExitBackup} onclick={saveBeforeExit}
         >{$i18n.t("firmwareFlasherWizardSaveBackupFile")}</button
       >
-      {#if !restoreRun.reSetupRequired}
-        <button
-          class="btn primary"
-          disabled={savingExitBackup}
-          onclick={restoreBeforeExit}
-          >{$i18n.t("firmwareFlasherWizardRestoreNow")}</button
-        >
-      {/if}
+      <button
+        class="btn primary"
+        disabled={savingExitBackup}
+        onclick={restoreBeforeExit}
+        >{$i18n.t("firmwareFlasherWizardRestoreNow")}</button
+      >
     </div>
   </dialog>
 
@@ -3085,6 +3080,24 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .upgrade-warning {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border: 2px solid var(--error);
+    border-left-width: 6px;
+    border-radius: var(--radius-sm);
+    background-color: color-mix(
+      in srgb,
+      var(--error) 14%,
+      var(--color-surface)
+    );
+    color: var(--error);
+    font-size: 0.9rem;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.4;
   }
 
   .detect-fallback-notice {

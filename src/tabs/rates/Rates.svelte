@@ -5,6 +5,7 @@
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import { BASE_MODE_DEFAULTS, baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
+  import { bit_check } from "@/js/serial_backend.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
@@ -104,11 +105,9 @@
       .map((i) => ({ value: i, label: $i18n.t(`rateSetupSubTab${i + 1}`) })),
   );
 
-  // Display-unit mirror of FC.RC_TUNING (Rate % * 5 = deg/s at full stick,
-  // expo percent) -- shared by the curve chart and the max-angular-velocity
-  // calculations below. Editing happens directly on FC.RC_TUNING via bind:value
-  // getter/setters in RatesTable/Dynamics; this is a read-only projection for
-  // drawing.
+  // Display-unit mirror of FC.RC_TUNING: full-stick deg/s (Rate % x 5) and
+  // expo percent. Shared by the Rate input, the curve chart and the live
+  // setpoint preview; editing converts back to FC.RC_TUNING's stored fraction.
   let currentRates = $derived({
     roll_rc_rate: FC.RC_TUNING.roll_rc_rate * 500,
     roll_rc_expo: FC.RC_TUNING.roll_rc_expo * 100,
@@ -118,37 +117,17 @@
     yaw_rc_expo: FC.RC_TUNING.yaw_rc_expo * 100,
   });
 
-  function maxAngularVelFor(rcRate, rcExpo) {
-    return rateCurve.getMaxAngularVel(
-      RATES_TYPE_WINGFLIGHT,
-      rcRate,
-      rcExpo,
-      SUPER_EXPO,
-      DEADBAND,
-      undefined,
-    );
-  }
-
-  let maxAngularRoll = $derived(
-    maxAngularVelFor(currentRates.roll_rc_rate, currentRates.roll_rc_expo),
-  );
-  let maxAngularPitch = $derived(
-    maxAngularVelFor(currentRates.pitch_rc_rate, currentRates.pitch_rc_expo),
-  );
-  let maxAngularYaw = $derived(
-    maxAngularVelFor(currentRates.yaw_rc_rate, currentRates.yaw_rc_expo),
-  );
-
-  // RATE is only flown with rate_default on or a RATE range (or link) on the
-  // Modes tab; otherwise the Rate settings do nothing and are hidden.
-  // Firmware without base modes always flies RATE.
+  // RATE is only flown with a RATE range (or link) on the Modes tab, or
+  // while the firmware reports RATE as the mode currently flown; otherwise
+  // the Rate settings do nothing and are hidden. Firmware without base modes
+  // always flies RATE.
   const BOX_ID_RATE = 66;
 
   let rateInUse = $derived.by(() => {
     if (!FC.BASE_MODE_CONFIG.hasBaseMode) {
       return true;
     }
-    if (FC.BASE_MODE_CONFIG.rate_default || FC.BASE_MODE_CONFIG.rate_flown) {
+    if (FC.BASE_MODE_CONFIG.rate_flown) {
       return true;
     }
     return (FC.MODE_RANGES ?? []).some((entry, index) => {
@@ -159,6 +138,14 @@
       const linked = extra?.id === entry.id && extra.linkedTo > 0;
       return entry.range.start < entry.range.end || linked;
     });
+  });
+
+  // Live RATE_MODE from MSP_STATUS (refreshed by the status poll below).
+  // Only the RATE row is highlighted while RATE is actually selected;
+  // DAMPED's Throw row is implicit, so it gets no highlight.
+  let rateActive = $derived.by(() => {
+    const rateIndex = FC.AUX_CONFIG?.indexOf("RATE") ?? -1;
+    return rateIndex >= 0 && bit_check(FC.CONFIG.mode, rateIndex);
   });
 
   function updateLiveSetpoints() {
@@ -374,12 +361,7 @@
 
   <div class="content">
     <div>
-      <RatesTable
-        {maxAngularRoll}
-        {maxAngularPitch}
-        {maxAngularYaw}
-        {rateInUse}
-      />
+      <RatesTable {rateInUse} {rateActive} />
       <RateCurveChart {currentRates} {rateInUse} />
     </div>
     <div>

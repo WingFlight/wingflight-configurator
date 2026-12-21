@@ -9,6 +9,7 @@ import CliEngine from "@/js/cli_engine.js";
 import { CONFIGURATOR } from "@/js/configurator.svelte.js";
 import { generateFilename } from "@/js/main.js";
 import { writeTextFile } from "@/js/filesystem.js";
+import { migrateBackupForDampedBaseMode } from "@/js/cli_backup_migrate.js";
 
 export const BACKUP_TYPES = {
   DIFF: "diff",
@@ -70,13 +71,25 @@ function backupApiVersion(text) {
   return { major: Number(match[1]), minor: Number(match[2]) };
 }
 
-function backupApiPredates(text, api) {
-  const version = backupApiVersion(text);
+function parseApiVersion(version) {
+  const match = version ? /^(\d+)\.(\d+)/.exec(version) : null;
+  if (!match) {
+    return null;
+  }
+  return { major: Number(match[1]), minor: Number(match[2]) };
+}
+
+function apiVersionPredates(version, api) {
   return (
     !!version &&
+    !!api &&
     (version.major < api.major ||
       (version.major === api.major && version.minor < api.minor))
   );
+}
+
+function backupApiPredates(text, api) {
+  return apiVersionPredates(backupApiVersion(text), api);
 }
 
 export function backupPredatesServoList(text) {
@@ -87,11 +100,29 @@ export function backupPredatesServoList(text) {
 // mode, made RATE a switch, retired TRADITIONAL, read the F gain as a 0-200
 // percent match instead of a gain and added throws and per-axis damping.
 // Settings in an older backup don't mean the same thing once replayed into
-// 22.17 firmware, so it is not restored automatically: the model has to be
-// set up again. The API version is in the banner `dump`/`diff` open with;
-// text without one is not blocked here.
+// 22.17 firmware, so the UI warns before replaying it and tells the user to
+// double-check every setting. The API version is in the banner `dump`/`diff`
+// open with; text without one is not flagged here.
 export function backupPredatesDampedBaseMode(text) {
   return backupApiPredates(text, DAMPED_BASE_MODE_API);
+}
+
+// Backups from early 22.17 builds can also carry the now-removed
+// `rate_default` setting. Replaying it would be a CLI error (which blocks
+// save), and the restore removes the line and forces DAMPED, so warn for
+// those too.
+export function backupNeedsDampedBaseModeWarning(text) {
+  return (
+    backupPredatesDampedBaseMode(text) ||
+    (Boolean(text) && /^\s*set\s+rate_default\s*=/im.test(text))
+  );
+}
+
+// True when the backup's MSP API is older than the firmware it is being
+// restored into (e.g. "22.17.0"). A backup with no version banner is not
+// judged here.
+export function backupPredatesFirmware(text, apiVersion) {
+  return apiVersionPredates(backupApiVersion(text), parseApiVersion(apiVersion));
 }
 
 // Returns the text to replay and the lines that were left out of it.
@@ -257,16 +288,8 @@ function endsWithSave(text) {
  * false if the text looked like a backup but the FC never rebooted after
  * all the retries.
  */
-export async function replayBackup(cliEngine, backupText, { allowPreDampedBaseMode = false } = {}) {
-  if (backupPredatesDampedBaseMode(backupText) && !allowPreDampedBaseMode) {
-    console.warn(
-      "Restore: refused a backup made before MSP API 22.17 (DAMPED base mode)",
-    );
-    GUI.log(i18n.getMessage("backupPreDampedBaseModeRefused"));
-    return false;
-  }
-
-  const { text: commandsText, skipped } = adaptBackupForServoList(backupText);
+export async function replayBackup(cliEngine, backupText) {
+  const { text: servoText, skipped } = adaptBackupForServoList(backupText);
   if (skipped.length > 0) {
     console.warn(
       `Restore: left out ${skipped.length} bus servo line(s) from a backup made before MSP API 22.16`,
@@ -274,6 +297,11 @@ export async function replayBackup(cliEngine, backupText, { allowPreDampedBaseMo
     );
     // Shown in the log, which is on screen in the CLI tab and the flasher.
     GUI.log(i18n.getMessage("backupOldBusServosSkipped", [skipped.length]));
+  }
+
+  const { text: commandsText, migrated } = migrateBackupForDampedBaseMode(servoText);
+  if (migrated) {
+    GUI.log(i18n.getMessage("backupMigratedDampedBaseMode"));
   }
 
   await cliEngine.executeCommands(commandsText);
@@ -361,14 +389,6 @@ async function captureOverSerial(port, baud, command, onStatus) {
  * `onStatus`, if given, is called with "connecting" then "running".
  */
 export async function restoreOverSerial(port, baud, backupText, onStatus) {
-  if (backupPredatesDampedBaseMode(backupText)) {
-    console.warn(
-      "Restore: refused a backup made before MSP API 22.17 (DAMPED base mode)",
-    );
-    GUI.log(i18n.getMessage("backupPreDampedBaseModeRefused"));
-    return false;
-  }
-
   let valid = false;
   let cliEngine;
   let onReceive;

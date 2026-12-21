@@ -6,31 +6,23 @@
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
 
-  let { maxAngularRoll, maxAngularPitch, maxAngularYaw, rateInUse } = $props();
+  let { rateInUse, rateActive = false } = $props();
 
-  // Rate is shown as % (1-200 %, 100 % = 500 deg/s at full stick). The one
-  // expo per axis shapes both the RATE curve and the DAMPED/MANUAL throw, so
-  // the throws sit in the same table. The Rate row is hidden when RATE cannot
-  // be flown (see rateInUse in Rates.svelte).
-  const RC_RATE_MIN = 1;
-  const RC_RATE_MAX = 200;
+  // Rate is entered and shown as full-stick deg/s; the firmware stores Rate %
+  // (1-200 %, 100 % = 500 deg/s, so 1 % = 5 deg/s) and the UI converts on the
+  // wire. The one expo per axis shapes both the RATE curve and the
+  // DAMPED/MANUAL throw, so the throws sit in the same table. The Rate row is
+  // hidden when RATE cannot be flown (see rateInUse in Rates.svelte).
+  const RC_RATE_MIN = 5;
+  const RC_RATE_MAX = 1000;
+  const RC_RATE_STEP = 5;
   const EXPO_MIN = 0;
   const EXPO_MAX = 100;
 
   const AXES = [
-    {
-      key: "roll",
-      label: "axisROLL",
-      index: 0,
-      maxAngular: () => maxAngularRoll,
-    },
-    {
-      key: "pitch",
-      label: "axisPITCH",
-      index: 1,
-      maxAngular: () => maxAngularPitch,
-    },
-    { key: "yaw", label: "axisYAW", index: 2, maxAngular: () => maxAngularYaw },
+    { key: "roll", label: "axisROLL", index: 0 },
+    { key: "pitch", label: "axisPITCH", index: 1 },
+    { key: "yaw", label: "axisYAW", index: 2 },
   ];
 
   let expoModes = $derived(
@@ -71,24 +63,26 @@
     {#if rateInUse}
       <div class="row">
         <div class="row-label">
-          {$i18n.t("rateSetupRotorflightRate")}
+          <span class="label-title">
+            {$i18n.t("rateSetupRotorflightRate")}
+            {#if rateActive}
+              <span class="active-badge">
+                {$i18n.t("rateSetupRateActive")}
+              </span>
+            {/if}
+          </span>
           <span class="modes">{$i18n.t("rateSetupRateModes")}</span>
         </div>
         {#each AXES as axis (axis.key)}
-          <div class="with-unit">
-            <NumberInput
-              min={RC_RATE_MIN}
-              max={RC_RATE_MAX}
-              step={1}
-              bind:value={
-                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 100,
-                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 100)
-              }
-            />
-            <span class="derived-value" title={$i18n.t("rateSetupMaxVel")}>
-              {axis.maxAngular().toFixed(0)}°/s
-            </span>
-          </div>
+          <NumberInput
+            min={RC_RATE_MIN}
+            max={RC_RATE_MAX}
+            step={RC_RATE_STEP}
+            bind:value={
+              () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
+              (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
+            }
+          />
         {/each}
       </div>
     {/if}
@@ -149,25 +143,29 @@
     font-size: 0.85rem;
   }
 
+  .label-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .active-badge {
+    padding: 1px 5px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+    border-radius: var(--radius-xs);
+    background-color: var(--color-accent, var(--accent));
+    color: var(--color-text-inverse, #fff);
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1rem;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
   .modes {
     font-weight: 400;
     font-size: 0.72rem;
     color: var(--color-text-muted);
-  }
-
-  // The full-stick rate the Rate % gives, beside its input.
-  .with-unit {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .derived-value {
-    white-space: nowrap;
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
   }
 
   .axis-title {
@@ -214,16 +212,6 @@
 
     .row-label {
       padding-left: 2px;
-    }
-
-    .with-unit {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0;
-    }
-
-    .derived-value {
-      text-align: center;
     }
   }
 </style>

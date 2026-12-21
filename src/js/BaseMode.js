@@ -1,17 +1,18 @@
 // MSP2_WING_BASE_MODE_CONFIG (0x5F3E) / MSP2_WING_SET_BASE_MODE_CONFIG
-// (0x5F3F): the base mode (DAMPED or RATE), the throws of the current rate
-// profile and the per-axis damping of the current PID profile. The read reply
-// is payload version 3 plus the settings of the current profiles and read-only
-// status; the write is the settings alone, 10 bytes, in the same order without
-// the version byte or status. The throws share the axis expo from
-// MSP_RC_TUNING.
+// (0x5F3F): the throws of the current rate profile and the per-axis damping
+// of the current PID profile. The read reply is payload version 4 plus the
+// settings of the current profiles and read-only status; the write is the
+// settings alone, 9 bytes, in the same order without the version byte or
+// status. Firmware built before payload version 4 replies version 3, which
+// still carries the removed rate_default byte; it is read for compatibility
+// and written back as 0 so saving migrates the board to DAMPED. The throws
+// share the axis expo from MSP_RC_TUNING.
 
 export const STICK_THROW_MIN = 10;
 export const STICK_THROW_MAX = 100;
 export const GYRO_AUTHORITY_MIN = 5;
 
 export const BASE_MODE_DEFAULTS = {
-    rate_default: 0,
     stick_throw: [41, 33, 30],
     gyro_authority: [40, 40, 40],
     iterm_stick_limit: [0, 0, 0],
@@ -28,17 +29,28 @@ export function createBaseModeConfig() {
         // Read-only status from the last reply
         rate_flown: false,
         rate_selected: false,
+        // Payload version of the last reply (3 = legacy with rate_default)
+        payloadVersion: 4,
     };
 }
 
 export function readBaseModeConfig(data, config) {
     config.hasBaseMode = false;
+    config.payloadVersion = 4;
     const version = data.readU8();
-    if (version !== 3 || data.remaining() < 11) {
+    if (version === 3) {
+        if (data.remaining() < 11) {
+            return;
+        }
+        data.readU8(); // legacy rate_default: ignored, saving writes DAMPED
+    } else if (version === 4) {
+        if (data.remaining() < 10) {
+            return;
+        }
+    } else {
         return;
     }
 
-    config.rate_default = data.readU8() ? 1 : 0;
     for (let i = 0; i < 3; i++) config.stick_throw[i] = data.readU8();
     for (let i = 0; i < 3; i++) config.gyro_authority[i] = data.readU8();
     for (let i = 0; i < 3; i++) config.iterm_stick_limit[i] = data.readU8();
@@ -46,11 +58,14 @@ export function readBaseModeConfig(data, config) {
     const status = data.readU8();
     config.rate_flown = Boolean(status & 1);
     config.rate_selected = Boolean(status & 2);
+    config.payloadVersion = version;
     config.hasBaseMode = true;
 }
 
 export function writeBaseModeConfig(buffer, config) {
-    buffer.push8(config.rate_default ? 1 : 0);
+    if (config.payloadVersion === 3) {
+        buffer.push8(0); // legacy rate_default: force DAMPED
+    }
     for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
     for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
     for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);

@@ -2,7 +2,6 @@
   import diff from "microdiff";
   import { onMount, onDestroy, tick } from "svelte";
 
-  import { baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
   import { Features } from "@/js/features.svelte.js";
   import * as flightStats from "@/js/flight-stats.js";
@@ -76,9 +75,6 @@
       BOARD_MOUNT_TRIM: FC.BOARD_MOUNT_TRIM,
       SENSOR_ALIGNMENT: { align_mag: FC.SENSOR_ALIGNMENT.align_mag },
       SERIAL_CONFIG: FC.SERIAL_CONFIG,
-      BASE_MODE_CONFIG: {
-        rate_default: FC.BASE_MODE_CONFIG.rate_default,
-      },
     });
   }
 
@@ -89,9 +85,6 @@
   });
 
   let dirty = $derived(changes.length > 0);
-  let baseModeDirty = $derived(
-    changes.some((change) => change.path[0] === "BASE_MODE_CONFIG"),
-  );
   let showToolbar = $derived(!loading && dirty);
 
   function renderModelTick() {
@@ -172,7 +165,6 @@
     await MSP.promise(MSPCodes.MSP_SENSOR_ALIGNMENT);
     await MSP.promise(MSPCodes.MSP_BOARD_ALIGNMENT_CONFIG);
     await MSP.promise(MSPCodes.MSP2_WING_BOARD_MOUNT_TRIM);
-    await MSP.promise(MSPCodes.MSP2_WING_BASE_MODE_CONFIG);
     await MSP.promise(MSPCodes.MSP_ACC_TRIM);
     await MSP.promise(MSPCodes.MSP_SERIAL_CONFIG);
     await MSP.promise(MSPCodes.MSP_PILOT_CONFIG);
@@ -199,15 +191,6 @@
 
     syncLegacyGpsFeature();
 
-    // The firmware refuses the base mode write while armed, so keep it ahead
-    // of the other writes and stop before EEPROM_WRITE if it is refused.
-    if (FC.BASE_MODE_CONFIG.hasBaseMode && baseModeDirty) {
-      const response = await save(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG);
-      if (baseModeWriteRefused(response)) {
-        GUI.log($i18n.t("baseModeSaveRefused"));
-        return;
-      }
-    }
     await save(MSPCodes.MSP_SET_NAME);
     await save(MSPCodes.MSP_SET_FEATURE_CONFIG);
     await save(MSPCodes.MSP_SET_ADVANCED_CONFIG);
@@ -248,9 +231,6 @@
     FC.SERIAL_CONFIG.ports.forEach((port, i) =>
       Object.assign(port, snapshot.SERIAL_CONFIG.ports[i]),
     );
-    if (FC.BASE_MODE_CONFIG.hasBaseMode) {
-      Object.assign(FC.BASE_MODE_CONFIG, snapshot.BASE_MODE_CONFIG);
-    }
 
     updateTabList(FC.FEATURE_CONFIG.features);
     boardAlignmentRef?.cleanup();
@@ -428,23 +408,6 @@
           />
         </Field>
       </Section>
-
-      {#if FC.BASE_MODE_CONFIG.hasBaseMode}
-        <Section label="configurationBaseMode">
-          <Field id="rate-default" label="configurationRateDefault">
-            {#snippet tooltip()}
-              <Tooltip help="configurationRateDefaultHelp" />
-            {/snippet}
-            <Switch
-              id="rate-default"
-              bind:checked={
-                () => FC.BASE_MODE_CONFIG.rate_default === 1,
-                (v) => (FC.BASE_MODE_CONFIG.rate_default = v ? 1 : 0)
-              }
-            />
-          </Field>
-        </Section>
-      {/if}
 
       <Section>
         {#snippet header()}

@@ -76,12 +76,15 @@ test('successful restore reaches Finished without a recovery dialog', async () =
     const c = setup(); await c.runRestore(); assert.equal(c.wizardStep, 7);
     assert.equal(c.restoreRun.status, 'done'); assert.equal(c.exitDialogEl.open, false);
 });
-test('a backup from before MSP API 22.17 is skipped instead of restored', async () => {
-    let called = false;
-    const c = setup({ backupPredatesDampedBaseMode: () => true, restoreOverSerial: async () => { called = true; return true; } });
+test('a backup from before MSP API 22.17 is still restored (with a warning in the UI)', async () => {
+    let restoredText;
+    const c = setup({
+        backupPredatesDampedBaseMode: () => true,
+        restoreOverSerial: async (_port, _baud, text) => { restoredText = text; return true; },
+    });
     await c.runRestore();
-    assert.equal(called, false); assert.equal(c.restoreRun.status, 'skipped');
-    assert.equal(c.restoreRun.reSetupRequired, true); assert.equal(c.wizardStep, 7);
+    assert.equal(restoredText, 'original settings');
+    assert.equal(c.restoreRun.status, 'done'); assert.equal(c.wizardStep, 7);
 });
 test('busy operations block navigation and browser unload warns', () => {
     const c = setup({ backupOrRestoreBusy: true }); let exits = 0;
