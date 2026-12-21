@@ -7112,9 +7112,6 @@
     "rateSetupRates": {
         "message": "Rates"
     },
-    "rateSetupTuningHelp": {
-        "message": "<b>Rates and Expo</b>: Full-stick rate as a percentage of 500 °/s, and one expo per axis shared by RATE and the throws. Use the graph and live 3D model to find your favourite setting."
-    },
     "rateSetupRotorflightRate": {
         "message": "Rate [%]"
     },
@@ -7122,22 +7119,46 @@
         "message": "Expo [%]"
     },
     "rateSetupMaxVel": {
-        "message": "Max Vel [°/s]"
+        "message": "Full stick"
+    },
+    "rateSetupStick": {
+        "message": "Rates and Throws"
+    },
+    "rateSetupStickHelp": {
+        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, as a percentage of 500 °/s.<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
+    },
+    "rateSetupThrowModes": {
+        "message": "DAMPED, MANUAL"
+    },
+    "rateSetupRateModes": {
+        "message": "RATE"
+    },
+    "rateSetupExpoModes": {
+        "message": "Throw and rate"
     },
     "rateSetupRatesCurve": {
-        "message": "Rate Curves"
+        "message": "Stick Curves"
     },
     "rateSetupRatesCurveTip": {
-        "message": "Play with the rates and see how those affect the stick curve"
+        "message": "What the stick commands across its travel. <b>Throw</b> shows the surface travel in DAMPED and MANUAL, <b>Rate</b> the rotation rate in RATE; both are shaped by the same expo. The dashed lines are the same full-stick value with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
+    },
+    "rateSetupCurveViewThrow": {
+        "message": "Throw [%]"
+    },
+    "rateSetupCurveViewRate": {
+        "message": "Rate [°/s]"
+    },
+    "rateSetupCurveLive": {
+        "message": "Live sticks"
+    },
+    "rateSetupCurveStick": {
+        "message": "Stick"
+    },
+    "rateSetupCurveNoExpo": {
+        "message": "No expo"
     },
     "rateSetupRatesPreview": {
         "message": "Rates Preview"
-    },
-    "rateSetupThrows": {
-        "message": "Throws"
-    },
-    "rateSetupThrowsHelp": {
-        "message": "Full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw, shaped by the axis expo above. RATE takes its feedforward from the same throw."
     },
     "rateSetupThrow": {
         "message": "Throw [%]"

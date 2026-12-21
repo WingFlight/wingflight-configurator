@@ -1,190 +1,247 @@
 <script>
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { RateCurve } from "@/js/RateCurve.js";
 
   import Section from "@/components/Section.svelte";
 
-  let { currentRates, maxAngularVel, liveSetpoints } = $props();
-
-  const RATES_TYPE_WINGFLIGHT = 0;
-  const SUPER_EXPO = true;
-  const DEADBAND = 0;
-
-  const rateCurve = new RateCurve();
+  let { currentRates, rateInUse } = $props();
 
   const AXES = [
-    {
-      key: "roll",
-      label: "axisROLL",
-      index: 0,
-      rateKey: "roll_rc_rate",
-      expoKey: "roll_rc_expo",
-    },
-    {
-      key: "pitch",
-      label: "axisPITCH",
-      index: 1,
-      rateKey: "pitch_rc_rate",
-      expoKey: "pitch_rc_expo",
-    },
-    {
-      key: "yaw",
-      label: "axisYAW",
-      index: 2,
-      rateKey: "yaw_rc_rate",
-      expoKey: "yaw_rc_expo",
-    },
+    { key: "roll", label: "axisROLL", index: 0 },
+    { key: "pitch", label: "axisPITCH", index: 1 },
+    { key: "yaw", label: "axisYAW", index: 2 },
   ];
 
-  // Chart geometry in viewBox units. Keeping the plot inset leaves room for
-  // the axis labels and stops the curves touching the card edges.
+  // The one cubic expo of fc/rc_rates.c and flight/setpoint.c, x -1..1.
+  function shape(x, expo) {
+    const e = expo / 100;
+    return x * (1 - e) + x * x * x * e;
+  }
+
+  // Two views of the same stick shape: RATE commands a rotation rate
+  // (Rate % x 5 = deg/s at full stick), DAMPED and MANUAL move the surface
+  // (throw % of the PASSTHROUGH travel at full stick).
+  const VIEWS = {
+    rate: {
+      label: "rateSetupCurveViewRate",
+      unit: "°/s",
+      step: 100,
+      fullStick: (axis) => currentRates[`${axis.key}_rc_rate`],
+    },
+    throw: {
+      label: "rateSetupCurveViewThrow",
+      unit: "%",
+      step: 25,
+      fullStick: (axis) => FC.BASE_MODE_CONFIG.stick_throw[axis.index],
+    },
+  };
+
+  // Open on the curve the model flies by default.
+  let view = $state(
+    FC.BASE_MODE_CONFIG.hasBaseMode && !FC.BASE_MODE_CONFIG.rate_default
+      ? "throw"
+      : "rate",
+  );
+  let activeView = $derived(
+    !FC.BASE_MODE_CONFIG.hasBaseMode
+      ? VIEWS.rate
+      : rateInUse
+        ? VIEWS[view]
+        : VIEWS.throw,
+  );
+
+  // Chart geometry in viewBox units.
   const W = 800;
   const H = 340;
-  const PAD = { left: 58, right: 16, top: 20, bottom: 30 };
+  const PAD = { left: 62, right: 16, top: 14, bottom: 30 };
   const PLOT_W = W - PAD.left - PAD.right;
   const PLOT_H = H - PAD.top - PAD.bottom;
-  const X_MIN = -500;
-  const X_MAX = 500;
-  const CURVE_STEPS = 80;
-  const X_GRID = [-500, -250, 0, 250, 500];
-  const X_LABELS = [-500, 0, 500];
-  const Y_GRID_FRACTIONS = [-1, -0.5, 0, 0.5, 1];
+  const CURVE_STEPS = 100;
+  const X_TICKS = [-1, -0.5, 0, 0.5, 1];
+  const Y_TICKS = [-1, -0.5, 0, 0.5, 1];
 
-  function xFor(rc) {
-    const clamped = Math.max(X_MIN, Math.min(rc, X_MAX));
-    return PAD.left + ((clamped - X_MIN) / (X_MAX - X_MIN)) * PLOT_W;
-  }
+  let fullStick = $derived(AXES.map((axis) => activeView.fullStick(axis) ?? 0));
 
-  function yFor(rate) {
-    const scale = maxAngularVel || 1;
-    const clamped = Math.max(-scale, Math.min(rate, scale));
-    return PAD.top + (1 - (clamped / scale + 1) / 2) * PLOT_H;
-  }
-
-  let curves = $derived.by(() => {
-    if (!maxAngularVel) {
-      return [];
-    }
-
-    return AXES.map((axis) => {
-      const rcRate = currentRates[axis.rateKey];
-      const rcExpo = currentRates[axis.expoKey];
-      const points = [];
-
-      for (let i = 0; i <= CURVE_STEPS; i++) {
-        const rc = X_MIN + (i / CURVE_STEPS) * (X_MAX - X_MIN);
-        const value = rateCurve.rcCommandRawToDegreesPerSecond(
-          1500 + rc,
-          RATES_TYPE_WINGFLIGHT,
-          rcRate,
-          rcExpo,
-          SUPER_EXPO,
-          DEADBAND,
-        );
-        points.push(`${xFor(rc).toFixed(1)},${yFor(value).toFixed(1)}`);
-      }
-
-      return { key: axis.key, points: points.join(" ") };
-    });
-  });
-
-  let markers = $derived(
-    AXES.map((axis) => ({
-      key: axis.key,
-      x: xFor(FC.RC_COMMAND[axis.index] ?? 0),
-      y: yFor(liveSetpoints[axis.key] ?? 0),
-    })),
+  // Rounded up to the view's step so the scale does not jump on every click.
+  let scale = $derived(
+    Math.max(
+      activeView.step,
+      Math.ceil(Math.max(...fullStick) / activeView.step) * activeView.step,
+    ),
   );
-</script>
 
-{#snippet axisLegendValue(axis)}
-  <span class="legend-dot"></span>
-  <span class="legend-name">{$i18n.t(axis.label)}</span>
-  <span class="legend-value">
-    {(liveSetpoints[axis.key] ?? 0).toFixed(0)}°/s
-  </span>
-{/snippet}
+  function xFor(stick) {
+    const s = Math.max(-1, Math.min(stick, 1));
+    return PAD.left + ((s + 1) / 2) * PLOT_W;
+  }
+
+  function yFor(value) {
+    const v = Math.max(-scale, Math.min(value, scale));
+    return PAD.top + (1 - (v / scale + 1) / 2) * PLOT_H;
+  }
+
+  function valueAt(axis, stick) {
+    return (
+      fullStick[axis.index] * shape(stick, currentRates[`${axis.key}_rc_expo`])
+    );
+  }
+
+  let curves = $derived(
+    AXES.map((axis) => {
+      const points = [];
+      for (let i = 0; i <= CURVE_STEPS; i++) {
+        const stick = -1 + (2 * i) / CURVE_STEPS;
+        points.push(
+          `${xFor(stick).toFixed(1)},${yFor(valueAt(axis, stick)).toFixed(1)}`,
+        );
+      }
+      const full = fullStick[axis.index];
+      return {
+        key: axis.key,
+        points: points.join(" "),
+        // Straight line to the same full-stick value: the curve with no expo.
+        linear: { x1: xFor(-1), y1: yFor(-full), x2: xFor(1), y2: yFor(full) },
+      };
+    }),
+  );
+
+  // Hovering the chart reads the curves at that stick position; otherwise
+  // the markers and legend follow the live sticks.
+  let hoverStick = $state(null);
+  let svgEl;
+
+  function onPointerMove(event) {
+    const rect = svgEl.getBoundingClientRect();
+    const vx = ((event.clientX - rect.left) / rect.width) * W;
+    const stick = ((vx - PAD.left) / PLOT_W) * 2 - 1;
+    hoverStick =
+      stick < -1.02 || stick > 1.02 ? null : Math.max(-1, Math.min(stick, 1));
+  }
+
+  let readings = $derived(
+    AXES.map((axis) => {
+      const stick =
+        hoverStick ??
+        Math.max(-1, Math.min((FC.RC_COMMAND[axis.index] ?? 0) / 500, 1));
+      const value = valueAt(axis, stick);
+      return { ...axis, stick, value, x: xFor(stick), y: yFor(value) };
+    }),
+  );
+
+  function formatValue(value, signed = false) {
+    const sign = signed && value > 0 ? "+" : "";
+    return `${sign}${value.toFixed(0)}${activeView.unit}`;
+  }
+</script>
 
 <Section label="rateSetupRatesCurve" summary="rateSetupRatesCurveTip">
   <div class="rate-curve">
+    <div class="toolbar">
+      {#if FC.BASE_MODE_CONFIG.hasBaseMode && rateInUse}
+        <div class="view-switch" role="group">
+          {#each ["throw", "rate"] as key (key)}
+            <button
+              class={["view-btn", view === key && "active"]}
+              aria-pressed={view === key}
+              onclick={() => (view = key)}
+            >
+              {$i18n.t(VIEWS[key].label)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <div class="grow"></div>
+      <span class="stick-readout">
+        {$i18n.t(
+          hoverStick === null ? "rateSetupCurveLive" : "rateSetupCurveStick",
+        )}
+        {#if hoverStick !== null}
+          {(hoverStick * 100).toFixed(0)}%
+        {/if}
+      </span>
+    </div>
+
     <div class="legend">
-      {#each AXES as axis (axis.key)}
-        <div class="legend-item {axis.key}">
-          {@render axisLegendValue(axis)}
+      {#each readings as r (r.key)}
+        <div class="legend-item {r.key}">
+          <span class="legend-dot"></span>
+          <span class="legend-name">{$i18n.t(r.label)}</span>
+          <span class="legend-value">{formatValue(r.value, true)}</span>
+          <span class="legend-max">
+            / {formatValue(fullStick[r.index])}
+          </span>
         </div>
       {/each}
     </div>
 
     <svg
+      bind:this={svgEl}
       viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={$i18n.t("rateSetupRatesCurve")}
+      onpointermove={onPointerMove}
+      onpointerleave={() => (hoverStick = null)}
     >
-      {#each Y_GRID_FRACTIONS as fraction (fraction)}
+      {#each Y_TICKS as f (f)}
         <line
-          class={["grid-line", fraction === 0 && "zero"]}
+          class={["grid-line", f === 0 && "zero"]}
           x1={PAD.left}
           x2={W - PAD.right}
-          y1={yFor(fraction * maxAngularVel)}
-          y2={yFor(fraction * maxAngularVel)}
+          y1={yFor(f * scale)}
+          y2={yFor(f * scale)}
         />
+        <text
+          class="tick-label"
+          x={PAD.left - 8}
+          y={yFor(f * scale) + 4}
+          text-anchor="end"
+        >
+          {f === 0 ? "0" : formatValue(f * scale, true)}
+        </text>
       {/each}
 
-      {#each X_GRID as tick (tick)}
+      {#each X_TICKS as s (s)}
         <line
-          class={["grid-line", tick === 0 && "zero"]}
-          x1={xFor(tick)}
-          x2={xFor(tick)}
+          class={["grid-line", s === 0 && "zero"]}
+          x1={xFor(s)}
+          x2={xFor(s)}
           y1={PAD.top}
           y2={H - PAD.bottom}
         />
+        <text class="tick-label" x={xFor(s)} y={H - 9} text-anchor="middle">
+          {s === 0 ? "0" : `${s > 0 ? "+" : ""}${s * 100}%`}
+        </text>
       {/each}
 
-      <text
-        class="tick-label"
-        x={PAD.left - 8}
-        y={yFor(maxAngularVel) + 4}
-        text-anchor="end"
-      >
-        +{maxAngularVel.toFixed(0)}°/s
-      </text>
-      <text
-        class="tick-label"
-        x={PAD.left - 8}
-        y={yFor(0) + 4}
-        text-anchor="end"
-      >
-        0
-      </text>
-      <text
-        class="tick-label"
-        x={PAD.left - 8}
-        y={yFor(-maxAngularVel) + 4}
-        text-anchor="end"
-      >
-        -{maxAngularVel.toFixed(0)}°/s
-      </text>
-
-      {#each X_LABELS as tick (tick)}
-        <text class="tick-label" x={xFor(tick)} y={H - 7} text-anchor="middle">
-          {tick > 0 ? `+${tick / 5}%` : tick < 0 ? `${tick / 5}%` : "0"}
-        </text>
+      {#each curves as curve (curve.key)}
+        <line class={["linear", curve.key]} {...curve.linear} />
       {/each}
 
       {#each curves as curve (curve.key)}
         <polyline class={["curve", curve.key]} points={curve.points} />
       {/each}
 
-      {#each markers as marker (marker.key)}
-        <circle
-          class={["marker", marker.key]}
-          cx={marker.x}
-          cy={marker.y}
-          r="5"
+      {#if hoverStick !== null}
+        <line
+          class="cursor"
+          x1={xFor(hoverStick)}
+          x2={xFor(hoverStick)}
+          y1={PAD.top}
+          y2={H - PAD.bottom}
         />
+      {/if}
+
+      {#each readings as r (r.key)}
+        <circle class={["marker", r.key]} cx={r.x} cy={r.y} r="5" />
       {/each}
     </svg>
+
+    <div class="footnote">
+      <svg class="dash-sample" viewBox="0 0 24 4" aria-hidden="true">
+        <line x1="0" y1="2" x2="24" y2="2" />
+      </svg>
+      {$i18n.t("rateSetupCurveNoExpo")}
+    </div>
   </div>
 </Section>
 
@@ -194,6 +251,39 @@
     flex-direction: column;
     gap: 6px;
     padding: 2px 4px 0;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+  }
+
+  .grow {
+    flex-grow: 1;
+  }
+
+  .view-switch {
+    display: flex;
+    gap: 2px;
+  }
+
+  .view-btn {
+    @extend %button;
+    padding: 0 10px;
+    font-size: 0.78rem;
+
+    &.active {
+      color: var(--color-text-inverse, #000);
+      background-color: var(--color-accent, var(--accent));
+    }
+  }
+
+  .stick-readout {
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .legend {
@@ -208,11 +298,12 @@
 
   .legend-item {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 6px;
   }
 
   .legend-dot {
+    align-self: center;
     width: 10px;
     height: 10px;
     border-radius: 50%;
@@ -225,7 +316,14 @@
   }
 
   .legend-value {
+    min-width: 4.5ch;
+    text-align: right;
     color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend-max {
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
 
@@ -260,6 +358,7 @@
     height: auto;
     min-width: 0;
     overflow: visible;
+    touch-action: none;
   }
 
   .grid-line {
@@ -278,6 +377,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .linear {
+    stroke: var(--axis-color);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+    opacity: 0.45;
+    vector-effect: non-scaling-stroke;
+  }
+
   .curve {
     fill: none;
     stroke: var(--axis-color);
@@ -287,10 +394,37 @@
     vector-effect: non-scaling-stroke;
   }
 
+  .cursor {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
   .marker {
     fill: var(--axis-color);
     stroke: var(--color-surface);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
+  }
+
+  .footnote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px 4px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  .dash-sample {
+    width: 24px;
+    height: 4px;
+    overflow: visible;
+
+    line {
+      stroke: var(--color-text-muted);
+      stroke-width: 1;
+      stroke-dasharray: 4 4;
+    }
   }
 </style>

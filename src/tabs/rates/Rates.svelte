@@ -14,7 +14,6 @@
   import Select from "@/components/Select.svelte";
 
   import RatesTable from "./RatesTable.svelte";
-  import ThrowsTable from "./ThrowsTable.svelte";
   import RateCurveChart from "./RateCurveChart.svelte";
   import Dynamics from "./Dynamics.svelte";
   import RatePreview from "./RatePreview.svelte";
@@ -140,13 +139,27 @@
     maxAngularVelFor(currentRates.yaw_rc_rate, currentRates.yaw_rc_expo),
   );
 
-  // Rounds up to the nearest multiple of 200°/s so the chart's auto-scale
-  // doesn't jitter for small changes near a boundary.
-  let maxAngularVel = $derived(
-    rateCurve.setMaxAngularVel(
-      Math.max(maxAngularRoll, maxAngularPitch, maxAngularYaw),
-    ),
-  );
+  // RATE is only flown with rate_default on or a RATE range (or link) on the
+  // Modes tab; otherwise the Rate settings do nothing and are hidden.
+  // Firmware without base modes always flies RATE.
+  const BOX_ID_RATE = 66;
+
+  let rateInUse = $derived.by(() => {
+    if (!FC.BASE_MODE_CONFIG.hasBaseMode) {
+      return true;
+    }
+    if (FC.BASE_MODE_CONFIG.rate_default || FC.BASE_MODE_CONFIG.rate_flown) {
+      return true;
+    }
+    return (FC.MODE_RANGES ?? []).some((entry, index) => {
+      if (entry.id !== BOX_ID_RATE) {
+        return false;
+      }
+      const extra = FC.MODE_RANGES_EXTRA?.[index];
+      const linked = extra?.id === entry.id && extra.linkedTo > 0;
+      return entry.range.start < entry.range.end || linked;
+    });
+  });
 
   function updateLiveSetpoints() {
     liveSetpoints = {
@@ -182,6 +195,8 @@
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
     await MSP.promise(MSPCodes.MSP2_WING_BASE_MODE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
+    await MSP.promise(MSPCodes.MSP_MODE_RANGES);
+    await MSP.promise(MSPCodes.MSP_MODE_RANGES_EXTRA);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
 
     mountedRateProfile = FC.CONFIG.rateProfile;
@@ -359,18 +374,13 @@
 
   <div class="content">
     <div>
-      <RatesTable {maxAngularRoll} {maxAngularPitch} {maxAngularYaw} />
-      {#if FC.BASE_MODE_CONFIG.hasBaseMode}
-        <ThrowsTable />
-      {/if}
-      <RateCurveChart
-        {currentRates}
-        {maxAngularVel}
+      <RatesTable
         {maxAngularRoll}
         {maxAngularPitch}
         {maxAngularYaw}
-        {liveSetpoints}
+        {rateInUse}
       />
+      <RateCurveChart {currentRates} {rateInUse} />
     </div>
     <div>
       {#if CONFIGURATOR.expertMode}

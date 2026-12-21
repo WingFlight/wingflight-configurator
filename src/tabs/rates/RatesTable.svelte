@@ -1,31 +1,48 @@
 <script>
   import { i18n } from "@/js/i18n.js";
   import { FC } from "@/js/fc.svelte.js";
+  import { STICK_THROW_MIN, STICK_THROW_MAX } from "@/js/BaseMode.js";
 
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
 
-  let { maxAngularRoll, maxAngularPitch, maxAngularYaw } = $props();
+  let { maxAngularRoll, maxAngularPitch, maxAngularYaw, rateInUse } = $props();
 
-  // Runtime ranges/precision the legacy tab applied via jQuery .attr()
-  // overrides on load (rates.js RATES_DEFAULTS) -- the static HTML
-  // min/max/step were only placeholders.
-  // Rate is shown as % (1-200 %, 100 % = 500 deg/s at full stick).
+  // Rate is shown as % (1-200 %, 100 % = 500 deg/s at full stick). The one
+  // expo per axis shapes both the RATE curve and the DAMPED/MANUAL throw, so
+  // the throws sit in the same table. The Rate row is hidden when RATE cannot
+  // be flown (see rateInUse in Rates.svelte).
   const RC_RATE_MIN = 1;
   const RC_RATE_MAX = 200;
-  const RC_RATE_STEP = 1;
   const EXPO_MIN = 0;
   const EXPO_MAX = 100;
-  const EXPO_STEP = 1;
 
   const AXES = [
-    { key: "roll", label: "axisROLL", maxAngular: () => maxAngularRoll },
-    { key: "pitch", label: "axisPITCH", maxAngular: () => maxAngularPitch },
-    { key: "yaw", label: "axisYAW", maxAngular: () => maxAngularYaw },
+    {
+      key: "roll",
+      label: "axisROLL",
+      index: 0,
+      maxAngular: () => maxAngularRoll,
+    },
+    {
+      key: "pitch",
+      label: "axisPITCH",
+      index: 1,
+      maxAngular: () => maxAngularPitch,
+    },
+    { key: "yaw", label: "axisYAW", index: 2, maxAngular: () => maxAngularYaw },
   ];
+
+  let expoModes = $derived(
+    !FC.BASE_MODE_CONFIG.hasBaseMode
+      ? "rateSetupRateModes"
+      : rateInUse
+        ? "rateSetupExpoModes"
+        : "rateSetupThrowModes",
+  );
 </script>
 
-<Section label="rateSetupRates" summary="rateSetupTuningHelp">
+<Section label="rateSetupStick" summary="rateSetupStickHelp">
   <div class="grid">
     <div class="row header">
       <div></div>
@@ -34,40 +51,63 @@
       {/each}
     </div>
 
-    <div class="row">
-      <div class="row-label">{$i18n.t("rateSetupRotorflightRate")}</div>
-      {#each AXES as axis (axis.key)}
-        <NumberInput
-          min={RC_RATE_MIN}
-          max={RC_RATE_MAX}
-          step={RC_RATE_STEP}
-          bind:value={
-            () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 100,
-            (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 100)
-          }
-        />
-      {/each}
-    </div>
+    {#if FC.BASE_MODE_CONFIG.hasBaseMode}
+      <div class="row">
+        <div class="row-label">
+          {$i18n.t("rateSetupThrow")}
+          <span class="modes">{$i18n.t("rateSetupThrowModes")}</span>
+        </div>
+        {#each AXES as axis (axis.key)}
+          <NumberInput
+            min={STICK_THROW_MIN}
+            max={STICK_THROW_MAX}
+            step={1}
+            bind:value={FC.BASE_MODE_CONFIG.stick_throw[axis.index]}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if rateInUse}
+      <div class="row">
+        <div class="row-label">
+          {$i18n.t("rateSetupRotorflightRate")}
+          <span class="modes">{$i18n.t("rateSetupRateModes")}</span>
+        </div>
+        {#each AXES as axis (axis.key)}
+          <div class="with-unit">
+            <NumberInput
+              min={RC_RATE_MIN}
+              max={RC_RATE_MAX}
+              step={1}
+              bind:value={
+                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 100,
+                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 100)
+              }
+            />
+            <span class="derived-value" title={$i18n.t("rateSetupMaxVel")}>
+              {axis.maxAngular().toFixed(0)}°/s
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
 
     <div class="row">
-      <div class="row-label">{$i18n.t("rateSetupRotorflightExpo")}</div>
+      <div class="row-label">
+        {$i18n.t("rateSetupRotorflightExpo")}
+        <span class="modes">{$i18n.t(expoModes)}</span>
+      </div>
       {#each AXES as axis (axis.key)}
         <NumberInput
           min={EXPO_MIN}
           max={EXPO_MAX}
-          step={EXPO_STEP}
+          step={1}
           bind:value={
             () => FC.RC_TUNING[`${axis.key}_rc_expo`] * 100,
             (v) => (FC.RC_TUNING[`${axis.key}_rc_expo`] = v / 100)
           }
         />
-      {/each}
-    </div>
-
-    <div class="row">
-      <div class="row-label">{$i18n.t("rateSetupMaxVel")}</div>
-      {#each AXES as axis (axis.key)}
-        <div class="max-vel">{axis.maxAngular().toFixed(0)}</div>
       {/each}
     </div>
   </div>
@@ -102,9 +142,32 @@
   }
 
   .row-label {
+    display: flex;
+    flex-direction: column;
     padding-left: 4px;
     font-weight: 600;
     font-size: 0.85rem;
+  }
+
+  .modes {
+    font-weight: 400;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+  }
+
+  // The full-stick rate the Rate % gives, beside its input.
+  .with-unit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .derived-value {
+    white-space: nowrap;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .axis-title {
@@ -112,12 +175,6 @@
     padding: 4px;
     font-weight: 600;
     font-size: 0.85rem;
-  }
-
-  .max-vel {
-    text-align: center;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
   }
 
   .axis-title.roll {
@@ -157,6 +214,16 @@
 
     .row-label {
       padding-left: 2px;
+    }
+
+    .with-unit {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .derived-value {
+      text-align: center;
     }
   }
 </style>
