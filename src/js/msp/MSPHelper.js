@@ -401,17 +401,17 @@ MspHelper.prototype.process_data = function(dataHandler) {
                 if (legacy) data.readU8(); // was rates_type
                 FC.RC_TUNING.roll_rc_rate = parseFloat((data.readU8() / 100).toFixed(2));
                 FC.RC_TUNING.roll_rc_expo = parseFloat((data.readU8() / 100).toFixed(2));
-                FC.RC_TUNING.roll_srate = parseFloat((data.readU8() / 100).toFixed(2));
+                if (legacy) data.readU8(); // was srate
                 FC.RC_TUNING.roll_response_time = data.readU8();
                 FC.RC_TUNING.roll_accel_limit = data.readU16();
                 FC.RC_TUNING.pitch_rc_rate = parseFloat((data.readU8() / 100).toFixed(2));
                 FC.RC_TUNING.pitch_rc_expo = parseFloat((data.readU8() / 100).toFixed(2));
-                FC.RC_TUNING.pitch_srate = parseFloat((data.readU8() / 100).toFixed(2));
+                if (legacy) data.readU8(); // was srate
                 FC.RC_TUNING.pitch_response_time = data.readU8();
                 FC.RC_TUNING.pitch_accel_limit = data.readU16();
                 FC.RC_TUNING.yaw_rc_rate = parseFloat((data.readU8() / 100).toFixed(2));
                 FC.RC_TUNING.yaw_rc_expo = parseFloat((data.readU8() / 100).toFixed(2));
-                FC.RC_TUNING.yaw_srate = parseFloat((data.readU8() / 100).toFixed(2));
+                if (legacy) data.readU8(); // was srate
                 FC.RC_TUNING.yaw_response_time = data.readU8();
                 FC.RC_TUNING.yaw_accel_limit = data.readU16();
                 if (legacy) self.skipBytes(data, 6); // was collective rc_rate/expo/srate/response_time/accel_limit
@@ -2478,19 +2478,19 @@ MspHelper.prototype.crunch = function(code) {
             const legacy = self.hasLegacyPlaceholders();
             if (legacy) buffer.push8(0); // was rates_type
             buffer.push8(Math.round(FC.RC_TUNING.roll_rc_rate * 100))
-                  .push8(Math.round(FC.RC_TUNING.roll_rc_expo * 100))
-                  .push8(Math.round(FC.RC_TUNING.roll_srate * 100))
-                  .push8(FC.RC_TUNING.roll_response_time)
+                  .push8(Math.round(FC.RC_TUNING.roll_rc_expo * 100));
+            if (legacy) buffer.push8(0); // was srate
+            buffer.push8(FC.RC_TUNING.roll_response_time)
                   .push16(FC.RC_TUNING.roll_accel_limit);
             buffer.push8(Math.round(FC.RC_TUNING.pitch_rc_rate * 100))
-                  .push8(Math.round(FC.RC_TUNING.pitch_rc_expo * 100))
-                  .push8(Math.round(FC.RC_TUNING.pitch_srate * 100))
-                  .push8(FC.RC_TUNING.pitch_response_time)
+                  .push8(Math.round(FC.RC_TUNING.pitch_rc_expo * 100));
+            if (legacy) buffer.push8(0); // was srate
+            buffer.push8(FC.RC_TUNING.pitch_response_time)
                   .push16(FC.RC_TUNING.pitch_accel_limit);
             buffer.push8(Math.round(FC.RC_TUNING.yaw_rc_rate * 100))
-                  .push8(Math.round(FC.RC_TUNING.yaw_rc_expo * 100))
-                  .push8(Math.round(FC.RC_TUNING.yaw_srate * 100))
-                  .push8(FC.RC_TUNING.yaw_response_time)
+                  .push8(Math.round(FC.RC_TUNING.yaw_rc_expo * 100));
+            if (legacy) buffer.push8(0); // was srate
+            buffer.push8(FC.RC_TUNING.yaw_response_time)
                   .push16(FC.RC_TUNING.yaw_accel_limit);
             if (legacy) {
                 // was collective rc_rate/expo/srate/response_time/accel_limit

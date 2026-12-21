@@ -1,6 +1,7 @@
 // Flying-style starting points, applied to roll, pitch and yaw:
 //  - rates: deg/s at full stick per axis and expo percent (the Rates tab
-//    holds rate as deg/s / 500 and expo as a fraction). Pitch and yaw are
+//    shows Rate % = deg/s / 5; RC_TUNING holds deg/s / 500 and expo as a
+//    fraction). Pitch and yaw are
 //    slower than roll, about 0.8 and 0.6 of it: logs of a 3D model asked for
 //    500 deg/s on every axis reached about 400 on pitch and 115-230 on yaw
 //    with the surface pinned. Sport matches the firmware's default rates.

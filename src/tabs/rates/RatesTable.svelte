@@ -10,12 +10,10 @@
   // Runtime ranges/precision the legacy tab applied via jQuery .attr()
   // overrides on load (rates.js RATES_DEFAULTS) -- the static HTML
   // min/max/step were only placeholders.
-  const RC_RATE_MIN = 10;
-  const RC_RATE_MAX = 1000;
-  const RC_RATE_STEP = 5;
-  const SHAPE_MIN = 0;
-  const SHAPE_MAX = 127;
-  const SHAPE_STEP = 1;
+  // Rate is shown as % (1-200 %, 100 % = 500 deg/s at full stick).
+  const RC_RATE_MIN = 1;
+  const RC_RATE_MAX = 200;
+  const RC_RATE_STEP = 1;
   const EXPO_MIN = 0;
   const EXPO_MAX = 100;
   const EXPO_STEP = 1;
@@ -33,7 +31,6 @@
       <tr>
         <th></th>
         <th>{$i18n.t("rateSetupRotorflightRate")}</th>
-        <th>{$i18n.t("rateSetupRotorflightShape")}</th>
         <th>{$i18n.t("rateSetupRotorflightExpo")}</th>
         <th>{$i18n.t("rateSetupMaxVel")}</th>
       </tr>
@@ -48,19 +45,8 @@
               max={RC_RATE_MAX}
               step={RC_RATE_STEP}
               bind:value={
-                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
-                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
-              }
-            />
-          </td>
-          <td>
-            <NumberInput
-              min={SHAPE_MIN}
-              max={SHAPE_MAX}
-              step={SHAPE_STEP}
-              bind:value={
-                () => FC.RC_TUNING[`${axis.key}_srate`] * 100,
-                (v) => (FC.RC_TUNING[`${axis.key}_srate`] = v / 100)
+                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 100,
+                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 100)
               }
             />
           </td>

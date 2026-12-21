@@ -37,13 +37,12 @@
     context.stroke();
   }
 
-  function drawCurve(rate, rcRate, rcExpo, colour, yOffset, context) {
+  function drawCurve(rcRate, rcExpo, colour, yOffset, context) {
     context.save();
     context.strokeStyle = colour;
     context.translate(0, yOffset);
     rateCurve.draw(
       RATES_TYPE_WINGFLIGHT,
-      rate,
       rcRate,
       rcExpo,
       SUPER_EXPO,
@@ -71,7 +70,6 @@
     context.lineWidth = 2 * lineScale;
 
     drawCurve(
-      currentRates.yaw_srate,
       currentRates.yaw_rc_rate,
       currentRates.yaw_rc_expo,
       "#0000ff",
@@ -79,7 +77,6 @@
       context,
     );
     drawCurve(
-      currentRates.roll_srate,
       currentRates.roll_rc_rate,
       currentRates.roll_rc_expo,
       "#ff0000",
@@ -87,7 +84,6 @@
       context,
     );
     drawCurve(
-      currentRates.pitch_srate,
       currentRates.pitch_rc_rate,
       currentRates.pitch_rc_expo,
       "#00ff00",

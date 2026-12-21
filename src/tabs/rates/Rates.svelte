@@ -28,14 +28,15 @@
   const SUPER_EXPO = true;
   const DEADBAND = 0;
 
-  // Wingflight is the only supported rates system.
+  // Wingflight is the only supported rates system. Defaults match
+  // pg/rates.c: Rate % (100 % = 500 deg/s) and the shared expo.
   const RATES_DEFAULTS = {
-    rcRateDef: 250,
-    rcRateYawDef: 400,
-    rateDef: 12,
-    rateYawDef: 12,
-    expoDef: 40,
-    yawExpoDef: 50,
+    roll_rc_rate: 50,
+    pitch_rc_rate: 40,
+    yaw_rc_rate: 30,
+    roll_rc_expo: 30,
+    pitch_rc_expo: 30,
+    yaw_rc_expo: 30,
   };
 
   const DYNAMICS_DEFAULTS = {
@@ -76,7 +77,6 @@
       RC_TUNING: FC.RC_TUNING,
       BASE_MODE_CONFIG: {
         stick_throw: FC.BASE_MODE_CONFIG.stick_throw,
-        throw_expo: FC.BASE_MODE_CONFIG.throw_expo,
       },
     });
   }
@@ -105,26 +105,23 @@
       .map((i) => ({ value: i, label: $i18n.t(`rateSetupSubTab${i + 1}`) })),
   );
 
-  // Display-unit mirror of FC.RC_TUNING (wire units *500/*100) -- shared by
-  // the curve chart and the max-angular-velocity calculations below. Editing
-  // happens directly on FC.RC_TUNING via bind:value getter/setters in
-  // RatesTable/Dynamics; this is a read-only projection for drawing.
+  // Display-unit mirror of FC.RC_TUNING (Rate % * 5 = deg/s at full stick,
+  // expo percent) -- shared by the curve chart and the max-angular-velocity
+  // calculations below. Editing happens directly on FC.RC_TUNING via bind:value
+  // getter/setters in RatesTable/Dynamics; this is a read-only projection for
+  // drawing.
   let currentRates = $derived({
     roll_rc_rate: FC.RC_TUNING.roll_rc_rate * 500,
     roll_rc_expo: FC.RC_TUNING.roll_rc_expo * 100,
-    roll_srate: FC.RC_TUNING.roll_srate * 100,
     pitch_rc_rate: FC.RC_TUNING.pitch_rc_rate * 500,
     pitch_rc_expo: FC.RC_TUNING.pitch_rc_expo * 100,
-    pitch_srate: FC.RC_TUNING.pitch_srate * 100,
     yaw_rc_rate: FC.RC_TUNING.yaw_rc_rate * 500,
     yaw_rc_expo: FC.RC_TUNING.yaw_rc_expo * 100,
-    yaw_srate: FC.RC_TUNING.yaw_srate * 100,
   });
 
-  function maxAngularVelFor(rate, rcRate, rcExpo) {
+  function maxAngularVelFor(rcRate, rcExpo) {
     return rateCurve.getMaxAngularVel(
       RATES_TYPE_WINGFLIGHT,
-      rate,
       rcRate,
       rcExpo,
       SUPER_EXPO,
@@ -134,25 +131,13 @@
   }
 
   let maxAngularRoll = $derived(
-    maxAngularVelFor(
-      currentRates.roll_srate,
-      currentRates.roll_rc_rate,
-      currentRates.roll_rc_expo,
-    ),
+    maxAngularVelFor(currentRates.roll_rc_rate, currentRates.roll_rc_expo),
   );
   let maxAngularPitch = $derived(
-    maxAngularVelFor(
-      currentRates.pitch_srate,
-      currentRates.pitch_rc_rate,
-      currentRates.pitch_rc_expo,
-    ),
+    maxAngularVelFor(currentRates.pitch_rc_rate, currentRates.pitch_rc_expo),
   );
   let maxAngularYaw = $derived(
-    maxAngularVelFor(
-      currentRates.yaw_srate,
-      currentRates.yaw_rc_rate,
-      currentRates.yaw_rc_expo,
-    ),
+    maxAngularVelFor(currentRates.yaw_rc_rate, currentRates.yaw_rc_expo),
   );
 
   // Rounds up to the nearest multiple of 200°/s so the chart's auto-scale
@@ -168,7 +153,6 @@
       roll: rateCurve.rcCommandRawToDegreesPerSecond(
         1500 + FC.RC_COMMAND[0],
         RATES_TYPE_WINGFLIGHT,
-        currentRates.roll_srate,
         currentRates.roll_rc_rate,
         currentRates.roll_rc_expo,
         SUPER_EXPO,
@@ -177,7 +161,6 @@
       pitch: rateCurve.rcCommandRawToDegreesPerSecond(
         1500 + FC.RC_COMMAND[1],
         RATES_TYPE_WINGFLIGHT,
-        currentRates.pitch_srate,
         currentRates.pitch_rc_rate,
         currentRates.pitch_rc_expo,
         SUPER_EXPO,
@@ -186,7 +169,6 @@
       yaw: rateCurve.rcCommandRawToDegreesPerSecond(
         1500 + FC.RC_COMMAND[2],
         RATES_TYPE_WINGFLIGHT,
-        currentRates.yaw_srate,
         currentRates.yaw_rc_rate,
         currentRates.yaw_rc_expo,
         SUPER_EXPO,
@@ -286,21 +268,14 @@
   }
 
   function onConfirmResetProfile() {
-    FC.RC_TUNING.roll_srate = RATES_DEFAULTS.rateDef / 100;
-    FC.RC_TUNING.pitch_srate = RATES_DEFAULTS.rateDef / 100;
-    FC.RC_TUNING.yaw_srate = RATES_DEFAULTS.rateYawDef / 100;
-    FC.RC_TUNING.roll_rc_rate = RATES_DEFAULTS.rcRateDef / 500;
-    FC.RC_TUNING.yaw_rc_rate = RATES_DEFAULTS.rcRateYawDef / 500;
-    FC.RC_TUNING.pitch_rc_rate = RATES_DEFAULTS.rcRateDef / 500;
-    FC.RC_TUNING.roll_rc_expo = RATES_DEFAULTS.expoDef / 100;
-    FC.RC_TUNING.yaw_rc_expo = RATES_DEFAULTS.yawExpoDef / 100;
-    FC.RC_TUNING.pitch_rc_expo = RATES_DEFAULTS.expoDef / 100;
+    for (const [key, value] of Object.entries(RATES_DEFAULTS)) {
+      FC.RC_TUNING[key] = value / 100;
+    }
 
     Object.assign(FC.RC_TUNING, DYNAMICS_DEFAULTS);
 
     if (FC.BASE_MODE_CONFIG.hasBaseMode) {
       FC.BASE_MODE_CONFIG.stick_throw = [...BASE_MODE_DEFAULTS.stick_throw];
-      FC.BASE_MODE_CONFIG.throw_expo = [...BASE_MODE_DEFAULTS.throw_expo];
     }
 
     resetDialogEl.close();
@@ -338,9 +313,6 @@
     if (FC.BASE_MODE_CONFIG.hasBaseMode) {
       FC.BASE_MODE_CONFIG.stick_throw = [
         ...initialState.BASE_MODE_CONFIG.stick_throw,
-      ];
-      FC.BASE_MODE_CONFIG.throw_expo = [
-        ...initialState.BASE_MODE_CONFIG.throw_expo,
       ];
     }
   }

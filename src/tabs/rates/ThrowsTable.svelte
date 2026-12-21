@@ -1,11 +1,7 @@
 <script>
   import { i18n } from "@/js/i18n.js";
   import { FC } from "@/js/fc.svelte.js";
-  import {
-    STICK_THROW_MIN,
-    STICK_THROW_MAX,
-    THROW_EXPO_MAX,
-  } from "@/js/BaseMode.js";
+  import { STICK_THROW_MIN, STICK_THROW_MAX } from "@/js/BaseMode.js";
 
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
@@ -23,7 +19,6 @@
       <tr>
         <th></th>
         <th>{$i18n.t("rateSetupThrow")}</th>
-        <th>{$i18n.t("rateSetupThrowExpo")}</th>
       </tr>
     </thead>
     <tbody>
@@ -36,14 +31,6 @@
               max={STICK_THROW_MAX}
               step={1}
               bind:value={FC.BASE_MODE_CONFIG.stick_throw[axis.index]}
-            />
-          </td>
-          <td>
-            <NumberInput
-              min={0}
-              max={THROW_EXPO_MAX}
-              step={1}
-              bind:value={FC.BASE_MODE_CONFIG.throw_expo[axis.index]}
             />
           </td>
         </tr>

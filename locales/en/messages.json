@@ -3399,10 +3399,10 @@
         "message": "The roll Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpRollRCRate": {
-        "message": "The roll RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The roll Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpRollRCExpo": {
-        "message": "The roll expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The roll expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpRollP": {
         "message": "Roll P-gain: how hard the roll axis corrects errors right now. Too high oscillates quickly."
@@ -3465,10 +3465,10 @@
         "message": "The pitch Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpPitchRCRate": {
-        "message": "The pitch RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The pitch Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpPitchRCExpo": {
-        "message": "The pitch expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The pitch expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpPitchP": {
         "message": "Pitch P-gain: how hard the pitch axis corrects errors right now. Too high oscillates quickly."
@@ -3531,10 +3531,10 @@
         "message": "The yaw Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpYawRCRate": {
-        "message": "The yaw RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The yaw Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpYawRCExpo": {
-        "message": "The yaw expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The yaw expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpYawP": {
         "message": "Yaw P-gain: how hard the yaw axis corrects errors right now. Too high oscillates quickly."
@@ -3603,10 +3603,10 @@
         "message": "Rates"
     },
     "adjustmentsGroupRcRates": {
-        "message": "RC Rates"
+        "message": "Rate %"
     },
     "adjustmentsGroupRcExpo": {
-        "message": "RC Expo"
+        "message": "Expo"
     },
     "adjustmentsGroupPidGains": {
         "message": "PID Gains"
@@ -3672,22 +3672,22 @@
         "message": "Yaw Rate"
     },
     "adjustmentsFunctionPitchRCRate": {
-        "message": "Pitch RC Rate"
+        "message": "Pitch Rate %"
     },
     "adjustmentsFunctionRollRCRate": {
-        "message": "Roll RC Rate"
+        "message": "Roll Rate %"
     },
     "adjustmentsFunctionYawRCRate": {
-        "message": "Yaw RC Rate"
+        "message": "Yaw Rate %"
     },
     "adjustmentsFunctionPitchRCExpo": {
-        "message": "Pitch RC Expo"
+        "message": "Pitch Expo"
     },
     "adjustmentsFunctionRollRCExpo": {
-        "message": "Roll RC Expo"
+        "message": "Roll Expo"
     },
     "adjustmentsFunctionYawRCExpo": {
-        "message": "Yaw RC Expo"
+        "message": "Yaw Expo"
     },
     "adjustmentsFunctionPitchP": {
         "message": "Pitch P-gain"
@@ -7113,16 +7113,13 @@
         "message": "Rates"
     },
     "rateSetupTuningHelp": {
-        "message": "<b>Rates and Expo</b>: Determine your stick feel based on these parameters. Use the graph and live 3D model to find your favourite rate setting."
+        "message": "<b>Rates and Expo</b>: Full-stick rate as a percentage of 500 °/s, and one expo per axis shared by RATE and the throws. Use the graph and live 3D model to find your favourite setting."
     },
     "rateSetupRotorflightRate": {
-        "message": "Rate"
-    },
-    "rateSetupRotorflightShape": {
-        "message": "Shape"
+        "message": "Rate [%]"
     },
     "rateSetupRotorflightExpo": {
-        "message": "Expo"
+        "message": "Expo [%]"
     },
     "rateSetupMaxVel": {
         "message": "Max Vel [°/s]"
@@ -7140,13 +7137,10 @@
         "message": "Throws"
     },
     "rateSetupThrowsHelp": {
-        "message": "Full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw, and its expo. RATE takes its feedforward from the same throw."
+        "message": "Full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw, shaped by the axis expo above. RATE takes its feedforward from the same throw."
     },
     "rateSetupThrow": {
         "message": "Throw [%]"
-    },
-    "rateSetupThrowExpo": {
-        "message": "Expo [%]"
     },
     "rateSetupDynamic": {
         "message": "Dynamics"

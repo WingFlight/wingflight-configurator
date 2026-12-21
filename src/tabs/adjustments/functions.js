@@ -16,9 +16,10 @@ export function getFunctions() {
         { id: 2,    name: 'PIDProfile',                 min: 1,     max: 6,      ticks: 0.25, pips: [ 1, 2, 3, 4, 5, 6 ] },
         { id: 3,    name: 'LEDProfile',                 min: 1,     max: 4,      ticks: 0.25, pips: [ 1, 2, 3, 4 ] },
         { id: 4,    name: 'OSDProfile',                 min: 1,     max: 3,      ticks: 0.25, pips: [ 1, 2, 3 ], hide: true },
-        { id: 5,    name: 'PitchRate',                  min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ] },
-        { id: 6,    name: 'RollRate',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ] },
-        { id: 7,    name: 'YawRate',                    min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ] },
+        // 5-7 were PitchRate/RollRate/YawRate (Shape, removed) -- IDs reserved.
+        { id: 5,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
+        { id: 6,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
+        { id: 7,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
         { id: 8,    name: 'PitchRCRate',                min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
         { id: 9,    name: 'RollRCRate',                 min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
         { id: 10,   name: 'YawRCRate',                  min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
@@ -170,7 +171,6 @@ export function getFunctions() {
 // empty heading.
 export const FUNCTION_GROUPS = [
     { label: 'adjustmentsGroupProfiles', ids: [82, 3, 4, 2, 1, 111] },
-    { label: 'adjustmentsGroupRates', ids: [5, 6, 7] },
     { label: 'adjustmentsGroupRcRates', ids: [8, 9, 10] },
     { label: 'adjustmentsGroupRcExpo', ids: [11, 12, 13] },
     { label: 'adjustmentsGroupPidGains', ids: [14, 18, 22, 15, 19, 23, 16, 20, 24, 17, 21, 25, 56, 57, 58, 59, 60] },

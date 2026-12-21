@@ -20,13 +20,6 @@
 
   const wiz = getContext("setupWizard");
 
-  // The firmware's expo exponent for an axis: sRates / 16 + 2
-  // (applyWingflightRates() in fc/rc_rates.c); RC_TUNING holds sRates / 100.
-  // The styles leave it alone, so their curves use the current roll shape.
-  function shape(axis) {
-    return ((FC.RC_TUNING[`${axis}_srate`] ?? 0) * 100) / 16 + 2;
-  }
-
   // One rate scale for every curve on the page, so they compare.
   let scale = $derived(
     Math.max(...STYLES.map((s) => s.rate.roll), ...AXES.map((a) => rate(a))),
@@ -91,7 +84,6 @@
       <RateCurve
         rate={style.rate.roll}
         expo={style.expo}
-        shape={shape("roll")}
         {scale}
         axisLabel={$i18n.t("setupWizardStyleStickAxis")}
       />
@@ -119,7 +111,6 @@
         <RateCurve
           rate={rate(axis)}
           expo={expo(axis)}
-          shape={shape(axis)}
           {scale}
           axisLabel={$i18n.t("setupWizardStyleStickAxis")}
         />
