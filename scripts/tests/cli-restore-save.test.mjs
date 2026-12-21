@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { test } from 'node:test';
+import { migrateBackupForDampedBaseMode } from '../../src/js/cli_backup_migrate.js';
 
 // Exercise the real replayBackup()/endsWithSave() with the CLI engine stubbed
 // (cli_backup.js itself pulls in browser-only modules).
@@ -13,10 +14,14 @@ assert.ok(servoListConstants, 'servo list constants');
 const functions = [
     servoListConstants[0],
     ...[
+        'parseApiVersion',
+        'apiVersionPredates',
         'backupApiVersion',
         'backupApiPredates',
         'backupPredatesServoList',
         'backupPredatesDampedBaseMode',
+        'backupNeedsDampedBaseModeWarning',
+        'backupPredatesFirmware',
         'adaptBackupForServoList',
         'endsWithSave',
         'replayBackup',
@@ -50,6 +55,7 @@ function setup({ erroringLines = [] } = {}) {
         waitForIdle: async () => {},
         logged: [],
         i18n: { getMessage: (key, args) => (args === undefined ? key : `${key}:${args}`) },
+        migrateBackupForDampedBaseMode,
     };
     context.GUI = { log: (message) => context.logged.push(message) };
     let batchError = false;
@@ -96,38 +102,48 @@ function withLines(apiVersion, lines) {
         .replace('defaults nosave', ['defaults nosave', ...lines].join('\r\n'));
 }
 
-test('a backup from before MSP API 22.16 has its bus servo lines left out when replayed explicitly', async () => {
+test('a backup from before MSP API 22.16 has its bus servo lines left out when replayed', async () => {
     const { context, sent } = setup();
     const backup = withLines('22.15', ['servo 1 1500 1000 2000', 'servo 9 1500 1000 2000', 'set bus_servo_clone_pwm = ON']);
-    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
     assert.ok(sent.includes('servo 1 1500 1000 2000'));
     assert.ok(!sent.includes('servo 9 1500 1000 2000'));
     assert.ok(!sent.includes('set bus_servo_clone_pwm = ON'));
-    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:2']);
+    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:2', 'backupMigratedDampedBaseMode']);
 });
 
 test('a backup from MSP API 22.16 on keeps its bus servo lines', async () => {
     const { context, sent } = setup();
     const backup = withLines('22.16', ['servo 9 1500 1000 2000']);
-    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
     assert.ok(sent.includes('servo 9 1500 1000 2000'));
-    assert.deepEqual(context.logged, []);
+    assert.deepEqual(context.logged, ['backupMigratedDampedBaseMode']);
 });
 
-test('a backup from before MSP API 22.17 is refused unless explicitly allowed', async () => {
+test('a backup from before MSP API 22.17 is restored with the warning helpers flagging it', async () => {
     const { context, sent } = setup();
     const backup = withLines('22.16', ['set some_renamed_setting = 5']);
     assert.equal(context.backupPredatesDampedBaseMode(backup), true);
     assert.equal(context.backupPredatesDampedBaseMode(withLines('22.17', [])), false);
     assert.equal(context.backupPredatesDampedBaseMode(capture), false);
+    assert.equal(context.backupNeedsDampedBaseModeWarning(backup), true);
+    assert.equal(context.backupNeedsDampedBaseModeWarning(withLines('22.17', ['set rate_default = ON'])), true);
+    assert.equal(context.backupNeedsDampedBaseModeWarning(withLines('22.17', [])), false);
+    assert.equal(context.backupPredatesFirmware(backup, '22.17.0'), true);
+    assert.equal(context.backupPredatesFirmware(withLines('22.17', []), '22.17.0'), false);
+    assert.equal(context.backupPredatesFirmware(capture, '22.17.0'), false);
 
-    assert.equal(await context.replayBackup(context.cliEngine, backup), false);
-    assert.deepEqual(sent, []);
-    assert.deepEqual(context.logged, ['backupPreDampedBaseModeRefused']);
-
-    context.logged.length = 0;
-    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
     assert.ok(sent.includes('set some_renamed_setting = 5'));
     assert.ok(sent.includes('save'));
-    assert.deepEqual(context.logged, []);
+    assert.deepEqual(context.logged, ['backupMigratedDampedBaseMode']);
+});
+
+test('a removed rate_default setting is stripped when replaying', async () => {
+    const { context, sent } = setup();
+    const backup = withLines('22.17', ['set rate_default = ON']);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.ok(!sent.includes('set rate_default = ON'));
+    assert.ok(sent.includes('save'));
+    assert.deepEqual(context.logged, ['backupMigratedDampedBaseMode']);
 });

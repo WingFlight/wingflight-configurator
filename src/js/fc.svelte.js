@@ -288,8 +288,8 @@ class FlightController {
     };
     // MSP2_WING_SERIAL_STATUS, null until read or on firmware without it
     this.SERIAL_STATUS = null;
-    // MSP2_WING_BASE_MODE_CONFIG: base mode, throws of the current rate
-    // profile and per-axis damping of the current PID profile.
+    // MSP2_WING_BASE_MODE_CONFIG: throws of the current rate profile and
+    // per-axis damping of the current PID profile.
     this.BASE_MODE_CONFIG = createBaseModeConfig();
     this.FBUS_MASTER_CONFIG = {
       forwardedSensors:            [],

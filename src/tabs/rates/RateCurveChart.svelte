@@ -36,12 +36,9 @@
     },
   };
 
-  // Open on the curve the model flies by default.
-  let view = $state(
-    FC.BASE_MODE_CONFIG.hasBaseMode && !FC.BASE_MODE_CONFIG.rate_default
-      ? "throw"
-      : "rate",
-  );
+  // Open on the curve the model flies by default: DAMPED (the throw) on
+  // firmware with base modes, RATE on older firmware.
+  let view = $state(FC.BASE_MODE_CONFIG.hasBaseMode ? "throw" : "rate");
   let activeView = $derived(
     !FC.BASE_MODE_CONFIG.hasBaseMode
       ? VIEWS.rate

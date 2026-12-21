@@ -659,15 +659,13 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
-// MSP2_WING_BASE_MODE_CONFIG: payload version 3, the global base mode
-// setting, throws of the active rate profile, damping of the active PID
-// profile and status flags. There is no base mode logic in virtual mode, so
-// RATE is never flown or selected.
+// MSP2_WING_BASE_MODE_CONFIG: payload version 4, throws of the active rate
+// profile, damping of the active PID profile and status flags. There is no
+// base mode logic in virtual mode, so RATE is never flown or selected.
 function encodeBaseModeConfig() {
   const config = FC.BASE_MODE_CONFIG;
   const buffer = [];
-  buffer.push8(3); // payload version
-  buffer.push8(config.rate_default);
+  buffer.push8(4); // payload version
   for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
@@ -709,20 +707,19 @@ export function getVirtualResponse(code, requestData) {
       return undefined;
     case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
       return decodeVirtualReply(code, encodeBaseModeConfig());
-    // Exactly 10 bytes, as msp.c requires. Values are clamped like the FC's
+    // Exactly 9 bytes, as msp.c requires. Values are clamped like the FC's
     // setter, then stored in the globals and the active profiles' slots.
     case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
-      if (requestData?.length !== 10) return undefined;
+      if (requestData?.length !== 9) return undefined;
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
       const config = FC.BASE_MODE_CONFIG;
-      config.rate_default = requestData[0] ? 1 : 0;
-      config.stick_throw = Array.from(requestData.slice(1, 4), (v) =>
+      config.stick_throw = Array.from(requestData.slice(0, 3), (v) =>
         clamp(v, 10, 100),
       );
-      config.gyro_authority = Array.from(requestData.slice(4, 7), (v) =>
+      config.gyro_authority = Array.from(requestData.slice(3, 6), (v) =>
         clamp(v, 5, 100),
       );
-      config.iterm_stick_limit = Array.from(requestData.slice(7, 10), (v) =>
+      config.iterm_stick_limit = Array.from(requestData.slice(6, 9), (v) =>
         Math.min(v, 100),
       );
       rateSlots[FC.CONFIG.rateProfile].throws = {
