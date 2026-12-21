@@ -2,13 +2,7 @@
   import diff from "microdiff";
   import { onMount, onDestroy, tick } from "svelte";
 
-  import {
-    FLAP_CHANNEL_AUTO,
-    FLAP_CHANNEL_NONE,
-    FLAP_THRESHOLD_MAX,
-    FLAP_THRESHOLD_MIN,
-    baseModeWriteRefused,
-  } from "@/js/BaseMode.js";
+  import { baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
   import { Features } from "@/js/features.svelte.js";
   import * as flightStats from "@/js/flight-stats.js";
@@ -64,15 +58,6 @@
 
   const otherFeatures = Features.GROUPS.OTHER;
 
-  let flapChannelOptions = $derived([
-    { value: FLAP_CHANNEL_AUTO, label: $i18n.t("configurationFlapAuto") },
-    ...Array.from({ length: 24 }, (_, i) => ({
-      value: i + 1,
-      label: $i18n.t("configurationFlapChannelCh", { 1: i + 1 }),
-    })),
-    { value: FLAP_CHANNEL_NONE, label: $i18n.t("configurationFlapNone") },
-  ]);
-
   function snapshotState() {
     return $state.snapshot({
       CONFIG: {
@@ -93,9 +78,6 @@
       SERIAL_CONFIG: FC.SERIAL_CONFIG,
       BASE_MODE_CONFIG: {
         rate_default: FC.BASE_MODE_CONFIG.rate_default,
-        flap_channel: FC.BASE_MODE_CONFIG.flap_channel,
-        flap_retracted: FC.BASE_MODE_CONFIG.flap_retracted,
-        flap_threshold: FC.BASE_MODE_CONFIG.flap_threshold,
       },
     });
   }
@@ -459,40 +441,6 @@
                 () => FC.BASE_MODE_CONFIG.rate_default === 1,
                 (v) => (FC.BASE_MODE_CONFIG.rate_default = v ? 1 : 0)
               }
-            />
-          </Field>
-          <Field id="flap-channel" label="configurationFlapChannel">
-            {#snippet tooltip()}
-              <Tooltip help="configurationFlapChannelHelp" />
-            {/snippet}
-            <Select
-              id="flap-channel"
-              bind:value={FC.BASE_MODE_CONFIG.flap_channel}
-              options={flapChannelOptions}
-            />
-          </Field>
-          <Field id="flap-retracted" label="configurationFlapRetracted">
-            {#snippet tooltip()}
-              <Tooltip help="configurationFlapRetractedHelp" />
-            {/snippet}
-            <NumberInput
-              id="flap-retracted"
-              bind:value={FC.BASE_MODE_CONFIG.flap_retracted}
-              min={-100}
-              max={100}
-              step={1}
-            />
-          </Field>
-          <Field id="flap-threshold" label="configurationFlapThreshold">
-            {#snippet tooltip()}
-              <Tooltip help="configurationFlapThresholdHelp" />
-            {/snippet}
-            <NumberInput
-              id="flap-threshold"
-              bind:value={FC.BASE_MODE_CONFIG.flap_threshold}
-              min={FLAP_THRESHOLD_MIN}
-              max={FLAP_THRESHOLD_MAX}
-              step={1}
             />
           </Field>
         </Section>

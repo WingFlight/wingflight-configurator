@@ -13,10 +13,6 @@ function decode(bytes, config = createBaseModeConfig()) {
     readBaseModeConfig({
         remaining: () => bytes.length - offset,
         readU8: next,
-        read8: () => {
-            const value = next();
-            return value === undefined ? undefined : (value << 24) >> 24;
-        },
     }, config);
     return config;
 }
@@ -31,51 +27,40 @@ function encode(config) {
 }
 
 test('old and truncated replies do not enable base mode config', () => {
-    for (const bytes of [[], [1], Array(18).fill(0), [2, ...Array(18).fill(0)]]) {
+    for (const bytes of [[], [2], Array(14).fill(0), [1, ...Array(14).fill(0)], [3, ...Array(14).fill(0)]]) {
         const config = decode(bytes);
         assert.equal(config.hasBaseMode, false);
-        assert.deepEqual(encode(config), [0, 0, 156, 10, 41, 33, 30, 30, 30, 30, 40, 40, 40, 0, 0, 0]);
+        assert.deepEqual(encode(config), [0, 41, 33, 30, 30, 30, 30, 40, 40, 40, 0, 0, 0]);
     }
 });
 
 test('new reply round-trips in firmware order', () => {
     const reply = [
-        1,      // payload version
+        2,      // payload version
         1,      // rate_default
-        6,      // flap_channel
-        156,    // flap_retracted (-100 as S8)
-        12,     // flap_threshold
         60, 50, 40,
         25, 35, 45,
         50, 55, 60,
         10, 20, 30,
-        (1 << 0) | (1 << 1) | (1 << 4),
-        156,
+        (1 << 0) | (1 << 1),
     ];
     const config = decode(reply);
     assert.equal(config.hasBaseMode, true);
     assert.equal(config.rate_default, 1);
-    assert.equal(config.flap_channel, 6);
-    assert.equal(config.flap_retracted, -100);
-    assert.equal(config.flap_threshold, 12);
     assert.deepEqual(config.stick_throw, [60, 50, 40]);
     assert.deepEqual(config.throw_expo, [25, 35, 45]);
     assert.deepEqual(config.gyro_authority, [50, 55, 60]);
     assert.deepEqual(config.iterm_stick_limit, [10, 20, 30]);
     assert.equal(config.rate_flown, true);
     assert.equal(config.rate_selected, true);
-    assert.equal(config.rate_blocked, false);
-    assert.equal(config.flaps_deployed, false);
-    assert.equal(config.flap_channel_known, true);
-    assert.equal(config.flap_position, -100);
-    assert.deepEqual(encode(config), reply.slice(1, 17));
+    assert.deepEqual(encode(config), reply.slice(1, 14));
 });
 
-test('write sends the 16 settings without the version, status or flap position', () => {
+test('write sends the 13 settings without the version or status', () => {
     const config = createBaseModeConfig();
-    assert.equal(encode(config).length, 16);
+    assert.equal(encode(config).length, 13);
     assert.deepEqual(encode(config), [
-        0, 0, 156, 10,
+        0,
         41, 33, 30,
         30, 30, 30,
         40, 40, 40,
