@@ -174,7 +174,7 @@
         "message": "<span class=\"message-negative\">Warning:</span> This backup was made before MSP API 22.17 (DAMPED base mode). The base mode, flight modes, throws, axis feel and feedforward gain changed, so restoring it will probably leave the model misconfigured. A fresh setup is recommended; only execute this if you know which lines are still valid."
     },
     "baseModeSaveRefused": {
-        "message": "<span class=\"message-negative\">Not saved:</span> the base mode settings (base mode, flaps, throws and axis feel) cannot be changed while armed. Disarm the model and save again."
+        "message": "<span class=\"message-negative\">Not saved:</span> the base mode settings (base mode, throws and axis feel) cannot be changed while armed. Disarm the model and save again."
     },
     "eepromSaved": {
         "message": "EEPROM <span class=\"message-positive\">saved</span>"
@@ -1933,34 +1933,7 @@
         "message": "Rate by default"
     },
     "configurationRateDefaultHelp": {
-        "message": "When on, the base mode is RATE and the RATE switch selects DAMPED. RATE is blocked while the flaps are deployed."
-    },
-    "configurationFlapChannel": {
-        "message": "Flap channel"
-    },
-    "configurationFlapChannelHelp": {
-        "message": "Channel the flaps are on, used to block RATE while they are deployed. Auto uses the channel of the flap compensation mixer rule."
-    },
-    "configurationFlapAuto": {
-        "message": "Auto"
-    },
-    "configurationFlapNone": {
-        "message": "None"
-    },
-    "configurationFlapChannelCh": {
-        "message": "CH $1"
-    },
-    "configurationFlapRetracted": {
-        "message": "Flaps retracted [%]"
-    },
-    "configurationFlapRetractedHelp": {
-        "message": "Flap channel position with the flaps up, percent (-100 to 100)."
-    },
-    "configurationFlapThreshold": {
-        "message": "Flap threshold [%]"
-    },
-    "configurationFlapThresholdHelp": {
-        "message": "How far the flap channel must move from the retracted position to count as deployed (1-100%)."
+        "message": "When on, the base mode is RATE and the RATE switch selects DAMPED."
     },
     "configurationBoardAlignment": {
         "message": "Board and Sensor Alignment"
@@ -8242,7 +8215,7 @@
         "message": "RATE"
     },
     "modeHelp RATE": {
-        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. Blocked while the flaps are deployed. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
+        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
@@ -10171,7 +10144,7 @@
         "message": "RATE"
     },
     "setupWizardModesHelp_rate": {
-        "message": "Rate command base mode. Blocked while the flaps are deployed; otherwise the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
+        "message": "Rate command base mode. When RATE is off the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
     },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"

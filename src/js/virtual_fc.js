@@ -665,28 +665,20 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
-// MSP2_WING_BASE_MODE_CONFIG: payload version 1, the global base mode/flap
-// settings, throws of the active rate profile, damping of the active PID
-// profile, status flags and flap position. There is no base mode logic in
-// virtual mode, so RATE is never flown or selected; a flap channel set to an
-// RC channel counts as known, with the flap at its retracted position.
+// MSP2_WING_BASE_MODE_CONFIG: payload version 2, the global base mode
+// setting, throws of the active rate profile, damping of the active PID
+// profile and status flags. There is no base mode logic in virtual mode, so
+// RATE is never flown or selected.
 function encodeBaseModeConfig() {
   const config = FC.BASE_MODE_CONFIG;
-  const flapChannelKnown =
-    config.flap_channel >= 1 && config.flap_channel <= 24;
-  const status = flapChannelKnown ? 1 << 4 : 0;
   const buffer = [];
-  buffer.push8(1); // payload version
+  buffer.push8(2); // payload version
   buffer.push8(config.rate_default);
-  buffer.push8(config.flap_channel);
-  buffer.push8(config.flap_retracted);
-  buffer.push8(config.flap_threshold);
   for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.throw_expo[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
-  buffer.push8(status);
-  buffer.push8(flapChannelKnown ? config.flap_retracted : 0);
+  buffer.push8(0);
   return Uint8Array.from(buffer);
 }
 
@@ -724,27 +716,23 @@ export function getVirtualResponse(code, requestData) {
       return undefined;
     case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
       return decodeVirtualReply(code, encodeBaseModeConfig());
-    // Exactly 16 bytes, as msp.c requires. Values are clamped like the FC's
+    // Exactly 13 bytes, as msp.c requires. Values are clamped like the FC's
     // setter, then stored in the globals and the active profiles' slots.
     case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
-      if (requestData?.length !== 16) return undefined;
+      if (requestData?.length !== 13) return undefined;
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
       const config = FC.BASE_MODE_CONFIG;
-      const int8 = (value) => (value << 24) >> 24;
       config.rate_default = requestData[0] ? 1 : 0;
-      config.flap_channel = requestData[1];
-      config.flap_retracted = clamp(int8(requestData[2]), -100, 100);
-      config.flap_threshold = clamp(requestData[3], 1, 100);
-      config.stick_throw = Array.from(requestData.slice(4, 7), (v) =>
+      config.stick_throw = Array.from(requestData.slice(1, 4), (v) =>
         clamp(v, 10, 100),
       );
-      config.throw_expo = Array.from(requestData.slice(7, 10), (v) =>
+      config.throw_expo = Array.from(requestData.slice(4, 7), (v) =>
         Math.min(v, 100),
       );
-      config.gyro_authority = Array.from(requestData.slice(10, 13), (v) =>
+      config.gyro_authority = Array.from(requestData.slice(7, 10), (v) =>
         clamp(v, 5, 100),
       );
-      config.iterm_stick_limit = Array.from(requestData.slice(13, 16), (v) =>
+      config.iterm_stick_limit = Array.from(requestData.slice(10, 13), (v) =>
         Math.min(v, 100),
       );
       rateSlots[FC.CONFIG.rateProfile].throws = {
