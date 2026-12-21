@@ -167,11 +167,14 @@
     "backupOldBusServosSkipped": {
         "message": "<span class=\"message-negative\">Restore:</span> $1 line(s) for servo 9 and above were left out, because this backup was made before MSP API 22.16 and numbers bus servos differently. Set those servos and their mixer rules up again by hand."
     },
-    "backupPreDampedBaseModeRefused": {
-        "message": "<span class=\"message-negative\">Restore stopped:</span> this backup was made before MSP API 22.17 (DAMPED base mode). The base mode, flight modes and gain meanings changed, so it is not replayed automatically. Set the model up again with the Setup Wizard, or copy individual settings over by hand."
-    },
     "backupPreDampedBaseModeWarning": {
-        "message": "<span class=\"message-negative\">Warning:</span> This backup was made before MSP API 22.17 (DAMPED base mode). The base mode, flight modes, throws, axis feel and feedforward gain changed, so restoring it will probably leave the model misconfigured. A fresh setup is recommended; only execute this if you know which lines are still valid."
+        "message": "<strong>Base mode has been forced to the new default, DAMPED.</strong> This backup predates the DAMPED base mode (or still sets the removed Rate by default option). RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+    },
+    "backupMigratedDampedBaseMode": {
+        "message": "<span class=\"message-negative\">Warning:</span> Base mode was forced to the new default DAMPED (RATE is selected with the RATE switch) and this backup's settings were updated for the DAMPED base mode. Double-check every setting before flying."
+    },
+    "backupOldFirmwareWarning": {
+        "message": "<span class=\"message-negative\">Warning:</span> This backup was made on older firmware than the one connected. Settings may have changed meaning in the update, so double-check every setting after restoring before flying."
     },
     "baseModeSaveRefused": {
         "message": "<span class=\"message-negative\">Not saved:</span> the base mode settings (base mode, throws and axis feel) cannot be changed while armed. Disarm the model and save again."
@@ -1925,15 +1928,6 @@
     },
     "configurationFeaturesHelp": {
         "message": "<strong>Note:</strong> Not all features are supported by all flight controllers. If you enable a specific feature, and it is disabled after you hit 'Save and Reboot', it means that this feature is not supported."
-    },
-    "configurationBaseMode": {
-        "message": "Base Mode"
-    },
-    "configurationRateDefault": {
-        "message": "Rate by default"
-    },
-    "configurationRateDefaultHelp": {
-        "message": "When on, the base mode is RATE and the RATE switch selects DAMPED."
     },
     "configurationBoardAlignment": {
         "message": "Board and Sensor Alignment"
@@ -5940,7 +5934,10 @@
         "message": "Flashing complete. Restore your saved configuration onto the new firmware now?"
     },
     "firmwareFlasherWizardRestoreReSetupRequired": {
-        "message": "This backup was made before the new DAMPED base mode (MSP API 22.17). The flight modes, base mode, throws, axis feel and feedforward gain changed, so the backup is not restored automatically. Set the model up again with the Setup Wizard or the Configuration, Rates and Profiles tabs."
+        "message": "Base mode has been forced to the new default, DAMPED. This backup predates the DAMPED base mode (or still sets the removed Rate by default option); RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+    },
+    "firmwareFlasherWizardRestoreCheckAll": {
+        "message": "The firmware has been updated. Double-check every setting on every tab after restoring before flying."
     },
     "firmwareFlasherWizardRestoreNow": {
         "message": "Restore Now"
@@ -5952,7 +5949,7 @@
         "message": "Restoring your configuration..."
     },
     "firmwareFlasherWizardRestoreDone": {
-        "message": "Configuration restored successfully."
+        "message": "Configuration restored successfully. Double-check every setting before flying."
     },
     "firmwareFlasherWizardRestoreFailed": {
         "message": "Could not reconnect to restore the configuration automatically. You can retry, or use the CLI tab's Load button to replay the saved backup_pre_flash file manually."
@@ -6045,7 +6042,7 @@
         "message": "All done -- the update is complete"
     },
     "firmwareFlasherFinishedRestoreReSetupRequired": {
-        "message": "The old configuration was not restored: the new DAMPED base mode needs a fresh setup."
+        "message": "The old configuration was not restored. If you restore the backup by hand, the base mode will be DAMPED and the old settings will need translating: check every setting before flying."
     },
     "firmwareFlasherFinishedRestoreSkipped": {
         "message": "Configuration restore was skipped."
@@ -7113,7 +7110,7 @@
         "message": "Rates"
     },
     "rateSetupRotorflightRate": {
-        "message": "Rate [%]"
+        "message": "Rate [°/s]"
     },
     "rateSetupRotorflightExpo": {
         "message": "Expo [%]"
@@ -7125,13 +7122,16 @@
         "message": "Rates and Throws"
     },
     "rateSetupStickHelp": {
-        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, as a percentage of 500 °/s.<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
+        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, in °/s (stored as Rate % = °/s / 5, so it changes in 5 °/s steps).<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
     },
     "rateSetupThrowModes": {
         "message": "DAMPED, MANUAL"
     },
     "rateSetupRateModes": {
         "message": "RATE"
+    },
+    "rateSetupRateActive": {
+        "message": "Active"
     },
     "rateSetupExpoModes": {
         "message": "Throw and rate"
