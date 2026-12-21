@@ -28,11 +28,25 @@
       names: ["MANUAL", "GYRO OFF"],
       icon: "fa-hand-paper",
     },
-    { id: 66, key: "rate", names: ["RATE"], icon: "fa-tachometer-alt" },
+    // RATE and Trim Capture are paired: the radio trim is captured in
+    // MANUAL or DAMPED and applied as a surface offset in RATE.
+    {
+      id: 66,
+      key: "rate",
+      names: ["RATE"],
+      icon: "fa-tachometer-alt",
+      group: "rate",
+    },
+    // In-flight trim capture (flight/trim_capture.c).
+    {
+      id: 60,
+      key: "trimCapture",
+      names: ["TRIM CAPTURE", "AUTO TRIM"],
+      icon: "fa-crosshairs",
+      group: "rate",
+    },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
-    // See the Trim and gain step.
-    { id: 60, key: "autoTrim", names: ["AUTO TRIM"], icon: "fa-crosshairs" },
     {
       id: 12,
       key: "passthrough",
@@ -44,6 +58,10 @@
   // Only the modes this FC offers.
   let offered = $derived(
     MODES.filter((m) => FC.AUX_CONFIG.some((name) => m.names.includes(name))),
+  );
+  let rateModes = $derived(offered.filter((m) => m.group === "rate"));
+  let optionalModes = $derived(
+    offered.filter((m) => !m.required && m.group !== "rate"),
   );
 
   const AUX_OFFSET = 4; // AUX1 is the fifth channel
@@ -277,10 +295,25 @@
   <div class="note warn">{$i18n.t("setupWizardModesArmOn")}</div>
 {/if}
 
+{#if rateModes.length > 0}
+  {@const rate = rateModes.find((m) => m.id === 66)}
+  {@const trimCapture = rateModes.find((m) => m.id === 60)}
+  <h3 class="group">{$i18n.t("setupWizardModesGroupRate")}</h3>
+  <p class="hint">{$i18n.t("setupWizardModesRateHint")}</p>
+  <ul class="modes">
+    {#each rateModes as mode (mode.id)}
+      {@render modeRow(mode)}
+    {/each}
+  </ul>
+  {#if rate && assignment(rate) && trimCapture && !assignment(trimCapture)}
+    <div class="note warn">{$i18n.t("setupWizardModesRateNoTrim")}</div>
+  {/if}
+{/if}
+
 <h3 class="group">{$i18n.t("setupWizardModesGroupOptional")}</h3>
 <p class="hint">{$i18n.t("setupWizardModesOptionalHint")}</p>
 <ul class="modes">
-  {#each offered.filter((m) => !m.required) as mode (mode.id)}
+  {#each optionalModes as mode (mode.id)}
     {@render modeRow(mode)}
   {/each}
 </ul>

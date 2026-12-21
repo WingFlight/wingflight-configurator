@@ -103,14 +103,14 @@ export function resampleCurve(curve, count) {
 // Where the servo's output is, in us, for a mixer output (or override) of
 // `command` (-1000..1000): the firmware's chain after the mixer, without the
 // speed limit and the travel limits.
-export function servoOutput(config, curve, command, trim = 0) {
+export function servoOutput(config, curve, command) {
   let pos = command / 1000;
   if (curve) {
     pos += ServoBalanceCurve.evaluate(curve, command) / 1000;
   }
   if (reversed(config)) pos = -pos;
   const scale = pos > 0 ? config.rpos : config.rneg;
-  return config.mid + scale * pos + trim;
+  return config.mid + scale * pos;
 }
 
 // Moves the servo's output at curve point `index` by `deltaUs` (positive is
@@ -143,8 +143,8 @@ export function pointOffsetUs(config, curve, index) {
 // The servo's mixer output (-1000..1000) worked back from its output pulse
 // in us: where it is along its balance curve's X axis right now. The curve's
 // own small offset is left in, which is close enough to place a marker.
-export function commandFromOutput(config, us, trim = 0) {
-  const offset = us - config.mid - trim;
+export function commandFromOutput(config, us) {
+  const offset = us - config.mid;
   const scale = offset >= 0 ? config.rpos : config.rneg;
   if (!scale) return 0;
   const pos = offset / scale;

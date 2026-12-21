@@ -79,7 +79,7 @@ test('the live position is worked back from the output pulse', () => {
     assert.equal(commandFromOutput(config, 1700), 500);
     assert.equal(commandFromOutput(config, 1200), -500);
     assert.equal(commandFromOutput(servo({ flags: 1 }), 1750), -500);
-    assert.equal(commandFromOutput(config, 1520, 20), 0);
+    assert.equal(commandFromOutput(config, 1500), 0);
     assert.equal(commandFromOutput(config, 2500), 1000);
     const curve = resampleCurve(null, 5);
     assert.equal(nearestPoint(curve, 300), 3);

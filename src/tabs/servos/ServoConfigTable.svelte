@@ -11,15 +11,8 @@
     servoSignalRange,
     servoTravelLimited,
     servoTravelRange,
-    servoTrimLimit,
     servoUsableTravel,
   } from "@/js/servoLimits.js";
-  import {
-    SERVO_TRIM_ADJUSTMENT_FUNCTIONS,
-    adjustmentChannelLabel,
-    adjustmentTitle,
-    getAdjustmentState,
-  } from "@/tabs/adjustments/adjustmentState.js";
   import {
     axisGainsFromInputs,
     outputTravelReach,
@@ -34,112 +27,16 @@
   // the same for all of them.
   // onCurveClick(servoIndex): the balance curve indicator was clicked. Without
   // it the indicator opens the servo's curve on the Curves tab.
-  let { servos, onFieldChange, onTrimChange, onNameChange, onCurveClick } =
-    $props();
+  let { servos, onFieldChange, onNameChange, onCurveClick } = $props();
 
   const FLAG_REVERSE = 1;
 
   const scaleMin = 50;
 
-  // Roll/Pitch/Yaw, same order as SERVO_TRIM_ADJUSTMENT_FUNCTIONS.
-  const SERVO_TRIM_AXIS_LABELS = ["R", "P", "Y"];
-
-  // ServoTrimRoll/Pitch/Yaw aren't tied to a fixed servo slot like
-  // PID/MasterGain adjustments -- they trim whichever servo(s)
-  // FC.MIXER_RULES currently mixes from the corresponding stabilized axis
-  // input (src 1/2/3, see AxisConfig.svelte), matched the same way as the
-  // firmware's axisTrimDirection() (flight/servos.c). dst is a mixer output
-  // number (see Mixer.servoOutput()).
-  function axisAffectsServo(axisSrc, mspIndex) {
-    const output = Mixer.servoOutput(mspIndex);
-    return (FC.MIXER_RULES ?? []).some(
-      (rule) => rule.oper && rule.src === axisSrc && rule.dst === output,
-    );
-  }
-
-  // A servo can be mixed from more than one stabilized axis at once (e.g. a
-  // flying-wing elevon mixes both Roll and Pitch), so this returns every
-  // applicable, currently-configured trim rather than just the first match.
-  function servoTrimAdjustments(servo) {
-    return SERVO_TRIM_ADJUSTMENT_FUNCTIONS.map((adjFunction, axisIndex) => {
-      if (!axisAffectsServo(axisIndex + 1, servo.mspIndex)) {
-        return null;
-      }
-
-      const adjustment = getAdjustmentState(adjFunction);
-      return adjustment
-        ? { axisLabel: SERVO_TRIM_AXIS_LABELS[axisIndex], adjustment }
-        : null;
-    }).filter(Boolean);
-  }
-
-  // Saved trims (FC.SERVO_SAVED_TRIM): firmware that has them keeps every
-  // kind of trim apart from Mid.
-  let savedTrimSupported = $derived(Array.isArray(FC.SERVO_SAVED_TRIM));
   // Firmware with servo names fills FC.SERVO_NAMES (MSP2_WING_SERVO_NAMES)
   let namesSupported = $derived(Array.isArray(FC.SERVO_NAMES));
 
-  // Firmware without saved trims has a Stepped ServoTrim adjustment rewrite
-  // Mid, and the polled MSP_SERVO_CONFIGURATIONS response overwrites the
-  // field with it -- disable editing while one is active, to avoid the field
-  // fighting with the live value.
-  function midDisabled(servo) {
-    return (
-      !savedTrimSupported &&
-      servoTrimAdjustments(servo).some(
-        (trim) => trim.adjustment.active && trim.adjustment.adjType === 2,
-      )
-    );
-  }
-
-  function savedTrim(servo) {
-    return FC.SERVO_SAVED_TRIM?.[servo.index] ?? 0;
-  }
-
-  // Live trim from a Mapped ServoTrim adjustment: runtime-only on the FC, so the
-  // servo's Center doesn't change, but it does move the output. Shown beside the
-  // badge so it's clear a trim is in effect.
-  function liveTrim(servo) {
-    return FC.SERVO_RUNTIME_TRIM?.[servo.index] ?? 0;
-  }
-
-  function signed(value) {
-    return value > 0 ? `+${value}` : `${value}`;
-  }
-
-  // The Trim column holds the saved trim where the FC has it. Without it,
-  // the column only shows ServoTrim adjustment badges, so it is left out
-  // unless at least one servo in this table has one.
-  let hasTrimAdjustments = $derived(
-    servos.some((servo) => servoTrimAdjustments(servo).length > 0),
-  );
-  let showTrimColumn = $derived(savedTrimSupported || hasTrimAdjustments);
-  let trimHelpKey = $derived(
-    savedTrimSupported ? "servoTrimColumnHelp" : "servoTrimBadgesHelp",
-  );
-
-  function hasTrimBadges(servo) {
-    return (
-      servoTrimAdjustments(servo).length > 0 ||
-      (!savedTrimSupported && liveTrim(servo) !== 0)
-    );
-  }
-
-  // While a ServoTrim adjustment covers this servo, the trim comes from the
-  // switch or pot, so the field is read-only and shows the trim in use:
-  // saved (a Stepped adjustment writes it) plus live (a Mapped one), limited
-  // together like the FC's getServoTrim().
-  function trimDriven(servo) {
-    return servoTrimAdjustments(servo).length > 0;
-  }
-
-  function appliedTrim(servo, config) {
-    const limit = servoTrimLimit(config);
-    const trim = savedTrim(servo) + liveTrim(servo);
-    return Math.min(Math.max(trim, -limit), limit);
-  }
-
-  // Mobile view (see markup below): the desktop grid has up to 11 columns
+  // Mobile view (see markup below): the desktop grid has up to 10 columns
   // of tiny inputs, which doesn't survive shrinking to phone width no
   // matter how it's squeezed -- so below that width this becomes a list of
   // servos you tap into one at a time, each opening a single-column form
@@ -173,14 +70,7 @@
   // independently-hand-typed guess that could drift out of sync with it.
   const INDEX_COL = 44;
   const VALUE_COL = 100;
-  const TRIM_COL = 100;
   const NAME_COL = 90;
-  // The adjustment badges and the live (Mapped) trim sit beside the trim
-  // value on the same line, so every row keeps the same height and the
-  // fields stay aligned; the column grows by the room they need.
-  // Room for the widest badge, e.g. "Y CH #10".
-  const TRIM_BADGE_COL = 64;
-  const LIVE_TRIM_COL = 36;
   // Wide enough for the Reverse label + help icon on one line for most
   // locales (English "Reverse", German "Umkehr", ...) -- header-label-narrow
   // below still wraps the icon as a fallback for longer translations (e.g.
@@ -192,32 +82,10 @@
   const SIGNAL_MIN_WIDTH = 130;
   const COLUMN_GAP = 4;
 
-  let trimColumnWidth = $derived.by(() => {
-    const badges = Math.max(
-      0,
-      ...servos.map((servo) => servoTrimAdjustments(servo).length),
-    );
-    // Without saved trims the live trim is shown beside the badges;
-    // otherwise it is part of the value in the field.
-    const mapped =
-      !savedTrimSupported &&
-      servos.some((servo) =>
-        servoTrimAdjustments(servo).some(
-          (trim) => trim.adjustment.adjType === 1,
-        ),
-      );
-    const width =
-      (savedTrimSupported ? TRIM_COL + COLUMN_GAP : 0) +
-      badges * TRIM_BADGE_COL +
-      (mapped ? LIVE_TRIM_COL : 0);
-    return Math.max(TRIM_COL, width);
-  });
-
   let columnWidths = $derived.by(() => {
     const cols = [INDEX_COL]; // Servo #
     if (namesSupported) cols.push(NAME_COL);
     cols.push(VALUE_COL); // Center
-    if (showTrimColumn) cols.push(trimColumnWidth);
     cols.push(VALUE_COL, VALUE_COL, VALUE_COL, VALUE_COL); // Min, Max, Scale neg/pos
     if (CONFIGURATOR.expertMode) {
       cols.push(VALUE_COL); // Speed
@@ -231,7 +99,7 @@
   );
 
   // The narrowest this table's *current* column set (which varies with
-  // Expert Mode / whether a Trim column is showing) can get
+  // Expert Mode) can get
   // before it needs its own horizontal scrollbar -- compared against the
   // actually-measured available width below to decide whether to show the
   // grid at all, rather than guessing a single fixed viewport breakpoint
@@ -311,13 +179,6 @@
   function reach(servo) {
     const config = FC.SERVO_CONFIG[servo.index];
     const limits = servoUsableTravel(config);
-    // The saved trim is added before the output is held inside Min/Max
-    // (servoUpdate(), flight/servos.c), so it uses up travel on one side and
-    // gives it on the other.
-    const trim = savedTrim(servo);
-    limits.min -= trim;
-    limits.max -= trim;
-
     const curved = hasActiveCurve(servo);
 
     const r = outputTravelReach(
@@ -327,9 +188,7 @@
       axisGains,
       curved ? FC.SERVO_CURVES[servo.index] : null,
     );
-    // The limits are measured from the trimmed center, so the gauge's live
-    // dot is too.
-    const base = { mid: config.mid + trim };
+    const base = { mid: config.mid };
     if (r?.estimated) return { ...r, ...base, mixed: true, curved };
 
     const side = (limit) => ({ us: 0, limit: Math.max(limit, 0), fraction: 0 });
@@ -388,61 +247,6 @@
     bind:value={FC.SERVO_NAMES[servo.index]}
     onchange={() => onNameChange(servo.index)}
   />
-{/snippet}
-
-{#snippet trimBadges(servo)}
-  <span class="servo-trim-badges">
-    {#each servoTrimAdjustments(servo) as trim (trim.axisLabel)}
-      <span
-        class="adjustment-badge"
-        class:runtime-active={trim.adjustment.active}
-        title={adjustmentTitle(trim.adjustment)}
-      >
-        {trim.axisLabel}
-        {trim.adjustment.active
-          ? (adjustmentChannelLabel(trim.adjustment) ?? "LIVE")
-          : "ADJ"}
-      </span>
-    {/each}
-    {#if !savedTrimSupported && liveTrim(servo) !== 0}
-      <span class="live-trim" title={$i18n.t("servoLiveTrimHelp")}
-        >{signed(liveTrim(servo))}</span
-      >
-    {/if}
-  </span>
-{/snippet}
-
-{#snippet trimField(servo, config)}
-  <span class="trim-cell">
-    {#if savedTrimSupported}
-      {#if trimDriven(servo)}
-        <span
-          class="trim-value"
-          title={$i18n.t("servoTrimDrivenHelp", {
-            1: signed(savedTrim(servo)),
-            2: signed(liveTrim(servo)),
-          })}
-        >
-          <NumberInput
-            min={-servoTrimLimit(config)}
-            max={servoTrimLimit(config)}
-            value={appliedTrim(servo, config)}
-            disabled
-          />
-        </span>
-      {:else}
-        <span class="trim-value">
-          <NumberInput
-            min={-servoTrimLimit(config)}
-            max={servoTrimLimit(config)}
-            bind:value={FC.SERVO_SAVED_TRIM[servo.index]}
-            onchange={() => onTrimChange(servo.index)}
-          />
-        </span>
-      {/if}
-    {/if}
-    {#if hasTrimBadges(servo)}{@render trimBadges(servo)}{/if}
-  </span>
 {/snippet}
 
 {#snippet fieldLabel(labelKey, helpKey)}
@@ -516,12 +320,6 @@
           <span>{$i18n.t("servoMid")}</span>
           <HelpIcon>{$i18n.t("servoMidHelp")}</HelpIcon>
         </span>
-        {#if showTrimColumn}
-          <span class="header-label-flex">
-            <span>{$i18n.t("servoTrimColumn")}</span>
-            <HelpIcon>{$i18n.t(trimHelpKey)}</HelpIcon>
-          </span>
-        {/if}
         <span class="header-label-flex">
           <span>{$i18n.t("servoMin")}</span>
           <HelpIcon>{$i18n.t("servoMinHelp")}</HelpIcon>
@@ -571,13 +369,9 @@
             <NumberInput
               {...bounds(servo, "mid")}
               bind:value={config.mid}
-              disabled={midDisabled(servo)}
               onchange={() => onFieldChange(servo.index)}
             />
           </span>
-          {#if showTrimColumn}
-            {@render trimField(servo, config)}
-          {/if}
           <span
             class="travel-cell"
             class:limited={limited(servo).min}
@@ -677,17 +471,9 @@
             <NumberInput
               {...bounds(servo, "mid")}
               bind:value={config.mid}
-              disabled={midDisabled(servo)}
               onchange={() => onFieldChange(servo.index)}
             />
           </div>
-
-          {#if savedTrimSupported || servoTrimAdjustments(servo).length > 0}
-            <div class="mobile-field">
-              {@render fieldLabel("servoTrimColumn", trimHelpKey)}
-              {@render trimField(servo, config)}
-            </div>
-          {/if}
 
           <div class="mobile-field">
             {@render fieldLabel("servoMin", "servoMinHelp")}
@@ -813,25 +599,6 @@
               <span class="mobile-row-mid"
                 >{$i18n.t("servoMid")}: {config.mid}</span
               >
-              {#if savedTrim(servo) !== 0}
-                <span class="mobile-row-mid"
-                  >{$i18n.t("servoTrimColumn")}: {signed(
-                    savedTrim(servo),
-                  )}</span
-                >
-              {/if}
-              {#if servoTrimAdjustments(servo).length > 0}
-                <span class="mobile-row-badges">
-                  {#each servoTrimAdjustments(servo) as trim (trim.axisLabel)}
-                    <span
-                      class="adjustment-badge"
-                      class:runtime-active={trim.adjustment.active}
-                    >
-                      {trim.axisLabel}
-                    </span>
-                  {/each}
-                </span>
-              {/if}
               {#if flag(servo.index, FLAG_REVERSE)}
                 <span class="mobile-row-rev">{$i18n.t("servoReverse")}</span>
               {/if}
@@ -855,58 +622,6 @@
     display: grid;
     align-items: center;
     column-gap: 4px;
-  }
-
-  .servo-trim-badges {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-  }
-
-  .trim-cell {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .trim-value {
-    flex: 0 0 100px;
-  }
-
-  .trim-cell .servo-trim-badges {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-  }
-
-  .trim-cell .adjustment-badge {
-    white-space: nowrap;
-  }
-
-  .live-trim {
-    font-size: 0.85rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-text-soft);
-  }
-
-  .adjustment-badge {
-    min-width: 2.5rem;
-    padding: 1px 5px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
-    border-radius: var(--radius-xs);
-    background-color: transparent;
-    color: var(--color-text-soft);
-    font-size: 0.62rem;
-    font-weight: 700;
-    line-height: 1rem;
-    text-align: center;
-    letter-spacing: 0;
-  }
-
-  .adjustment-badge.runtime-active {
-    background-color: var(--color-accent, var(--accent));
-    color: var(--color-text-inverse, #fff);
   }
 
   .header-row {
@@ -1074,7 +789,7 @@
   // (showCompact, from bind:clientWidth vs. the current column set's real
   // minimum width) rather than a fixed viewport media query -- a static
   // breakpoint can't account for the sidebar eating real width, or for
-  // Expert Mode/bus-vs-PWM/trim changing how many columns are actually in
+  // Expert Mode/bus-vs-PWM changing how many columns are actually in
   // play, so it either overflows on ordinary wide screens (breakpoint too
   // low) or loses the grid entirely on them (breakpoint pushed high enough
   // to compensate). See gridMinWidth in the script block.
@@ -1147,12 +862,6 @@
     color: var(--color-text-soft);
   }
 
-  .mobile-row-badges {
-    display: flex;
-    flex-shrink: 0;
-    gap: 4px;
-  }
-
   .mobile-row-rev {
     flex-shrink: 0;
     padding: 1px 6px;
@@ -1215,10 +924,6 @@
 
   .mobile-field .servo-signal {
     flex: 1;
-    justify-content: flex-end;
-  }
-
-  .mobile-field .servo-trim-badges {
     justify-content: flex-end;
   }
 </style>

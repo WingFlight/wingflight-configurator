@@ -41,16 +41,6 @@ export function servoUsableTravel(config) {
   };
 }
 
-// The servo config with the min/max the mixer output can move it over: the
-// usable travel, less the saved trim. The trim is added before the output is
-// held inside Min/Max (servoUpdate() in flight/servos.c), so it uses up
-// travel on one side and gives it on the other.
-export function servoStickConfig(config, savedTrim = 0) {
-  const usable = servoUsableTravel(config);
-  const trim = servoAppliedTrim(config, savedTrim);
-  return { ...config, min: usable.min - trim, max: usable.max - trim };
-}
-
 // Whether min/max reach a limit set by the center rather than by the travel
 // range, so the output stops short of (or exactly at) the signal limit.
 export function servoTravelLimited(config) {
@@ -70,23 +60,4 @@ export function clampServoConfig(config) {
   config.mid = Math.min(Math.max(config.mid, CENTER.min), CENTER.max);
   config.min = Math.min(Math.max(config.min, -TRAVEL_LIMIT), 0);
   config.max = Math.min(Math.max(config.max, 0), TRAVEL_LIMIT);
-}
-
-// SERVO_TRIM_LIMIT_PERCENT (flight/servos.h): the trim, saved and live
-// together, is limited to this share of the servo's larger scale.
-const TRIM_LIMIT_PERCENT = 20;
-
-export function servoTrimLimit(config) {
-  return Math.trunc(
-    (Math.max(config.rneg, config.rpos) * TRIM_LIMIT_PERCENT) / 100,
-  );
-}
-
-// The saved trim the flight controller adds to the output (getServoTrim() in
-// flight/servos.c). A trim is held inside the limit when it is saved, but a
-// scale lowered afterwards leaves it larger than the limit, and the output
-// then uses the limit.
-export function servoAppliedTrim(config, savedTrim = 0) {
-  const limit = servoTrimLimit(config);
-  return Math.min(limit, Math.max(-limit, savedTrim));
 }

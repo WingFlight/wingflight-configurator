@@ -132,7 +132,7 @@
       // Sent live by the Mode switches step.
       MODE_RANGES: FC.MODE_RANGES,
       MODE_RANGES_EXTRA: FC.MODE_RANGES_EXTRA,
-      // Sent live by the Trim and gain step.
+      // Sent live by the Gain step.
       ADJUSTMENT_RANGES: FC.ADJUSTMENT_RANGES,
     });
   }
@@ -166,8 +166,6 @@
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
     // Servo names, shown with the surfaces
     await loadServoNames();
-    // Saved trims take travel from one side (see servoStickConfig()).
-    await MSP.promise(MSPCodes.MSP_SERVO_TRIM);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
 

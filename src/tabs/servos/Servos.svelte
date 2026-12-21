@@ -8,13 +8,11 @@
   import { getTabHelpURL } from "@/js/help";
   import { reinitialiseConnection } from "@/js/serial_backend";
   import {
-    clampServoConfig,
     servoSignalRange,
     servoTravelLimited,
     servoUsableTravel,
   } from "@/js/servoLimits.js";
 
-  import HelpIcon from "@/components/HelpIcon.svelte";
   import Page from "@/components/Page.svelte";
   import Section from "@/components/Section.svelte";
   import Switch from "@/components/Switch.svelte";
@@ -42,23 +40,17 @@
   // below -- tracked separately so they take part in the same
   // dirty/Save/Revert cycle as everything else on this tab.
   let initialBusOutChannels = $state(null);
-  // Saved trims (FC.SERVO_SAVED_TRIM) are also outside FC.SERVO_CONFIG, and
-  // can change from the FC side too (a Stepped ServoTrim adjustment on the
-  // bench), so they get the same dirty/Save/Revert treatment.
-  let initialTrims = $state(null);
   // Servo names (FC.SERVO_NAMES) likewise, on firmware that has them.
   let initialNames = $state(null);
   // Balance curves, set live by the Balance section (and the Curves tab).
   let initialCurves = $state(null);
   let poller;
-  let adjustmentPoller;
 
   let overrideEnabled = $state(false);
 
   // Diff-based (mirrors Profiles.svelte) rather than a manual dirty=true
-  // flag, so Save also enables when a change comes from the FC side (on
-  // firmware without saved trims, a Stepped ServoTrim adjustment moves Mid)
-  // -- not just on direct edits.
+  // flag, so Save also enables when a change comes from the FC side -- not
+  // just on direct edits.
   let changes = $derived.by(() => {
     if (!initialConfig) {
       return [];
@@ -79,15 +71,6 @@
         FC.MIXER_CONFIG.servo_pwm_rate !== initialBusOutChannels.pwmRate),
   );
 
-  // Firmware with saved trims keeps every kind of trim apart from Mid.
-  let savedTrimSupported = $derived(Array.isArray(FC.SERVO_SAVED_TRIM));
-
-  let trimsDirty = $derived(
-    initialTrims !== null &&
-      savedTrimSupported &&
-      FC.SERVO_SAVED_TRIM.some((trim, i) => trim !== initialTrims[i]),
-  );
-
   let namesDirty = $derived(
     initialNames !== null &&
       Array.isArray(FC.SERVO_NAMES) &&
@@ -104,11 +87,7 @@
   );
 
   let dirty = $derived(
-    changes.length > 0 ||
-      busOutChannelsDirty ||
-      trimsDirty ||
-      namesDirty ||
-      curvesDirty,
+    changes.length > 0 || busOutChannelsDirty || namesDirty || curvesDirty,
   );
 
   let hasSbusOut = $derived(
@@ -139,20 +118,9 @@
   // MSP2_WING_SERVO_TIMING.
   let pwmServoCount = $derived((FC.SERVO_TIMING ?? []).length);
 
-  // The lists are read one after another, so while the number of servos in
-  // use is changing they differ in length for a moment. A servo is listed
-  // once every list has it: its Trim field can't bind to a value that hasn't
-  // arrived yet.
-  let listedServoCount = $derived(
-    Math.min(
-      FC.SERVO_CONFIG.length,
-      savedTrimSupported ? FC.SERVO_SAVED_TRIM.length : Infinity,
-    ),
-  );
-
   let servos = $derived.by(() => {
     const list = [];
-    for (let index = 0; index < listedServoCount; index++) {
+    for (let index = 0; index < FC.SERVO_CONFIG.length; index++) {
       const hasPwm = index < pwmServoCount;
       list.push({
         index,
@@ -229,12 +197,10 @@
   onMount(async () => {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_SERIAL_CONFIG);
-    await MSP.promise(MSPCodes.MSP_RC);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
     await MSP.promise(MSPCodes.MSP_MIXER_RULES);
     // Axis Throw, for the full-stick travel shown in the Signal column.
     await MSP.promise(MSPCodes.MSP_MIXER_INPUTS);
-    await MSP.promise(MSPCodes.MSP_ADJUSTMENT_RANGES);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
     // Firmware without it answers "unsupported" and leaves this null; the
     // rates are then shown as set, with no timer grouping.
@@ -244,7 +210,6 @@
     // column is hidden.
     FC.SERVO_NAMES = null;
     await MSP.promise(MSPCodes.MSP2_WING_SERVO_NAMES);
-    await pollRuntimeTrim();
     // For the balance curve badge in ServoConfigTable and the Balance
     // section. Not guaranteed populated otherwise if this tab is visited
     // before Curves.
@@ -254,7 +219,6 @@
 
     initialConfig = $state.snapshot(FC.SERVO_CONFIG);
     initialBusOutChannels = snapshotBusOutChannels();
-    initialTrims = snapshotTrims();
     initialNames = snapshotNames();
     initialCurves = snapshotCurves();
     overrideEnabled = servos.some((servo) => {
@@ -266,51 +230,17 @@
     poller = setInterval(() => {
       MSP.send_message(MSPCodes.MSP_SERVO);
     }, 100);
-
-    // Keeps AUX channel positions and the trims fresh, same 250ms cadence as
-    // Profiles.svelte's adjustment poller. On firmware without saved trims a
-    // Stepped ServoTrim adjustment moves Mid instead, so the servo configs
-    // are polled too.
-    adjustmentPoller = setInterval(async () => {
-      await MSP.promise(MSPCodes.MSP_RC);
-      if (!savedTrimSupported) {
-        await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
-      }
-      await pollRuntimeTrim();
-    }, 250);
   });
 
   onDestroy(() => {
     clearInterval(poller);
-    clearInterval(adjustmentPoller);
   });
-
-  // Live trim from Mapped ServoTrim adjustments: runtime-only on the FC, so it
-  // isn't in the servo config. The API version isn't bumped for this message, so
-  // support is found by asking once: firmware without it answers "unsupported",
-  // which leaves FC.SERVO_RUNTIME_TRIM null, and then it isn't asked again.
-  let runtimeTrimSupported;
-
-  async function pollRuntimeTrim() {
-    if (runtimeTrimSupported === false) {
-      return;
-    }
-
-    await MSP.promise(MSPCodes.MSP_SERVO_TRIM);
-    runtimeTrimSupported = Array.isArray(FC.SERVO_RUNTIME_TRIM);
-  }
 
   function onFieldChange(index) {
     mspHelper.sendServoConfig(index);
   }
 
-  // Pushed live like onFieldChange; saved to EEPROM by onSave(). The FC
-  // limits the trim, and the next poll shows the value it kept.
-  function onTrimChange(index) {
-    mspHelper.sendServoTrim(index);
-  }
-
-  // Pushed live like onTrimChange; saved to EEPROM by onSave(). Cleaned to
+  // Pushed live like onFieldChange; saved to EEPROM by onSave(). Cleaned to
   // what the FC accepts first, so the field shows the name as stored.
   function onNameChange(index) {
     FC.SERVO_NAMES[index] = cleanServoName(FC.SERVO_NAMES[index]);
@@ -319,10 +249,6 @@
 
   function snapshotNames() {
     return Array.isArray(FC.SERVO_NAMES) ? [...FC.SERVO_NAMES] : null;
-  }
-
-  function snapshotTrims() {
-    return savedTrimSupported ? [...FC.SERVO_SAVED_TRIM] : null;
   }
 
   function snapshotCurves() {
@@ -345,40 +271,6 @@
   function releaseServo(servo) {
     FC.SERVO_OVERRIDE[servo] = overrideEnabled ? 0 : SERVO_OVERRIDE_OFF;
     mspHelper.sendServoOverride(servo);
-  }
-
-  function hasTrims(servos) {
-    return servos.some((servo) => FC.SERVO_SAVED_TRIM?.[servo.index]);
-  }
-
-  async function clearTrims(servos) {
-    for (const servo of servos) {
-      if (FC.SERVO_SAVED_TRIM[servo.index]) {
-        FC.SERVO_SAVED_TRIM[servo.index] = 0;
-        await mspHelper.sendServoTrim(servo.index);
-      }
-    }
-  }
-
-  // The servo stays where it is: the trim becomes part of Center (as far as
-  // the signal range lets Center go) and what moved is taken off the trim.
-  // Min/Max are offsets from Center, so the end stops move with it.
-  async function trimsToCenter(servos) {
-    for (const servo of servos) {
-      const trim = FC.SERVO_SAVED_TRIM[servo.index];
-      const config = FC.SERVO_CONFIG[servo.index];
-      if (!trim || !config) continue;
-
-      const mid = config.mid;
-      config.mid += trim;
-      clampServoConfig(config);
-      FC.SERVO_SAVED_TRIM[servo.index] = trim - (config.mid - mid);
-
-      await new Promise((resolve) =>
-        mspHelper.sendServoConfig(servo.index, resolve),
-      );
-      await mspHelper.sendServoTrim(servo.index);
-    }
   }
 
   // PWM update rate: one setting for every PWM servo output
@@ -438,17 +330,12 @@
   async function reloadServoLists() {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
-    await pollRuntimeTrim();
     await MSP.promise(MSPCodes.MSP_SERVO_CURVES);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
 
     const config = $state.snapshot(FC.SERVO_CONFIG);
     if (initialConfig && config.length > initialConfig.length) {
       initialConfig = [...initialConfig, ...config.slice(initialConfig.length)];
-    }
-    const trims = snapshotTrims();
-    if (initialTrims && trims && trims.length > initialTrims.length) {
-      initialTrims = [...initialTrims, ...trims.slice(initialTrims.length)];
     }
     const curves = snapshotCurves();
     if (initialCurves && curves.length > initialCurves.length) {
@@ -485,7 +372,6 @@
     needReboot = false;
     initialConfig = $state.snapshot(FC.SERVO_CONFIG);
     initialBusOutChannels = snapshotBusOutChannels();
-    initialTrims = snapshotTrims();
     initialNames = snapshotNames();
     initialCurves = snapshotCurves();
   }
@@ -503,15 +389,6 @@
     // setting for any of them.
     FC.SERVO_CONFIG = $state.snapshot(initialConfig);
     await new Promise((resolve) => mspHelper.sendServoConfigurations(resolve));
-
-    if (initialTrims !== null && savedTrimSupported) {
-      for (let i = 0; i < initialTrims.length; i++) {
-        if (FC.SERVO_SAVED_TRIM[i] !== initialTrims[i]) {
-          FC.SERVO_SAVED_TRIM[i] = initialTrims[i];
-          await mspHelper.sendServoTrim(i);
-        }
-      }
-    }
 
     if (initialNames !== null && Array.isArray(FC.SERVO_NAMES)) {
       for (let i = 0; i < initialNames.length; i++) {
@@ -550,28 +427,6 @@
   <button class="btn help-btn" onclick={onClickHelp}>
     {$i18n.t("buttonHelp")}
   </button>
-{/snippet}
-
-{#snippet trimActions(servos)}
-  {#if savedTrimSupported}
-    <div class="trim-actions">
-      <button
-        class="btn"
-        disabled={!hasTrims(servos)}
-        onclick={() => clearTrims(servos)}
-      >
-        {$i18n.t("servoTrimClear")}
-      </button>
-      <button
-        class="btn"
-        disabled={!hasTrims(servos)}
-        onclick={() => trimsToCenter(servos)}
-      >
-        {$i18n.t("servoTrimToCenter")}
-      </button>
-      <HelpIcon>{$i18n.t("servoTrimActionsHelp")}</HelpIcon>
-    </div>
-  {/if}
 {/snippet}
 
 {#snippet toolbar()}
@@ -657,13 +512,10 @@
       </div>
     {/if}
 
-    {@render trimActions(servos)}
-
     <div class="table-scroll">
       <ServoConfigTable
         {servos}
         {onFieldChange}
-        {onTrimChange}
         {onNameChange}
         onCurveClick={(servo) => balanceRef.open(servo)}
       />
@@ -741,18 +593,6 @@
 
   .note p + p {
     margin-top: 6px;
-  }
-
-  .trim-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-
-    .btn {
-      padding: 4px 8px;
-    }
   }
 
   .override-toggle {

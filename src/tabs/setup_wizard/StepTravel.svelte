@@ -3,7 +3,7 @@
 
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { servoAppliedTrim, servoStickConfig } from "@/js/servoLimits.js";
+  import { servoUsableTravel } from "@/js/servoLimits.js";
 
   import TravelGauge from "./TravelGauge.svelte";
   import StickCorners from "./StickCorners.svelte";
@@ -19,10 +19,10 @@
       // Servos tab.
       reach: travelReach(
         surface,
-        servoStickConfig(
-          FC.SERVO_CONFIG[surface.servo],
-          FC.SERVO_SAVED_TRIM?.[surface.servo] ?? 0,
-        ),
+        {
+          ...FC.SERVO_CONFIG[surface.servo],
+          ...servoUsableTravel(FC.SERVO_CONFIG[surface.servo]),
+        },
         wiz.axisGains,
         FC.SERVO_CURVES?.[surface.servo],
       ),
@@ -80,16 +80,10 @@
           </span>
         {/if}
       </div>
-      <!-- The limits are measured from the trimmed center, so the live dot
-           is too. -->
       <TravelGauge
         servo={surface.servo}
         {reach}
-        mid={FC.SERVO_CONFIG[surface.servo].mid +
-          servoAppliedTrim(
-            FC.SERVO_CONFIG[surface.servo],
-            FC.SERVO_SAVED_TRIM?.[surface.servo] ?? 0,
-          )}
+        mid={FC.SERVO_CONFIG[surface.servo].mid}
       />
       <div class="sides">
         {#each [{ s: reach.neg, label: "setupWizardTravelNeg" }, { s: reach.pos, label: "setupWizardTravelPos" }] as { s, label } (label)}
