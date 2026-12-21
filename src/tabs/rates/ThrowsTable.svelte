@@ -14,86 +14,104 @@
 </script>
 
 <Section label="rateSetupThrows" summary="rateSetupThrowsHelp">
-  <table class="grid">
-    <thead>
-      <tr>
-        <th></th>
-        <th>{$i18n.t("rateSetupThrow")}</th>
-      </tr>
-    </thead>
-    <tbody>
+  <div class="grid">
+    <div class="row header">
+      <div></div>
       {#each AXES as axis (axis.key)}
-        <tr>
-          <td class="axis {axis.key}">{$i18n.t(axis.label)}</td>
-          <td>
-            <NumberInput
-              min={STICK_THROW_MIN}
-              max={STICK_THROW_MAX}
-              step={1}
-              bind:value={FC.BASE_MODE_CONFIG.stick_throw[axis.index]}
-            />
-          </td>
-        </tr>
+        <div class="axis-title {axis.key}">{$i18n.t(axis.label)}</div>
       {/each}
-    </tbody>
-  </table>
+    </div>
+
+    <div class="row">
+      <div class="row-label">{$i18n.t("rateSetupThrow")}</div>
+      {#each AXES as axis (axis.key)}
+        <NumberInput
+          min={STICK_THROW_MIN}
+          max={STICK_THROW_MAX}
+          step={1}
+          bind:value={FC.BASE_MODE_CONFIG.stick_throw[axis.index]}
+        />
+      {/each}
+    </div>
+  </div>
 </Section>
 
 <style lang="scss">
   .grid {
-    width: 100%;
-    border-collapse: collapse;
+    display: grid;
+    grid-template-columns: minmax(min-content, 220px) repeat(
+        3,
+        minmax(60px, 1fr)
+      );
+    align-items: center;
   }
 
-  th {
+  .row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+    padding: 4px;
+  }
+
+  .row + .row {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .header {
+    background-color: var(--color-surface-float, var(--color-surface));
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+  }
+
+  .row-label {
+    padding-left: 4px;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  .axis-title {
+    text-align: center;
     padding: 4px;
     font-weight: 600;
-    font-size: 0.8rem;
-    text-align: center;
-
-    color: var(--color-text-soft);
-    border-bottom: 1px solid var(--color-border);
+    font-size: 0.85rem;
   }
 
-  td {
-    padding: 4px;
-    text-align: center;
-  }
-
-  .axis {
-    font-weight: 600;
-    text-align: left;
-    padding-left: 8px;
-  }
-
-  .axis.roll {
+  .axis-title.roll {
     background-color: hsl(0, 100%, 85%);
   }
 
-  .axis.pitch {
+  .axis-title.pitch {
     background-color: hsl(120, 100%, 85%);
   }
 
-  .axis.yaw {
+  .axis-title.yaw {
     background-color: hsl(240, 100%, 88%);
   }
 
-  :global(html[data-theme="dark"]) .axis.roll {
+  :global(html[data-theme="dark"]) .axis-title.roll {
     background-color: hsl(0, 40%, 30%);
   }
 
-  :global(html[data-theme="dark"]) .axis.pitch {
+  :global(html[data-theme="dark"]) .axis-title.pitch {
     background-color: hsl(120, 25%, 25%);
   }
 
-  :global(html[data-theme="dark"]) .axis.yaw {
+  :global(html[data-theme="dark"]) .axis-title.yaw {
     background-color: hsl(240, 35%, 32%);
   }
 
   @media only screen and (max-width: 650px) {
-    th,
-    td {
+    .grid {
+      grid-template-columns: minmax(70px, 110px) repeat(3, minmax(70px, 1fr));
+    }
+
+    .row {
       padding: 4px 2px;
+    }
+
+    .row-label {
+      padding-left: 2px;
     }
   }
 </style>

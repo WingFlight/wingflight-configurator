@@ -7125,7 +7125,7 @@
         "message": "Max Vel [°/s]"
     },
     "rateSetupRatesCurve": {
-        "message": "Rates Curves"
+        "message": "Rate Curves"
     },
     "rateSetupRatesCurveTip": {
         "message": "Play with the rates and see how those affect the stick curve"
