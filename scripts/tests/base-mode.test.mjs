@@ -27,19 +27,18 @@ function encode(config) {
 }
 
 test('old and truncated replies do not enable base mode config', () => {
-    for (const bytes of [[], [2], Array(14).fill(0), [1, ...Array(14).fill(0)], [3, ...Array(14).fill(0)]]) {
+    for (const bytes of [[], [2], [3], Array(11).fill(0), [3, ...Array(10).fill(0)], [2, ...Array(11).fill(0)], [4, ...Array(11).fill(0)]]) {
         const config = decode(bytes);
         assert.equal(config.hasBaseMode, false);
-        assert.deepEqual(encode(config), [0, 41, 33, 30, 30, 30, 30, 40, 40, 40, 0, 0, 0]);
+        assert.deepEqual(encode(config), [0, 41, 33, 30, 40, 40, 40, 0, 0, 0]);
     }
 });
 
 test('new reply round-trips in firmware order', () => {
     const reply = [
-        2,      // payload version
+        3,      // payload version
         1,      // rate_default
         60, 50, 40,
-        25, 35, 45,
         50, 55, 60,
         10, 20, 30,
         (1 << 0) | (1 << 1),
@@ -48,21 +47,19 @@ test('new reply round-trips in firmware order', () => {
     assert.equal(config.hasBaseMode, true);
     assert.equal(config.rate_default, 1);
     assert.deepEqual(config.stick_throw, [60, 50, 40]);
-    assert.deepEqual(config.throw_expo, [25, 35, 45]);
     assert.deepEqual(config.gyro_authority, [50, 55, 60]);
     assert.deepEqual(config.iterm_stick_limit, [10, 20, 30]);
     assert.equal(config.rate_flown, true);
     assert.equal(config.rate_selected, true);
-    assert.deepEqual(encode(config), reply.slice(1, 14));
+    assert.deepEqual(encode(config), reply.slice(1, 11));
 });
 
-test('write sends the 13 settings without the version or status', () => {
+test('write sends the 10 settings without the version or status', () => {
     const config = createBaseModeConfig();
-    assert.equal(encode(config).length, 13);
+    assert.equal(encode(config).length, 10);
     assert.deepEqual(encode(config), [
         0,
         41, 33, 30,
-        30, 30, 30,
         40, 40, 40,
         0, 0, 0,
     ]);

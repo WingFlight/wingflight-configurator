@@ -19,7 +19,7 @@ export const RateCurve = function () {
         return result;
     };
 
-    this.drawRateCurve = function (ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, width, height, opts = {}) {
+    this.drawRateCurve = function (ratesType, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, width, height, opts = {}) {
         const rcRange = opts.rcRange ?? 500;
         const canvasHeightScale = height / (2 * maxAngularVel);
         const canvasWidthScale = rcRange / 500;
@@ -33,7 +33,7 @@ export const RateCurve = function () {
         let rcData = midRc - rcRange;
 
         const getYPos = (rcPos) => {
-            let value = this.rcCommandRawToDegreesPerSecond(rcPos, ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit);
+            let value = this.rcCommandRawToDegreesPerSecond(rcPos, ratesType, rcRate, rcExpo, superExpoActive, deadband, limit);
             if (opts.maxAngularVel) {
                 value = Math.max(Math.min(value, opts.maxAngularVel), -opts.maxAngularVel);
             }
@@ -59,42 +59,20 @@ export const RateCurve = function () {
         context.restore();
     };
 
-    function rfPow(x, expo) {
-        const bits = Math.min(expo, 127);
-
-        let y = x * x;
-        let z = x;
-
-        if (bits & (1 << 4)) y *= z;
-        z *= z;
-        if (bits & (1 << 5)) y *= z;
-        z *= z;
-        if (bits & (1 << 6)) y *= z;
-
-        z = Math.sqrt(x);
-        if (bits & (1 << 3)) y *= z;
-        z = Math.sqrt(z);
-        if (bits & (1 << 2)) y *= z;
-        z = Math.sqrt(z);
-        if (bits & (1 << 1)) y *= z;
-        z = Math.sqrt(z);
-        if (bits & (1 << 0)) y *= z;
-
-        return y;
-    }
-
-    this.getWingflightRates = function (rcCommandf, rcCommandfAbs, srate, rcRate, rcExpo) {
-        const expof = rcCommandf * (1 - rcExpo) + Math.sign(rcCommandf) * rfPow(rcCommandfAbs, srate) * rcExpo;
+    this.getWingflightRates = function (rcCommandf, rcCommandfAbs, rcRate, rcExpo) {
+        // Cubic expo, shared with the throw path (applyThrowExpo in flight/setpoint.c)
+        const expof = rcCommandf * (1 - rcExpo) +
+            rcCommandf * rcCommandfAbs * rcCommandfAbs * rcExpo;
 
         return rcRate * expof;
     };
 
 };
 
-RateCurve.prototype.rcCommandRawToDegreesPerSecond = function (rcData, ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, _limit) {
+RateCurve.prototype.rcCommandRawToDegreesPerSecond = function (rcData, ratesType, rcRate, rcExpo, superExpoActive, deadband, _limit) {
     let angleRate;
 
-    if (rate !== undefined && rcRate !== undefined && rcExpo !== undefined) {
+    if (rcRate !== undefined && rcExpo !== undefined) {
 
         let rcCommandf = this.rcCommand(rcData, 1, deadband);
 
@@ -102,14 +80,14 @@ RateCurve.prototype.rcCommandRawToDegreesPerSecond = function (rcData, ratesType
 
         const rcCommandfAbs = Math.abs(rcCommandf);
 
-        angleRate = this.getWingflightRates(rcCommandf, rcCommandfAbs, rate, rcRate, rcExpo / 100);
+        angleRate = this.getWingflightRates(rcCommandf, rcCommandfAbs, rcRate, rcExpo / 100);
     }
 
     return angleRate;
 };
 
-RateCurve.prototype.getMaxAngularVel = function (ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit) {
-    return this.rcCommandRawToDegreesPerSecond(maxRc, ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit);
+RateCurve.prototype.getMaxAngularVel = function (ratesType, rcRate, rcExpo, superExpoActive, deadband, limit) {
+    return this.rcCommandRawToDegreesPerSecond(maxRc, ratesType, rcRate, rcExpo, superExpoActive, deadband, limit);
 };
 
 RateCurve.prototype.setMaxAngularVel = function (value) {
@@ -118,11 +96,11 @@ RateCurve.prototype.setMaxAngularVel = function (value) {
 
 };
 
-RateCurve.prototype.draw = function (ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, opts) {
-    if (rate !== undefined && rcRate !== undefined && rcExpo !== undefined) {
+RateCurve.prototype.draw = function (ratesType, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, opts) {
+    if (rcRate !== undefined && rcExpo !== undefined) {
         const height = context.canvas.height;
         const width = context.canvas.width;
 
-        this.drawRateCurve(ratesType, rate, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, width, height, opts);
+        this.drawRateCurve(ratesType, rcRate, rcExpo, superExpoActive, deadband, limit, maxAngularVel, context, width, height, opts);
     }
 };

@@ -1,10 +1,10 @@
 <script>
   // Stick deflection (0 to full, left to right) against rotation rate, as
   // the firmware works it out (applyWingflightRates() in fc/rc_rates.c):
-  // rate * (x * (1 - expo) + x^shape * expo). Every curve on the page uses
+  // rate * (x * (1 - expo) + x^3 * expo). Every curve on the page uses
   // the same `scale` (deg/s at the top) so they can be compared. One series:
   // the value at full stick is labelled, so there's no legend.
-  let { rate, expo, shape = 2, scale = 500, axisLabel = "" } = $props();
+  let { rate, expo, scale = 500, axisLabel = "" } = $props();
 
   const W = 120;
   const H = 56;
@@ -15,7 +15,7 @@
     const list = [];
     for (let i = 0; i <= STEPS; i++) {
       const x = i / STEPS;
-      const y = rate * (x * (1 - e) + Math.pow(x, shape) * e);
+      const y = rate * (x * (1 - e) + x * x * x * e);
       list.push([x * W, H - (Math.min(y, scale) / scale) * H]);
     }
     return list;

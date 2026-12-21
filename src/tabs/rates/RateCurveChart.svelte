@@ -1,387 +1,430 @@
 <script>
   import { FC } from "@/js/fc.svelte.js";
-  import { RateCurve } from "@/js/RateCurve.js";
+  import { i18n } from "@/js/i18n.js";
 
   import Section from "@/components/Section.svelte";
 
-  let {
-    currentRates,
-    maxAngularVel,
-    maxAngularRoll,
-    maxAngularPitch,
-    maxAngularYaw,
-    liveSetpoints,
-  } = $props();
+  let { currentRates, rateInUse } = $props();
 
-  const RATES_TYPE_WINGFLIGHT = 0;
-  const SUPER_EXPO = true;
-  const DEADBAND = 0;
+  const AXES = [
+    { key: "roll", label: "axisROLL", index: 0 },
+    { key: "pitch", label: "axisPITCH", index: 1 },
+    { key: "yaw", label: "axisYAW", index: 2 },
+  ];
 
-  const rateCurve = new RateCurve();
-
-  let curveCanvas;
-  let stickCanvas;
-
-  function drawAxes(context, width, height) {
-    context.strokeStyle = "#000000";
-    context.lineWidth = 2;
-
-    context.beginPath();
-    context.moveTo(0, height / 2);
-    context.lineTo(width, height / 2);
-    context.stroke();
-
-    context.beginPath();
-    context.moveTo(width / 2, 0);
-    context.lineTo(width / 2, height);
-    context.stroke();
+  // The one cubic expo of fc/rc_rates.c and flight/setpoint.c, x -1..1.
+  function shape(x, expo) {
+    const e = expo / 100;
+    return x * (1 - e) + x * x * x * e;
   }
 
-  function drawCurve(rate, rcRate, rcExpo, colour, yOffset, context) {
-    context.save();
-    context.strokeStyle = colour;
-    context.translate(0, yOffset);
-    rateCurve.draw(
-      RATES_TYPE_WINGFLIGHT,
-      rate,
-      rcRate,
-      rcExpo,
-      SUPER_EXPO,
-      DEADBAND,
-      undefined,
-      maxAngularVel,
-      context,
-    );
-    context.restore();
-  }
-
-  function redrawCurve() {
-    if (!curveCanvas) {
-      return;
-    }
-
-    const context = curveCanvas.getContext("2d");
-    const width = curveCanvas.width;
-    const height = curveCanvas.height;
-    const lineScale = context.canvas.width / context.canvas.clientWidth;
-
-    context.clearRect(0, 0, width, height);
-    drawAxes(context, width, height);
-
-    context.lineWidth = 2 * lineScale;
-
-    drawCurve(
-      currentRates.yaw_srate,
-      currentRates.yaw_rc_rate,
-      currentRates.yaw_rc_expo,
-      "#0000ff",
-      4,
-      context,
-    );
-    drawCurve(
-      currentRates.roll_srate,
-      currentRates.roll_rc_rate,
-      currentRates.roll_rc_expo,
-      "#ff0000",
-      -2,
-      context,
-    );
-    drawCurve(
-      currentRates.pitch_srate,
-      currentRates.pitch_rc_rate,
-      currentRates.pitch_rc_expo,
-      "#00ff00",
-      2,
-      context,
-    );
-  }
-
-  function drawStickPosition(context, color, rcPos, value, maxValue) {
-    const DEFAULT_SIZE = 60;
-    const rateScaling = context.canvas.height / 2 / maxValue;
-
-    context.save();
-    context.fillStyle = color;
-
-    context.translate(context.canvas.width / 2, context.canvas.height / 2);
-    context.beginPath();
-    context.arc(
-      rcPos,
-      -rateScaling * value,
-      context.canvas.height / DEFAULT_SIZE,
-      0,
-      2 * Math.PI,
-    );
-    context.fill();
-    context.restore();
-  }
-
-  function drawAxisLabel(context, axisLabel, x, y, align, color) {
-    context.fillStyle = color || "#000000";
-    context.textAlign = align || "center";
-    context.fillText(axisLabel, x, y);
-  }
-
-  // Draws a rounded "speech balloon" label pointing at (x, y), nudging
-  // itself up/down to avoid overlapping any balloon already drawn this
-  // frame (tracked via the `dirty` accumulator).
-  function drawBalloonLabel(context, axisLabel, x, y, align, colors, dirty) {
-    const DEFAULT_OFFSET = 125;
-    const DEFAULT_RADIUS = 10;
-    const DEFAULT_MARGIN = 5;
-
-    const fontSize = parseInt(context.font, 10);
-
-    const width = context.measureText(axisLabel).width * 1.2;
-    const height = fontSize * 1.5;
-    const pointerY = y;
-
-    context.fillStyle = colors.color || "#ffffff";
-    context.strokeStyle = colors.border || "#000000";
-
-    x *= context.canvas.clientWidth / context.canvas.clientHeight;
-
-    x +=
-      (align === "right" ? -(width + DEFAULT_OFFSET) : 0) +
-      (align === "left" ? DEFAULT_OFFSET : 0);
-    y -= height / 2;
-    if (y < 0) y = 0;
-    else if (y > context.height) y = context.height;
-
-    for (let i = 0; i < dirty.length; i++) {
-      if (
-        (x >= dirty[i].left && x <= dirty[i].right) ||
-        (x + width >= dirty[i].left && x + width <= dirty[i].right)
-      ) {
-        if (
-          (y >= dirty[i].top && y <= dirty[i].bottom) ||
-          (y + height >= dirty[i].top && y + height <= dirty[i].bottom)
-        ) {
-          if (
-            y <= (dirty[i].bottom - dirty[i].top) / 2 &&
-            dirty[i].top - height > 0
-          ) {
-            y = dirty[i].top - height;
-          } else {
-            y = dirty[i].bottom;
-          }
-        }
-      }
-    }
-
-    dirty.push({
-      left: x,
-      right: x + width,
-      top: y - DEFAULT_MARGIN,
-      bottom: y + height + DEFAULT_MARGIN,
-    });
-
-    const pointerLength = (height - 2 * DEFAULT_RADIUS) / 6;
-
-    context.beginPath();
-    context.moveTo(x + DEFAULT_RADIUS, y);
-    context.lineTo(x + width - DEFAULT_RADIUS, y);
-    context.quadraticCurveTo(x + width, y, x + width, y + DEFAULT_RADIUS);
-
-    if (align === "right") {
-      context.lineTo(x + width, y + DEFAULT_RADIUS + pointerLength);
-      context.lineTo(x + width + DEFAULT_OFFSET, pointerY);
-      context.lineTo(x + width, y + height - DEFAULT_RADIUS - pointerLength);
-    }
-    context.lineTo(x + width, y + height - DEFAULT_RADIUS);
-
-    context.quadraticCurveTo(
-      x + width,
-      y + height,
-      x + width - DEFAULT_RADIUS,
-      y + height,
-    );
-    context.lineTo(x + DEFAULT_RADIUS, y + height);
-    context.quadraticCurveTo(x, y + height, x, y + height - DEFAULT_RADIUS);
-
-    if (align === "left") {
-      context.lineTo(x, y + height - DEFAULT_RADIUS - pointerLength);
-      context.lineTo(x - DEFAULT_OFFSET, pointerY);
-      context.lineTo(x, y + DEFAULT_RADIUS - pointerLength);
-    }
-    context.lineTo(x, y + DEFAULT_RADIUS);
-
-    context.quadraticCurveTo(x, y, x + DEFAULT_RADIUS, y);
-    context.closePath();
-
-    context.fill();
-    context.stroke();
-
-    drawAxisLabel(
-      context,
-      axisLabel,
-      x + width / 2,
-      y + (height + fontSize) / 2 - 4,
-      "center",
-      colors.text,
-    );
-  }
-
-  const BALLOON_COLORS = {
-    roll: {
-      color: "rgba(255,128,128,0.4)",
-      border: "rgba(255,128,128,0.6)",
-      text: "#000000",
+  // Two views of the same stick shape: RATE commands a rotation rate
+  // (Rate % x 5 = deg/s at full stick), DAMPED and MANUAL move the surface
+  // (throw % of the PASSTHROUGH travel at full stick).
+  const VIEWS = {
+    rate: {
+      label: "rateSetupCurveViewRate",
+      unit: "°/s",
+      step: 100,
+      fullStick: (axis) => currentRates[`${axis.key}_rc_rate`],
     },
-    pitch: {
-      color: "rgba(128,255,128,0.4)",
-      border: "rgba(128,255,128,0.6)",
-      text: "#000000",
-    },
-    yaw: {
-      color: "rgba(128,128,255,0.4)",
-      border: "rgba(128,128,255,0.6)",
-      text: "#000000",
+    throw: {
+      label: "rateSetupCurveViewThrow",
+      unit: "%",
+      step: 25,
+      fullStick: (axis) => FC.BASE_MODE_CONFIG.stick_throw[axis.index],
     },
   };
 
-  function redrawStick() {
-    if (!stickCanvas || !maxAngularVel) {
-      return;
-    }
+  // Open on the curve the model flies by default.
+  let view = $state(
+    FC.BASE_MODE_CONFIG.hasBaseMode && !FC.BASE_MODE_CONFIG.rate_default
+      ? "throw"
+      : "rate",
+  );
+  let activeView = $derived(
+    !FC.BASE_MODE_CONFIG.hasBaseMode
+      ? VIEWS.rate
+      : rateInUse
+        ? VIEWS[view]
+        : VIEWS.throw,
+  );
 
-    const context = stickCanvas.getContext("2d");
-    const width = stickCanvas.width;
-    const height = stickCanvas.height;
-    const windowScale = 400 / context.canvas.clientHeight;
-    const rateScale = height / 2 / maxAngularVel;
-    const lineScale = context.canvas.width / context.canvas.clientWidth;
-    const textScale = context.canvas.clientHeight / context.canvas.clientWidth;
+  // Chart geometry in viewBox units.
+  const W = 800;
+  const H = 340;
+  const PAD = { left: 62, right: 16, top: 14, bottom: 30 };
+  const PLOT_W = W - PAD.left - PAD.right;
+  const PLOT_H = H - PAD.top - PAD.bottom;
+  const CURVE_STEPS = 100;
+  const X_TICKS = [-1, -0.5, 0, 0.5, 1];
+  const Y_TICKS = [-1, -0.5, 0, 0.5, 1];
 
-    context.save();
-    context.clearRect(0, 0, width, height);
+  let fullStick = $derived(AXES.map((axis) => activeView.fullStick(axis) ?? 0));
 
-    context.font =
-      (windowScale <= 1 ? 24 : 24 * windowScale) +
-      "pt Verdana, Arial, sans-serif";
+  // Rounded up to the view's step so the scale does not jump on every click.
+  let scale = $derived(
+    Math.max(
+      activeView.step,
+      Math.ceil(Math.max(...fullStick) / activeView.step) * activeView.step,
+    ),
+  );
 
-    drawStickPosition(
-      context,
-      "#FF8080",
-      FC.RC_COMMAND[0],
-      liveSetpoints.roll,
-      maxAngularVel,
-    );
-    drawStickPosition(
-      context,
-      "#80FF80",
-      FC.RC_COMMAND[1],
-      liveSetpoints.pitch,
-      maxAngularVel,
-    );
-    drawStickPosition(
-      context,
-      "#8080FF",
-      FC.RC_COMMAND[2],
-      liveSetpoints.yaw,
-      maxAngularVel,
-    );
-
-    context.lineWidth = lineScale;
-    context.scale(textScale, 1);
-
-    drawAxisLabel(
-      context,
-      maxAngularVel.toFixed(0) + "°/s",
-      (width / 2 - 10) / textScale,
-      parseInt(context.font, 10) * 1.2,
-      "right",
-    );
-
-    let balloonsDirty = [];
-
-    const maxValBalloons = [
-      { value: maxAngularYaw, color: BALLOON_COLORS.yaw },
-      { value: maxAngularRoll, color: BALLOON_COLORS.roll },
-      { value: maxAngularPitch, color: BALLOON_COLORS.pitch },
-    ];
-    maxValBalloons
-      .sort((a, b) => b.value - a.value)
-      .forEach((balloon) => {
-        drawBalloonLabel(
-          context,
-          balloon.value.toFixed(0) + "°/s",
-          width,
-          rateScale * (maxAngularVel - balloon.value),
-          "right",
-          balloon.color,
-          balloonsDirty,
-        );
-      });
-
-    drawBalloonLabel(
-      context,
-      liveSetpoints.roll.toFixed(0) + "°/s",
-      10,
-      150,
-      "none",
-      BALLOON_COLORS.roll,
-      balloonsDirty,
-    );
-    drawBalloonLabel(
-      context,
-      liveSetpoints.pitch.toFixed(0) + "°/s",
-      10,
-      250,
-      "none",
-      BALLOON_COLORS.pitch,
-      balloonsDirty,
-    );
-    drawBalloonLabel(
-      context,
-      liveSetpoints.yaw.toFixed(0) + "°/s",
-      10,
-      350,
-      "none",
-      BALLOON_COLORS.yaw,
-      balloonsDirty,
-    );
-
-    context.restore();
+  function xFor(stick) {
+    const s = Math.max(-1, Math.min(stick, 1));
+    return PAD.left + ((s + 1) / 2) * PLOT_W;
   }
 
-  $effect(() => {
-    void currentRates;
-    void maxAngularVel;
-    redrawCurve();
-  });
+  function yFor(value) {
+    const v = Math.max(-scale, Math.min(value, scale));
+    return PAD.top + (1 - (v / scale + 1) / 2) * PLOT_H;
+  }
 
-  $effect(() => {
-    void liveSetpoints;
-    void maxAngularVel;
-    void maxAngularRoll;
-    void maxAngularPitch;
-    void maxAngularYaw;
-    redrawStick();
-  });
+  function valueAt(axis, stick) {
+    return (
+      fullStick[axis.index] * shape(stick, currentRates[`${axis.key}_rc_expo`])
+    );
+  }
+
+  let curves = $derived(
+    AXES.map((axis) => {
+      const points = [];
+      for (let i = 0; i <= CURVE_STEPS; i++) {
+        const stick = -1 + (2 * i) / CURVE_STEPS;
+        points.push(
+          `${xFor(stick).toFixed(1)},${yFor(valueAt(axis, stick)).toFixed(1)}`,
+        );
+      }
+      const full = fullStick[axis.index];
+      return {
+        key: axis.key,
+        points: points.join(" "),
+        // Straight line to the same full-stick value: the curve with no expo.
+        linear: { x1: xFor(-1), y1: yFor(-full), x2: xFor(1), y2: yFor(full) },
+      };
+    }),
+  );
+
+  // Hovering the chart reads the curves at that stick position; otherwise
+  // the markers and legend follow the live sticks.
+  let hoverStick = $state(null);
+  let svgEl;
+
+  function onPointerMove(event) {
+    const rect = svgEl.getBoundingClientRect();
+    const vx = ((event.clientX - rect.left) / rect.width) * W;
+    const stick = ((vx - PAD.left) / PLOT_W) * 2 - 1;
+    hoverStick =
+      stick < -1.02 || stick > 1.02 ? null : Math.max(-1, Math.min(stick, 1));
+  }
+
+  let readings = $derived(
+    AXES.map((axis) => {
+      const stick =
+        hoverStick ??
+        Math.max(-1, Math.min((FC.RC_COMMAND[axis.index] ?? 0) / 500, 1));
+      const value = valueAt(axis, stick);
+      return { ...axis, stick, value, x: xFor(stick), y: yFor(value) };
+    }),
+  );
+
+  function formatValue(value, signed = false) {
+    const sign = signed && value > 0 ? "+" : "";
+    return `${sign}${value.toFixed(0)}${activeView.unit}`;
+  }
 </script>
 
 <Section label="rateSetupRatesCurve" summary="rateSetupRatesCurveTip">
   <div class="rate-curve">
-    <canvas bind:this={curveCanvas} width="1000" height="1000"></canvas>
-    <canvas bind:this={stickCanvas} width="1000" height="1000"></canvas>
+    <div class="toolbar">
+      {#if FC.BASE_MODE_CONFIG.hasBaseMode && rateInUse}
+        <div class="view-switch" role="group">
+          {#each ["throw", "rate"] as key (key)}
+            <button
+              class={["view-btn", view === key && "active"]}
+              aria-pressed={view === key}
+              onclick={() => (view = key)}
+            >
+              {$i18n.t(VIEWS[key].label)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <div class="grow"></div>
+      <span class="stick-readout">
+        {$i18n.t(
+          hoverStick === null ? "rateSetupCurveLive" : "rateSetupCurveStick",
+        )}
+        {#if hoverStick !== null}
+          {(hoverStick * 100).toFixed(0)}%
+        {/if}
+      </span>
+    </div>
+
+    <div class="legend">
+      {#each readings as r (r.key)}
+        <div class="legend-item {r.key}">
+          <span class="legend-dot"></span>
+          <span class="legend-name">{$i18n.t(r.label)}</span>
+          <span class="legend-value">{formatValue(r.value, true)}</span>
+          <span class="legend-max">
+            / {formatValue(fullStick[r.index])}
+          </span>
+        </div>
+      {/each}
+    </div>
+
+    <svg
+      bind:this={svgEl}
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={$i18n.t("rateSetupRatesCurve")}
+      onpointermove={onPointerMove}
+      onpointerleave={() => (hoverStick = null)}
+    >
+      {#each Y_TICKS as f (f)}
+        <line
+          class={["grid-line", f === 0 && "zero"]}
+          x1={PAD.left}
+          x2={W - PAD.right}
+          y1={yFor(f * scale)}
+          y2={yFor(f * scale)}
+        />
+        <text
+          class="tick-label"
+          x={PAD.left - 8}
+          y={yFor(f * scale) + 4}
+          text-anchor="end"
+        >
+          {f === 0 ? "0" : formatValue(f * scale, true)}
+        </text>
+      {/each}
+
+      {#each X_TICKS as s (s)}
+        <line
+          class={["grid-line", s === 0 && "zero"]}
+          x1={xFor(s)}
+          x2={xFor(s)}
+          y1={PAD.top}
+          y2={H - PAD.bottom}
+        />
+        <text class="tick-label" x={xFor(s)} y={H - 9} text-anchor="middle">
+          {s === 0 ? "0" : `${s > 0 ? "+" : ""}${s * 100}%`}
+        </text>
+      {/each}
+
+      {#each curves as curve (curve.key)}
+        <line class={["linear", curve.key]} {...curve.linear} />
+      {/each}
+
+      {#each curves as curve (curve.key)}
+        <polyline class={["curve", curve.key]} points={curve.points} />
+      {/each}
+
+      {#if hoverStick !== null}
+        <line
+          class="cursor"
+          x1={xFor(hoverStick)}
+          x2={xFor(hoverStick)}
+          y1={PAD.top}
+          y2={H - PAD.bottom}
+        />
+      {/if}
+
+      {#each readings as r (r.key)}
+        <circle class={["marker", r.key]} cx={r.x} cy={r.y} r="5" />
+      {/each}
+    </svg>
+
+    <div class="footnote">
+      <svg class="dash-sample" viewBox="0 0 24 4" aria-hidden="true">
+        <line x1="0" y1="2" x2="24" y2="2" />
+      </svg>
+      {$i18n.t("rateSetupCurveNoExpo")}
+    </div>
   </div>
 </Section>
 
 <style lang="scss">
   .rate-curve {
-    position: relative;
-    height: 288px;
-    min-width: 200px;
-
-    background-color: var(--color-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 4px 0;
   }
 
-  canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+  }
+
+  .grow {
+    flex-grow: 1;
+  }
+
+  .view-switch {
+    display: flex;
+    gap: 2px;
+  }
+
+  .view-btn {
+    @extend %button;
+    padding: 0 10px;
+    font-size: 0.78rem;
+
+    &.active {
+      color: var(--color-text-inverse, #000);
+      background-color: var(--color-accent, var(--accent));
+    }
+  }
+
+  .stick-readout {
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    padding: 0 6px;
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    align-self: center;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--axis-color);
+  }
+
+  .legend-name {
+    font-weight: 600;
+    color: var(--color-text-soft);
+  }
+
+  .legend-value {
+    min-width: 4.5ch;
+    text-align: right;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend-max {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Axis colours match the table headers and the 3D model's indicators.
+  .roll {
+    --axis-color: #d64545;
+  }
+
+  .pitch {
+    --axis-color: #2f9e44;
+  }
+
+  .yaw {
+    --axis-color: #3b5bdb;
+  }
+
+  :global(html[data-theme="dark"]) .roll {
+    --axis-color: #ff8787;
+  }
+
+  :global(html[data-theme="dark"]) .pitch {
+    --axis-color: #69db7c;
+  }
+
+  :global(html[data-theme="dark"]) .yaw {
+    --axis-color: #748ffc;
+  }
+
+  svg {
+    display: block;
     width: 100%;
-    height: 100%;
+    height: auto;
+    min-width: 0;
+    overflow: visible;
+    touch-action: none;
+  }
+
+  .grid-line {
+    stroke: var(--color-border-soft);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .grid-line.zero {
+    stroke: var(--color-border);
+  }
+
+  .tick-label {
+    fill: var(--color-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .linear {
+    stroke: var(--axis-color);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+    opacity: 0.45;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .curve {
+    fill: none;
+    stroke: var(--axis-color);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .cursor {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .marker {
+    fill: var(--axis-color);
+    stroke: var(--color-surface);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .footnote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px 4px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  .dash-sample {
+    width: 24px;
+    height: 4px;
+    overflow: visible;
+
+    line {
+      stroke: var(--color-text-muted);
+      stroke-width: 1;
+      stroke-dasharray: 4 4;
+    }
   }
 </style>

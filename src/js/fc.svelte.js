@@ -323,9 +323,6 @@ class FlightController {
     this.RC_TUNING = {
       roll_rc_rate:               0,
       roll_rc_expo:               0,
-      roll_srate:                 0,
-      pitch_srate:                0,
-      yaw_srate:                  0,
       yaw_rc_expo:                0,
       yaw_rc_rate:                0,
       pitch_rc_rate:              0,

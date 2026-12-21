@@ -1,149 +1,229 @@
 <script>
   import { i18n } from "@/js/i18n.js";
   import { FC } from "@/js/fc.svelte.js";
+  import { STICK_THROW_MIN, STICK_THROW_MAX } from "@/js/BaseMode.js";
 
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
 
-  let { maxAngularRoll, maxAngularPitch, maxAngularYaw } = $props();
+  let { maxAngularRoll, maxAngularPitch, maxAngularYaw, rateInUse } = $props();
 
-  // Runtime ranges/precision the legacy tab applied via jQuery .attr()
-  // overrides on load (rates.js RATES_DEFAULTS) -- the static HTML
-  // min/max/step were only placeholders.
-  const RC_RATE_MIN = 10;
-  const RC_RATE_MAX = 1000;
-  const RC_RATE_STEP = 5;
-  const SHAPE_MIN = 0;
-  const SHAPE_MAX = 127;
-  const SHAPE_STEP = 1;
+  // Rate is shown as % (1-200 %, 100 % = 500 deg/s at full stick). The one
+  // expo per axis shapes both the RATE curve and the DAMPED/MANUAL throw, so
+  // the throws sit in the same table. The Rate row is hidden when RATE cannot
+  // be flown (see rateInUse in Rates.svelte).
+  const RC_RATE_MIN = 1;
+  const RC_RATE_MAX = 200;
   const EXPO_MIN = 0;
   const EXPO_MAX = 100;
-  const EXPO_STEP = 1;
 
   const AXES = [
-    { key: "roll", label: "axisROLL", maxAngular: () => maxAngularRoll },
-    { key: "pitch", label: "axisPITCH", maxAngular: () => maxAngularPitch },
-    { key: "yaw", label: "axisYAW", maxAngular: () => maxAngularYaw },
+    {
+      key: "roll",
+      label: "axisROLL",
+      index: 0,
+      maxAngular: () => maxAngularRoll,
+    },
+    {
+      key: "pitch",
+      label: "axisPITCH",
+      index: 1,
+      maxAngular: () => maxAngularPitch,
+    },
+    { key: "yaw", label: "axisYAW", index: 2, maxAngular: () => maxAngularYaw },
   ];
+
+  let expoModes = $derived(
+    !FC.BASE_MODE_CONFIG.hasBaseMode
+      ? "rateSetupRateModes"
+      : rateInUse
+        ? "rateSetupExpoModes"
+        : "rateSetupThrowModes",
+  );
 </script>
 
-<Section label="rateSetupRates" summary="rateSetupTuningHelp">
-  <table class="grid">
-    <thead>
-      <tr>
-        <th></th>
-        <th>{$i18n.t("rateSetupRotorflightRate")}</th>
-        <th>{$i18n.t("rateSetupRotorflightShape")}</th>
-        <th>{$i18n.t("rateSetupRotorflightExpo")}</th>
-        <th>{$i18n.t("rateSetupMaxVel")}</th>
-      </tr>
-    </thead>
-    <tbody>
+<Section label="rateSetupStick" summary="rateSetupStickHelp">
+  <div class="grid">
+    <div class="row header">
+      <div></div>
       {#each AXES as axis (axis.key)}
-        <tr>
-          <td class="axis {axis.key}">{$i18n.t(axis.label)}</td>
-          <td>
+        <div class="axis-title {axis.key}">{$i18n.t(axis.label)}</div>
+      {/each}
+    </div>
+
+    {#if FC.BASE_MODE_CONFIG.hasBaseMode}
+      <div class="row">
+        <div class="row-label">
+          {$i18n.t("rateSetupThrow")}
+          <span class="modes">{$i18n.t("rateSetupThrowModes")}</span>
+        </div>
+        {#each AXES as axis (axis.key)}
+          <NumberInput
+            min={STICK_THROW_MIN}
+            max={STICK_THROW_MAX}
+            step={1}
+            bind:value={FC.BASE_MODE_CONFIG.stick_throw[axis.index]}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if rateInUse}
+      <div class="row">
+        <div class="row-label">
+          {$i18n.t("rateSetupRotorflightRate")}
+          <span class="modes">{$i18n.t("rateSetupRateModes")}</span>
+        </div>
+        {#each AXES as axis (axis.key)}
+          <div class="with-unit">
             <NumberInput
               min={RC_RATE_MIN}
               max={RC_RATE_MAX}
-              step={RC_RATE_STEP}
+              step={1}
               bind:value={
-                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
-                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
+                () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 100,
+                (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 100)
               }
             />
-          </td>
-          <td>
-            <NumberInput
-              min={SHAPE_MIN}
-              max={SHAPE_MAX}
-              step={SHAPE_STEP}
-              bind:value={
-                () => FC.RC_TUNING[`${axis.key}_srate`] * 100,
-                (v) => (FC.RC_TUNING[`${axis.key}_srate`] = v / 100)
-              }
-            />
-          </td>
-          <td>
-            <NumberInput
-              min={EXPO_MIN}
-              max={EXPO_MAX}
-              step={EXPO_STEP}
-              bind:value={
-                () => FC.RC_TUNING[`${axis.key}_rc_expo`] * 100,
-                (v) => (FC.RC_TUNING[`${axis.key}_rc_expo`] = v / 100)
-              }
-            />
-          </td>
-          <td class="max-vel">{axis.maxAngular().toFixed(0)}</td>
-        </tr>
+            <span class="derived-value" title={$i18n.t("rateSetupMaxVel")}>
+              {axis.maxAngular().toFixed(0)}°/s
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="row">
+      <div class="row-label">
+        {$i18n.t("rateSetupRotorflightExpo")}
+        <span class="modes">{$i18n.t(expoModes)}</span>
+      </div>
+      {#each AXES as axis (axis.key)}
+        <NumberInput
+          min={EXPO_MIN}
+          max={EXPO_MAX}
+          step={1}
+          bind:value={
+            () => FC.RC_TUNING[`${axis.key}_rc_expo`] * 100,
+            (v) => (FC.RC_TUNING[`${axis.key}_rc_expo`] = v / 100)
+          }
+        />
       {/each}
-    </tbody>
-  </table>
+    </div>
+  </div>
 </Section>
 
 <style lang="scss">
   .grid {
-    width: 100%;
-    border-collapse: collapse;
+    display: grid;
+    grid-template-columns: minmax(min-content, 220px) repeat(
+        3,
+        minmax(60px, 1fr)
+      );
+    align-items: center;
   }
 
-  th {
+  .row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
     padding: 4px;
+  }
+
+  .row + .row {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .header {
+    background-color: var(--color-surface-float, var(--color-surface));
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+  }
+
+  .row-label {
+    display: flex;
+    flex-direction: column;
+    padding-left: 4px;
     font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  .modes {
+    font-weight: 400;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+  }
+
+  // The full-stick rate the Rate % gives, beside its input.
+  .with-unit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .derived-value {
+    white-space: nowrap;
     font-size: 0.8rem;
-    text-align: center;
-
-    color: var(--color-text-soft);
-    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
-  td {
+  .axis-title {
+    text-align: center;
     padding: 4px;
-    text-align: center;
-  }
-
-  .max-vel {
     font-weight: 600;
+    font-size: 0.85rem;
   }
 
-  .axis {
-    font-weight: 600;
-    text-align: left;
-    padding-left: 8px;
-  }
-
-  .axis.roll {
+  .axis-title.roll {
     background-color: hsl(0, 100%, 85%);
   }
 
-  .axis.pitch {
+  .axis-title.pitch {
     background-color: hsl(120, 100%, 85%);
   }
 
-  .axis.yaw {
+  .axis-title.yaw {
     background-color: hsl(240, 100%, 88%);
   }
 
-  :global(html[data-theme="dark"]) .axis.roll {
+  :global(html[data-theme="dark"]) .axis-title.roll {
     background-color: hsl(0, 40%, 30%);
   }
 
-  :global(html[data-theme="dark"]) .axis.pitch {
+  :global(html[data-theme="dark"]) .axis-title.pitch {
     background-color: hsl(120, 25%, 25%);
   }
 
-  :global(html[data-theme="dark"]) .axis.yaw {
+  :global(html[data-theme="dark"]) .axis-title.yaw {
     background-color: hsl(240, 35%, 32%);
   }
 
   // Matches Dynamics.svelte/Rates.svelte's 650px breakpoint so the whole
-  // page goes compact together, even though this table's labels are
-  // already short enough that it doesn't strictly need to change.
+  // page goes compact together.
   @media only screen and (max-width: 650px) {
-    th,
-    td {
+    .grid {
+      grid-template-columns: minmax(70px, 110px) repeat(3, minmax(70px, 1fr));
+    }
+
+    .row {
       padding: 4px 2px;
+    }
+
+    .row-label {
+      padding-left: 2px;
+    }
+
+    .with-unit {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .derived-value {
+      text-align: center;
     }
   }
 </style>

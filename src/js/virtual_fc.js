@@ -168,14 +168,11 @@ function defaultRateSlot() {
   return {
     tuning: {
       roll_rc_rate: 0.5,
-      pitch_rc_rate: 0.5,
-      yaw_rc_rate: 0.7,
+      pitch_rc_rate: 0.4,
+      yaw_rc_rate: 0.3,
       roll_rc_expo: 0.3,
       pitch_rc_expo: 0.3,
       yaw_rc_expo: 0.3,
-      roll_srate: 0.05,
-      pitch_srate: 0.05,
-      yaw_srate: 0.05,
       roll_response_time: 0,
       pitch_response_time: 0,
       yaw_response_time: 0,
@@ -195,7 +192,6 @@ function defaultRateSlot() {
     // MSP2_WING_BASE_MODE_CONFIG's part of the rate profile (throwConfig_t)
     throws: {
       stick_throw: [41, 33, 30],
-      throw_expo: [30, 30, 30],
     },
   };
 }
@@ -277,7 +273,6 @@ function loadRateSlot(index) {
   const slot = clone(rateSlots[index]);
   Object.assign(FC.RC_TUNING, slot.tuning);
   FC.BASE_MODE_CONFIG.stick_throw = slot.throws.stick_throw.slice();
-  FC.BASE_MODE_CONFIG.throw_expo = slot.throws.throw_expo.slice();
   FC.CONFIG.rateProfile = index;
 }
 
@@ -286,7 +281,6 @@ function storeRateSlot() {
     tuning: clone(FC.RC_TUNING),
     throws: {
       stick_throw: FC.BASE_MODE_CONFIG.stick_throw.slice(),
-      throw_expo: FC.BASE_MODE_CONFIG.throw_expo.slice(),
     },
   };
 }
@@ -665,17 +659,16 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
-// MSP2_WING_BASE_MODE_CONFIG: payload version 2, the global base mode
+// MSP2_WING_BASE_MODE_CONFIG: payload version 3, the global base mode
 // setting, throws of the active rate profile, damping of the active PID
 // profile and status flags. There is no base mode logic in virtual mode, so
 // RATE is never flown or selected.
 function encodeBaseModeConfig() {
   const config = FC.BASE_MODE_CONFIG;
   const buffer = [];
-  buffer.push8(2); // payload version
+  buffer.push8(3); // payload version
   buffer.push8(config.rate_default);
   for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
-  for (let i = 0; i < 3; i++) buffer.push8(config.throw_expo[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
   buffer.push8(0);
@@ -716,28 +709,24 @@ export function getVirtualResponse(code, requestData) {
       return undefined;
     case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
       return decodeVirtualReply(code, encodeBaseModeConfig());
-    // Exactly 13 bytes, as msp.c requires. Values are clamped like the FC's
+    // Exactly 10 bytes, as msp.c requires. Values are clamped like the FC's
     // setter, then stored in the globals and the active profiles' slots.
     case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
-      if (requestData?.length !== 13) return undefined;
+      if (requestData?.length !== 10) return undefined;
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
       const config = FC.BASE_MODE_CONFIG;
       config.rate_default = requestData[0] ? 1 : 0;
       config.stick_throw = Array.from(requestData.slice(1, 4), (v) =>
         clamp(v, 10, 100),
       );
-      config.throw_expo = Array.from(requestData.slice(4, 7), (v) =>
-        Math.min(v, 100),
-      );
-      config.gyro_authority = Array.from(requestData.slice(7, 10), (v) =>
+      config.gyro_authority = Array.from(requestData.slice(4, 7), (v) =>
         clamp(v, 5, 100),
       );
-      config.iterm_stick_limit = Array.from(requestData.slice(10, 13), (v) =>
+      config.iterm_stick_limit = Array.from(requestData.slice(7, 10), (v) =>
         Math.min(v, 100),
       );
       rateSlots[FC.CONFIG.rateProfile].throws = {
         stick_throw: config.stick_throw.slice(),
-        throw_expo: config.throw_expo.slice(),
       };
       pidSlots[FC.CONFIG.profile].axis = {
         gyro_authority: config.gyro_authority.slice(),
