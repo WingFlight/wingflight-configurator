@@ -1,4 +1,5 @@
 import { readAttitudeLimits, writeAttitudeLimits } from "@/js/AttitudeLimits.js";
+import { readBaseModeConfig, writeBaseModeConfig } from "@/js/BaseMode.js";
 import { readFbusMuxConfig } from "@/js/FbusMux.js";
 import { readFwSpa, writeFwSpa } from "@/js/FwSpa.js";
 import { readLevelDamping, writeLevelDamping } from "@/js/LevelDamping.js";
@@ -813,6 +814,16 @@ MspHelper.prototype.process_data = function(dataHandler) {
 
             case MSPCodes.MSP2_WING_SET_SRXL2_ESC_CONFIG: {
                 console.log('SRXL2 ESC config saved');
+                break;
+            }
+
+            case MSPCodes.MSP2_WING_BASE_MODE_CONFIG: {
+                readBaseModeConfig(data, FC.BASE_MODE_CONFIG);
+                break;
+            }
+
+            case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
+                console.log('Base mode config saved');
                 break;
             }
 
@@ -2605,6 +2616,11 @@ MspHelper.prototype.crunch = function(code) {
 
         case MSPCodes.MSP2_WING_SET_RX_INPUT_BACKUP_CONFIG: {
             writeRxInputBackupConfig(buffer, FC.RX_INPUT_BACKUP_CONFIG);
+            break;
+        }
+
+        case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
+            writeBaseModeConfig(buffer, FC.BASE_MODE_CONFIG);
             break;
         }
 

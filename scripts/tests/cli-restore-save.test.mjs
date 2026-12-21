@@ -12,7 +12,15 @@ const servoListConstants = source.match(/^const SERVO_LIST_API[^]*?\n\];/m);
 assert.ok(servoListConstants, 'servo list constants');
 const functions = [
     servoListConstants[0],
-    ...['backupPredatesServoList', 'adaptBackupForServoList', 'endsWithSave', 'replayBackup'].map((name) => {
+    ...[
+        'backupApiVersion',
+        'backupApiPredates',
+        'backupPredatesServoList',
+        'backupPredatesDampedBaseMode',
+        'adaptBackupForServoList',
+        'endsWithSave',
+        'replayBackup',
+    ].map((name) => {
         const match = source.match(new RegExp(`^(?:export )?(?:async )?function ${name}\\([^]*?\\n}`, 'm'));
         assert.ok(match, name);
         return match[0].replace('export ', '');
@@ -41,7 +49,7 @@ function setup({ erroringLines = [] } = {}) {
         CONFIGURATOR: { cliEngineValid: true },
         waitForIdle: async () => {},
         logged: [],
-        i18n: { getMessage: (key, args) => `${key}:${args}` },
+        i18n: { getMessage: (key, args) => (args === undefined ? key : `${key}:${args}`) },
     };
     context.GUI = { log: (message) => context.logged.push(message) };
     let batchError = false;
@@ -88,20 +96,38 @@ function withLines(apiVersion, lines) {
         .replace('defaults nosave', ['defaults nosave', ...lines].join('\r\n'));
 }
 
-test('a backup from before MSP API 22.16 is replayed without its bus servo lines', async () => {
+test('a backup from before MSP API 22.16 has its bus servo lines left out when replayed explicitly', async () => {
     const { context, sent } = setup();
     const backup = withLines('22.15', ['servo 1 1500 1000 2000', 'servo 9 1500 1000 2000', 'set bus_servo_clone_pwm = ON']);
-    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
     assert.ok(sent.includes('servo 1 1500 1000 2000'));
     assert.ok(!sent.includes('servo 9 1500 1000 2000'));
     assert.ok(!sent.includes('set bus_servo_clone_pwm = ON'));
     assert.deepEqual(context.logged, ['backupOldBusServosSkipped:2']);
 });
 
-test('a backup from MSP API 22.16 on is replayed as it is', async () => {
+test('a backup from MSP API 22.16 on keeps its bus servo lines', async () => {
     const { context, sent } = setup();
     const backup = withLines('22.16', ['servo 9 1500 1000 2000']);
-    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
     assert.ok(sent.includes('servo 9 1500 1000 2000'));
+    assert.deepEqual(context.logged, []);
+});
+
+test('a backup from before MSP API 22.17 is refused unless explicitly allowed', async () => {
+    const { context, sent } = setup();
+    const backup = withLines('22.16', ['set some_renamed_setting = 5']);
+    assert.equal(context.backupPredatesDampedBaseMode(backup), true);
+    assert.equal(context.backupPredatesDampedBaseMode(withLines('22.17', [])), false);
+    assert.equal(context.backupPredatesDampedBaseMode(capture), false);
+
+    assert.equal(await context.replayBackup(context.cliEngine, backup), false);
+    assert.deepEqual(sent, []);
+    assert.deepEqual(context.logged, ['backupPreDampedBaseModeRefused']);
+
+    context.logged.length = 0;
+    assert.equal(await context.replayBackup(context.cliEngine, backup, { allowPreDampedBaseMode: true }), true);
+    assert.ok(sent.includes('set some_renamed_setting = 5'));
+    assert.ok(sent.includes('save'));
     assert.deepEqual(context.logged, []);
 });

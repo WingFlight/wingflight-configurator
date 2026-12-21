@@ -3,6 +3,7 @@
   import { onMount, onDestroy } from "svelte";
 
   import { FC } from "@/js/fc.svelte.js";
+  import { baseModeWriteRefused } from "@/js/BaseMode.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
@@ -19,6 +20,7 @@
   import LevelingSettings from "./LevelingSettings.svelte";
   import TrainerSettings from "./TrainerSettings.svelte";
   import MasterGains from "./MasterGains.svelte";
+  import AxisFeel from "./AxisFeel.svelte";
 
   let loading = $state(true);
   let initialState = $state(null);
@@ -33,7 +35,14 @@
   let copyDestination = $state(0);
 
   function snapshotState() {
-    return $state.snapshot({ PIDS: FC.PIDS, PID_PROFILE: FC.PID_PROFILE });
+    return $state.snapshot({
+      PIDS: FC.PIDS,
+      PID_PROFILE: FC.PID_PROFILE,
+      BASE_MODE_CONFIG: {
+        gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority,
+        iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit,
+      },
+    });
   }
 
   let changes = $derived.by(() => {
@@ -45,6 +54,9 @@
   });
 
   let dirty = $derived(changes.length > 0);
+  let baseModeDirty = $derived(
+    changes.some((change) => change.path[0] === "BASE_MODE_CONFIG"),
+  );
   let showToolbar = $derived(!loading && dirty);
 
   let pidWarning = $derived.by(() => {
@@ -103,6 +115,7 @@
     await MSP.promise(MSPCodes.MSP_FEATURE_CONFIG);
     await MSP.promise(MSPCodes.MSP_PID_TUNING);
     await MSP.promise(MSPCodes.MSP_PID_PROFILE);
+    await MSP.promise(MSPCodes.MSP2_WING_BASE_MODE_CONFIG);
     await MSP.promise(MSPCodes.MSP_BOXIDS);
     await MSP.promise(MSPCodes.MSP_BOXNAMES);
     await MSP.promise(MSPCodes.MSP_MODE_RANGES);
@@ -202,6 +215,18 @@
   }
 
   export async function onSave() {
+    // The firmware refuses the base mode write while armed, so keep it ahead
+    // of the other writes and stop before EEPROM_WRITE if it is refused.
+    if (FC.BASE_MODE_CONFIG.hasBaseMode && baseModeDirty) {
+      const response = await MSP.promise(
+        MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
+      );
+      if (baseModeWriteRefused(response)) {
+        GUI.log($i18n.t("baseModeSaveRefused"));
+        return;
+      }
+    }
     await MSP.promise(
       MSPCodes.MSP_SET_PID_TUNING,
       mspHelper.crunch(MSPCodes.MSP_SET_PID_TUNING),
@@ -219,6 +244,14 @@
   export async function onRevert() {
     FC.PIDS.forEach((axis, i) => Object.assign(axis, initialState.PIDS[i]));
     Object.assign(FC.PID_PROFILE, initialState.PID_PROFILE);
+    if (FC.BASE_MODE_CONFIG.hasBaseMode) {
+      FC.BASE_MODE_CONFIG.gyro_authority = [
+        ...initialState.BASE_MODE_CONFIG.gyro_authority,
+      ];
+      FC.BASE_MODE_CONFIG.iterm_stick_limit = [
+        ...initialState.BASE_MODE_CONFIG.iterm_stick_limit,
+      ];
+    }
   }
 
   export function isDirty() {
@@ -274,6 +307,9 @@
         <EffectivePidGains saved={initialState} />
         <PidGains />
         <MasterGains />
+        {#if FC.BASE_MODE_CONFIG.hasBaseMode}
+          <AxisFeel />
+        {/if}
       {/if}
       {#if configuredModes.has("TRAINER")}
         <TrainerSettings />

@@ -156,35 +156,47 @@ function defaultPidSlot() {
       axisLimitsRaw: [0, 0, 0, 0],
       axisLimitsInitial: [55, 55, 20, 20],
     },
+    // MSP2_WING_BASE_MODE_CONFIG's part of the PID profile (pidAxisConfig_t)
+    axis: {
+      gyro_authority: [40, 40, 40],
+      iterm_stick_limit: [0, 0, 0],
+    },
   };
 }
 
 function defaultRateSlot() {
   return {
-    roll_rc_rate: 0.5,
-    pitch_rc_rate: 0.5,
-    yaw_rc_rate: 0.7,
-    roll_rc_expo: 0.3,
-    pitch_rc_expo: 0.3,
-    yaw_rc_expo: 0.3,
-    roll_srate: 0.05,
-    pitch_srate: 0.05,
-    yaw_srate: 0.05,
-    roll_response_time: 0,
-    pitch_response_time: 0,
-    yaw_response_time: 0,
-    roll_accel_limit: 0,
-    pitch_accel_limit: 0,
-    yaw_accel_limit: 0,
-    roll_setpoint_boost_gain: 0,
-    pitch_setpoint_boost_gain: 0,
-    yaw_setpoint_boost_gain: 0,
-    roll_setpoint_boost_cutoff: 15,
-    pitch_setpoint_boost_cutoff: 15,
-    yaw_setpoint_boost_cutoff: 90,
-    yaw_dynamic_ceiling_gain: 0,
-    yaw_dynamic_deadband_gain: 10,
-    yaw_dynamic_deadband_filter: 60,
+    tuning: {
+      roll_rc_rate: 0.5,
+      pitch_rc_rate: 0.5,
+      yaw_rc_rate: 0.7,
+      roll_rc_expo: 0.3,
+      pitch_rc_expo: 0.3,
+      yaw_rc_expo: 0.3,
+      roll_srate: 0.05,
+      pitch_srate: 0.05,
+      yaw_srate: 0.05,
+      roll_response_time: 0,
+      pitch_response_time: 0,
+      yaw_response_time: 0,
+      roll_accel_limit: 0,
+      pitch_accel_limit: 0,
+      yaw_accel_limit: 0,
+      roll_setpoint_boost_gain: 0,
+      pitch_setpoint_boost_gain: 0,
+      yaw_setpoint_boost_gain: 0,
+      roll_setpoint_boost_cutoff: 15,
+      pitch_setpoint_boost_cutoff: 15,
+      yaw_setpoint_boost_cutoff: 90,
+      yaw_dynamic_ceiling_gain: 0,
+      yaw_dynamic_deadband_gain: 10,
+      yaw_dynamic_deadband_filter: 60,
+    },
+    // MSP2_WING_BASE_MODE_CONFIG's part of the rate profile (throwConfig_t)
+    throws: {
+      stick_throw: [41, 33, 30],
+      throw_expo: [30, 30, 30],
+    },
   };
 }
 
@@ -245,6 +257,8 @@ function loadPidSlot(index) {
   copyPids(FC.PIDS, slot.pids);
   copyPids(FC.PIDS_ACTIVE, slot.pids);
   Object.assign(FC.PID_PROFILE, slot.profile);
+  FC.BASE_MODE_CONFIG.gyro_authority = slot.axis.gyro_authority.slice();
+  FC.BASE_MODE_CONFIG.iterm_stick_limit = slot.axis.iterm_stick_limit.slice();
   FC.CONFIG.profile = index;
 }
 
@@ -252,16 +266,29 @@ function storePidSlot() {
   pidSlots[FC.CONFIG.profile] = {
     pids: FC.PIDS.map((axis) => axis.slice(0, 5)),
     profile: clone(FC.PID_PROFILE),
+    axis: {
+      gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority.slice(),
+      iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit.slice(),
+    },
   };
 }
 
 function loadRateSlot(index) {
-  Object.assign(FC.RC_TUNING, clone(rateSlots[index]));
+  const slot = clone(rateSlots[index]);
+  Object.assign(FC.RC_TUNING, slot.tuning);
+  FC.BASE_MODE_CONFIG.stick_throw = slot.throws.stick_throw.slice();
+  FC.BASE_MODE_CONFIG.throw_expo = slot.throws.throw_expo.slice();
   FC.CONFIG.rateProfile = index;
 }
 
 function storeRateSlot() {
-  rateSlots[FC.CONFIG.rateProfile] = clone(FC.RC_TUNING);
+  rateSlots[FC.CONFIG.rateProfile] = {
+    tuning: clone(FC.RC_TUNING),
+    throws: {
+      stick_throw: FC.BASE_MODE_CONFIG.stick_throw.slice(),
+      throw_expo: FC.BASE_MODE_CONFIG.throw_expo.slice(),
+    },
+  };
 }
 
 function loadTvSlot(index) {
@@ -649,6 +676,31 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
+// MSP2_WING_BASE_MODE_CONFIG: payload version 1, the global base mode/flap
+// settings, throws of the active rate profile, damping of the active PID
+// profile, status flags and flap position. There is no base mode logic in
+// virtual mode, so RATE is never flown or selected; a flap channel set to an
+// RC channel counts as known, with the flap at its retracted position.
+function encodeBaseModeConfig() {
+  const config = FC.BASE_MODE_CONFIG;
+  const flapChannelKnown =
+    config.flap_channel >= 1 && config.flap_channel <= 24;
+  const status = flapChannelKnown ? 1 << 4 : 0;
+  const buffer = [];
+  buffer.push8(1); // payload version
+  buffer.push8(config.rate_default);
+  buffer.push8(config.flap_channel);
+  buffer.push8(config.flap_retracted);
+  buffer.push8(config.flap_threshold);
+  for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
+  for (let i = 0; i < 3; i++) buffer.push8(config.throw_expo[i]);
+  for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
+  for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
+  buffer.push8(status);
+  buffer.push8(flapChannelKnown ? config.flap_retracted : 0);
+  return Uint8Array.from(buffer);
+}
+
 // Runs a virtual reply through the real decoder, so FC is updated exactly as it would
 // be by hardware (and a payload that drifts from the wire format shows up here).
 function decodeVirtualReply(code, payload) {
@@ -681,6 +733,41 @@ export function getVirtualResponse(code, requestData) {
           requestData[3] >= 2 && requestData[3] <= 32 ? requestData[3] : 0;
       }
       return undefined;
+    case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
+      return decodeVirtualReply(code, encodeBaseModeConfig());
+    // Exactly 16 bytes, as msp.c requires. Values are clamped like the FC's
+    // setter, then stored in the globals and the active profiles' slots.
+    case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
+      if (requestData?.length !== 16) return undefined;
+      const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+      const config = FC.BASE_MODE_CONFIG;
+      const int8 = (value) => (value << 24) >> 24;
+      config.rate_default = requestData[0] ? 1 : 0;
+      config.flap_channel = requestData[1];
+      config.flap_retracted = clamp(int8(requestData[2]), -100, 100);
+      config.flap_threshold = clamp(requestData[3], 1, 100);
+      config.stick_throw = Array.from(requestData.slice(4, 7), (v) =>
+        clamp(v, 10, 100),
+      );
+      config.throw_expo = Array.from(requestData.slice(7, 10), (v) =>
+        Math.min(v, 100),
+      );
+      config.gyro_authority = Array.from(requestData.slice(10, 13), (v) =>
+        clamp(v, 5, 100),
+      );
+      config.iterm_stick_limit = Array.from(requestData.slice(13, 16), (v) =>
+        Math.min(v, 100),
+      );
+      rateSlots[FC.CONFIG.rateProfile].throws = {
+        stick_throw: config.stick_throw.slice(),
+        throw_expo: config.throw_expo.slice(),
+      };
+      pidSlots[FC.CONFIG.profile].axis = {
+        gyro_authority: config.gyro_authority.slice(),
+        iterm_stick_limit: config.iterm_stick_limit.slice(),
+      };
+      return undefined;
+    }
     case MSPCodes.MSP_SELECT_SETTING: {
       const index = requestData[0];
       if (index & RATE_PROFILE_MASK) {
@@ -1152,9 +1239,9 @@ export function applyVirtualConfig() {
     "GOVERNOR",
     "MANUAL",
     "AUTO TRIM",
-    "TRADITIONAL",
+    "RATE",
   ];
-  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 65];
+  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

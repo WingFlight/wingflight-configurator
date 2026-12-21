@@ -261,6 +261,9 @@ export const MSPCodes = {
     // Servo names. 0x5F38-0x5F39 are taken on an open firmware branch.
     MSP2_WING_SERVO_NAMES:            0x5F3A,
     MSP2_WING_SET_SERVO_NAME:         0x5F3B,
+    // Base modes, throws and per-axis damping. 0x5F3C-0x5F3D are taken.
+    MSP2_WING_BASE_MODE_CONFIG:       0x5F3E,
+    MSP2_WING_SET_BASE_MODE_CONFIG:   0x5F3F,
 
     // MSPv2 Betaflight specific
     MSP2_BETAFLIGHT_BIND:               0x3000,

@@ -1,7 +1,13 @@
 import * as clipboard from "@/js/clipboard.js";
 import * as filesystem from '@/js/filesystem.js';
 import CliEngine from '@/js/cli_engine.js';
-import { BACKUP_TYPES, runBackupCommand, saveBackupToFile, replayBackup } from '@/js/cli_backup.js';
+import {
+    BACKUP_TYPES,
+    runBackupCommand,
+    saveBackupToFile,
+    replayBackup,
+    backupPredatesDampedBaseMode,
+} from '@/js/cli_backup.js';
 
 const tab = {
     tabName: 'cli',
@@ -117,8 +123,12 @@ tab.initialize = function (callback) {
                 // CLI can refuse the first attempt at -- see replayBackup()
                 // for why. Loading a backup this way is exactly what that
                 // helper is for, same as the Firmware Flasher wizard's
-                // automatic restore.
-                replayBackup(self.cliEngine, commands);
+                // automatic restore. A backup from before the DAMPED base
+                // mode was previewed with its warning, so this is the user
+                // explicitly going ahead with it.
+                replayBackup(self.cliEngine, commands, {
+                    allowPreDampedBaseMode: true,
+                });
                 self.GUI.snippetPreviewWindow.close();
             }
 
@@ -152,6 +162,12 @@ tab.initialize = function (callback) {
                     }
                 }).join('\n');
                 previewArea.val(parsedLines);
+                const reSetupWarning = $('#cliBackupReSetupWarning');
+                if (backupPredatesDampedBaseMode(result)) {
+                    reSetupWarning.html(i18n.getMessage('backupPreDampedBaseModeWarning')).show();
+                } else {
+                    reSetupWarning.hide();
+                }
                 self.GUI.snippetPreviewWindow.open();
             }
 

@@ -15,11 +15,13 @@ export const API_VERSION_22_13 = "22.13.0";
 export const API_VERSION_22_14 = "22.14.0";
 export const API_VERSION_22_15 = "22.15.0";
 export const API_VERSION_22_16 = "22.16.0";
+export const API_VERSION_22_17 = "22.17.0";
 
-// 22.16 made PWM and bus servos one list of 24 servos and renumbered the
-// servo messages, so older firmware is not supported.
-export const API_VERSION_WGFL_MIN = API_VERSION_22_16;
-export const API_VERSION_WGFL_MAX = API_VERSION_22_16;
+// 22.17 changed the base mode, retired TRADITIONAL for RATE (box 66) and made
+// the F gain a 0-200% feedforward match (plus the base mode config messages);
+// 22.16 firmware would be misread, so older firmware is not supported.
+export const API_VERSION_WGFL_MIN = API_VERSION_22_17;
+export const API_VERSION_WGFL_MAX = API_VERSION_22_17;
 
 export const FW_VERSION_WGFL_MIN = "4.3.0-0";
 export const FW_VERSION_WGFL_MAX = "4.6.99";

@@ -1,3 +1,4 @@
+import { createBaseModeConfig } from "./BaseMode.js";
 import { Features } from "./features.svelte.js";
 import {
   RX_INPUT_BACKUP_COUNT,
@@ -13,6 +14,7 @@ class FlightController {
   ARMING_CONFIG = $state();
   AUX_CONFIG = $state();
   AUX_CONFIG_IDS = $state();
+  BASE_MODE_CONFIG = $state();
   BATTERY_CONFIG = $state();
   BATTERY_STATE = $state();
   BEEPER_CONFIG = $state();
@@ -293,6 +295,9 @@ class FlightController {
     };
     // MSP2_WING_SERIAL_STATUS, null until read or on firmware without it
     this.SERIAL_STATUS = null;
+    // MSP2_WING_BASE_MODE_CONFIG: base mode/flap interlock, throws of the
+    // current rate profile and per-axis damping of the current PID profile.
+    this.BASE_MODE_CONFIG = createBaseModeConfig();
     this.FBUS_MASTER_CONFIG = {
       forwardedSensors:            [],
       // Port wiring; null until read, and on firmware that doesn't send it
