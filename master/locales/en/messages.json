@@ -174,16 +174,16 @@
         "message": "Change your radio before you fly"
     },
     "radioTrimUpgradeIntro": {
-        "message": "This backup was made for firmware that had its own servo trim, so your radio is probably set up with its trims taken off the main mix and sent to the flight controller on extra mixer lines. That trim no longer exists. The radio's own trims now move the surfaces directly, as on a model without a stabilizer. Until you change the radio, your trims will do nothing."
+        "message": "Up to snapshot 0.0.46 the flight controller had its own servo trim, so your radio is probably set up with Trim off in the aileron, elevator and rudder mixes and a TRIM mix sending the trim buttons to a spare channel. That trim no longer exists: the radio's own trims on the main mix now move the surfaces. Until you change the radio, the trim buttons do nothing. Do these steps in order:"
     },
     "radioTrimUpgradeStep1": {
-        "message": "<b>Delete the trim mixes.</b> On the radio, remove the mixer lines (and any channels) you added to send the aileron, elevator and rudder trims to the flight controller. The Servo Trim adjustments they drove have been removed from the firmware."
+        "message": "<b>Delete the TRIM mix.</b> Remove the free mix (and any other mix lines) that sent the trim buttons to the spare channel. The Servo Trim adjustments it drove have been removed."
     },
     "radioTrimUpgradeStep2": {
-        "message": "<b>Turn the trims back on in the main mix.</b> On the aileron, elevator and rudder mixer lines, switch the trim back on (EdgeTX: the mixer line's <i>Trim</i> option; Ethos: the mix's <i>Trim</i> setting). If you turned the trims off another way, for example in the flight modes, undo that too."
+        "message": "<b>Set every trim to zero.</b> The trim values kept moving while Trim was off in the mixes, and would move the surfaces as soon as Trim is back on. Your old servo trims were moved into the servo centres by this restore, so start from zero."
     },
     "radioTrimUpgradeStep3": {
-        "message": "<b>Centre the trims.</b> Set every trim to zero. Servo trims saved by the old firmware were moved into the servo centres when the backup was restored, so the surfaces already start where you had them trimmed."
+        "message": "<b>Turn Trim back on in the main mixes.</b> In the Ailerons, Elevator and Rudder mixes, switch Trim on again (Ethos: the mix's <i>Trim</i> setting; EdgeTX: the mixer line's <i>Trim</i> option). If you turned the trims off anywhere else, for example in the flight modes, undo that too."
     },
     "radioTrimUpgradeStep4": {
         "message": "<b>Check on the bench.</b> In DAMPED or MANUAL, each trim click must now move its surface the right way. Trim the model in flight with the radio trims. If you fly RATE, also set up TRIM CAPTURE on the Modes tab."
