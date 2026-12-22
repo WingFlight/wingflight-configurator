@@ -217,6 +217,13 @@
     },
     {
       "type": "branch",
+      "name": "feature-4d-port",
+      "path": "./feature-4d-port/",
+      "branch": "feature/4d-port",
+      "date": "2026-12-22T12:33:00Z"
+    },
+    {
+      "type": "branch",
       "name": "feature-expert-basic",
       "path": "./feature-expert-basic/",
       "branch": "feature/expert-basic",
