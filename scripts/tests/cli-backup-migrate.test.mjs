@@ -138,3 +138,117 @@ test('a removed rate_default line is stripped from any backup', () => {
     assert.ok(lines.includes('set roll_expo = 30'));
     assert.ok(result.notes.some((note) => note.includes('rate_default')));
 });
+
+// A diff of a 4D model flown in rate mode: F 65 at 500/400/300 deg/s.
+const BODY_4D = [
+    'aux 0 0 2 900 1500 0 0',
+    'aux 1 59 1 900 1250 0 0',
+    'aux 4 63 0 900 2100 0 0',
+    'set throttle_mode = BIDIRECTIONAL',
+    'set reverse_surface_gain = 100',
+    'set reverse_coupled_axes = 4',
+    'profile 0',
+    'set roll_f_gain = 65',
+    'set pitch_f_gain = 65',
+    'set yaw_f_gain = 65',
+    'set p_setpoint_weight = 100,100,100',
+    'rateprofile 0',
+    'set roll_rc_rate = 100',
+    'set pitch_rc_rate = 80',
+    'set yaw_rc_rate = 60',
+];
+
+test('a 4D backup gets an always-on RATE mode and per-axis gyro reversal', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup(BODY_4D));
+    const lines = outputLines(result);
+
+    assert.equal(result.bidirectional, true);
+    assert.equal(result.rateAdded, true);
+    assert.deepEqual(result.dropped, []);
+    // the first free slot, with the other modes and before the profiles
+    assert.equal(lines.filter((line) => line.startsWith('aux 2 ')).length, 1);
+    assert.ok(lines.includes('aux 2 66 0 875 2125 0 0'));
+    assert.ok(lines.indexOf('aux 2 66 0 875 2125 0 0') < lines.indexOf('profile 0'));
+    assert.ok(lines.includes('aux 4 63 0 875 2125 0 0'));
+    assert.ok(lines.includes('aux 1 59 1 900 1250 0 0'));
+    assert.ok(lines.includes('set reverse_yaw_gyro = THRUST'));
+    assert.ok(!lines.some((line) => /reverse_(roll|pitch)_gyro|coupled|surface_gain|p_setpoint/.test(line)));
+    assert.ok(lines.includes('set throttle_mode = BIDIRECTIONAL'));
+    assert.ok(lines.includes('set throw = 81,65,49'));
+});
+
+test('4D throws follow the F gain of the active profile, 30% at least', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        'set throttle_mode = BIDIRECTIONAL',
+        'profile 0',
+        'set roll_f_gain = 65',
+        'profile 1',
+        'set roll_f_gain = 18',
+        'set pitch_f_gain = 50',
+        'set yaw_f_gain = 0',
+        '# restore original profile selection',
+        'profile 1',
+        'rateprofile 0',
+        'set roll_rc_rate = 144',
+        'set pitch_rc_rate = 100',
+        'set yaw_rc_rate = 100',
+    ]));
+    const lines = outputLines(result);
+    assert.ok(lines.includes('set throw = 32,63,30') || lines.includes('set throw = 32,62,30'));
+    assert.ok(lines.includes('set roll_f_gain = 101'));
+    assert.ok(lines.includes('set yaw_f_gain = 0'));
+    // no mode lines at all: RATE still comes before the profiles
+    assert.ok(lines.indexOf('aux 0 66 0 875 2125 0 0') >= 0);
+    assert.ok(lines.indexOf('aux 0 66 0 875 2125 0 0') < lines.indexOf('profile 0'));
+});
+
+test('a 4D dump reuses an empty mode slot, and an assigned RATE is kept', () => {
+    const dump = migrateBackupForDampedBaseMode(oldBackup([
+        'aux 0 0 0 1700 2100 0 0',
+        'aux 1 0 0 900 900 0 0',
+        'aux 2 0 0 900 900 0 0',
+        'set throttle_mode = BIDIRECTIONAL',
+    ], { title: '# dump all' }));
+    const aux = outputLines(dump).filter((line) => line.startsWith('aux '));
+    assert.deepEqual(aux, [
+        'aux 0 0 0 1700 2100 0 0',
+        'aux 1 66 0 875 2125 0 0',
+        'aux 2 0 0 900 900 0 0',
+    ]);
+
+    const assigned = migrateBackupForDampedBaseMode(oldBackup([
+        'aux 0 66 3 1700 2100 0 0',
+        'set throttle_mode = BIDIRECTIONAL',
+    ]));
+    assert.equal(assigned.rateAdded, false);
+    assert.equal(outputLines(assigned).filter((line) => line.startsWith('aux ')).length, 1);
+});
+
+test('removed 4D settings that had an effect are reported', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        'set throttle_mode = BIDIRECTIONAL',
+        'set reverse_surface_gain = 140',
+        'set reverse_coupled_axes = 3',
+        'set reverse_roll_gyro = MOTION',
+        'profile 0',
+        'set p_setpoint_weight = 100,80,100',
+    ]));
+    assert.deepEqual(result.dropped, ['reverse_surface_gain = 140', 'p_setpoint_weight = 100,80,100']);
+    const lines = outputLines(result);
+    // a per-axis setting in the backup wins over the coupled mask
+    assert.ok(lines.includes('set reverse_roll_gyro = MOTION'));
+    assert.ok(!lines.includes('set reverse_roll_gyro = THRUST'));
+    assert.ok(lines.includes('set reverse_pitch_gyro = THRUST'));
+});
+
+test('normal throttle gets no RATE mode and the default throws', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        ...BODY_4D.filter((line) => !line.includes('throttle_mode')),
+        'set throttle_mode = NORMAL',
+    ].map((line) => line.replace('_f_gain = 65', '_f_gain = 30'))));
+    const lines = outputLines(result);
+    assert.equal(result.bidirectional, false);
+    assert.ok(!lines.some((line) => line.startsWith('aux') && line.includes(' 66 ')));
+    assert.ok(lines.includes('aux 4 63 0 900 2100 0 0'));
+    assert.ok(lines.includes('set throw = 81,65,49'));
+});

@@ -16,6 +16,15 @@
 //    and end stops, since saved trims no longer exist;
 //  - removed Shape/servo-trim adjustments and removed settings are dropped.
 //
+// A bidirectional (4D) setup was flown in rate mode with the MANUAL travel its own F
+// gain gave, so on top of that:
+//
+//  - RATE is put on a mode slot that is always on: in DAMPED nothing would hold the
+//    attitude while the thrust is reversed;
+//  - throws come from the active PID profile's F gain instead of the default one;
+//  - an always-on THRUST VECTOR range is widened so 125 % endpoints stay inside it;
+//  - `reverse_coupled_axes` becomes the per-axis `reverse_*_gyro = THRUST`.
+//
 // The shape of the stick curve and the fact that old profiles combine
 // freely mean the result is a best fit: the user still has to double-check
 // the model before flying.
@@ -38,6 +47,18 @@ const OLD_F_GAIN_MIN = 50;
 const OLD_F_TERM_SCALE = 0.000025;
 const OLD_MANUAL_MIN_THROW = 0.3;
 const NEW_DEFAULT_GYRO_AUTHORITY = 40;
+
+const RATE_BOX_ID = 66;
+const THRUST_VECTOR_BOX_ID = 63;
+const MODE_SLOT_COUNT = 20; // MAX_MODE_ACTIVATION_CONDITION_COUNT
+// The widest range the firmware stores. A range's end is exclusive.
+const ALWAYS_ON_RANGE = ["875", "2125"];
+
+// Settings of 4D test builds that no longer exist, with the value that did nothing.
+const REMOVED_4D_SETTINGS = new Map([
+  ["reverse_surface_gain", /^100$/],
+  ["p_setpoint_weight", /^100(\s*,\s*100)*$/],
+]);
 
 const DEFAULT_SERVO = {
   mid: 1500,
@@ -120,8 +141,8 @@ function oldFullStickThrow(rcRate, fGain) {
   );
 }
 
-function translateThrow(rcRate) {
-  const oldThrow = oldFullStickThrow(rcRate, OLD_DEFAULT_F_GAIN[0]);
+function translateThrow(rcRate, fGain = OLD_DEFAULT_F_GAIN[0]) {
+  const oldThrow = oldFullStickThrow(rcRate, fGain);
   return Math.round(clamp(oldThrow, 0.1, 1) * 100);
 }
 
@@ -163,10 +184,70 @@ function formatServoLine(index, servo) {
   return `servo ${index} ${servo.mid} ${servo.min} ${servo.max} ${servo.rneg} ${servo.rpos} ${servo.speed} ${servo.flags}`;
 }
 
+function isEmptyModeSlot(tokens) {
+  return (
+    tokens[2] === "0" &&
+    parseIntValue(tokens[4], 0) >= parseIntValue(tokens[5], 0) &&
+    parseIntValue(tokens[7], 0) === 0
+  );
+}
+
+// Puts RATE on a slot that is on over the whole channel, and widens a THRUST VECTOR
+// range meant to be always on. Changes `records`; returns whether RATE was added.
+function translate4dModes(records) {
+  const aux = records.filter((record) => record.type === "aux");
+  for (const record of aux) {
+    const tokens = record.tokens;
+    if (
+      tokens[2] === String(THRUST_VECTOR_BOX_ID) &&
+      parseIntValue(tokens[4], 1500) <= 900 &&
+      parseIntValue(tokens[5], 1500) >= 2100
+    ) {
+      [tokens[4], tokens[5]] = ALWAYS_ON_RANGE;
+      record.raw = tokens.join(" ");
+    }
+  }
+
+  if (aux.some((record) => record.tokens[2] === String(RATE_BOX_ID))) {
+    return false;
+  }
+  // A dump lists every slot, a diff only the ones in use.
+  const bySlot = new Map(
+    aux.map((record) => [parseIntValue(record.tokens[1], -1), record]),
+  );
+  for (let slot = 0; slot < MODE_SLOT_COUNT; slot++) {
+    const existing = bySlot.get(slot);
+    if (existing && !isEmptyModeSlot(existing.tokens)) {
+      continue;
+    }
+    const raw = `aux ${slot} ${RATE_BOX_ID} 0 ${ALWAYS_ON_RANGE.join(" ")} 0 0`;
+    const record = { raw, trimmed: raw, type: "aux", tokens: raw.split(" ") };
+    if (existing) {
+      records[records.indexOf(existing)] = record;
+      return true;
+    }
+    // after the last mode line, else before the first profile (or the save)
+    let at = aux.length > 0 ? records.indexOf(aux.at(-1)) + 1 : -1;
+    if (at < 0) {
+      at = records.findIndex(
+        (r) =>
+          r.type === "profile" ||
+          r.type === "rateprofile" ||
+          /^(save|batch\s+end)\b/i.test(r.trimmed),
+      );
+    }
+    records.splice(at < 0 ? records.length : at, 0, record);
+    return true;
+  }
+  return false;
+}
+
 /**
  * Translates a pre-22.17 CLI backup to the current settings. Returns the
  * (possibly unchanged) text, whether it was an old backup, and any notes
- * about lines/values that were dropped or approximated.
+ * about lines/values that were dropped or approximated. For a bidirectional (4D)
+ * setup `bidirectional` is true, `rateAdded` tells whether an always-on RATE mode
+ * was added and `dropped` lists removed settings that had an effect.
  */
 export function migrateBackupForDampedBaseMode(text) {
   const predates = backupPredatesDampedBaseMode(text);
@@ -195,6 +276,8 @@ export function migrateBackupForDampedBaseMode(text) {
   let currentRateProfile = 0;
   let pendingProfileRestore = false;
   let pendingRateRestore = false;
+  let restoredProfile = null;
+  let lastProfile = 0;
   let restoredRateProfile = null;
   let lastRateProfile = 0;
   let hasProfileHeader = false;
@@ -225,8 +308,10 @@ export function migrateBackupForDampedBaseMode(text) {
     if ((match = /^profile\s+(\d+)\b/i.exec(trimmed))) {
       record.type = "profile";
       record.index = Number(match[1]);
+      lastProfile = record.index;
       if (pendingProfileRestore) {
         record.restore = true;
+        restoredProfile = record.index;
         pendingProfileRestore = false;
         currentProfile = record.index;
       } else {
@@ -311,8 +396,22 @@ export function migrateBackupForDampedBaseMode(text) {
     PROFILE_COUNT - 1,
   );
 
+  const settings = new Map(
+    records.filter((r) => r.type === "set").map((r) => [r.name, r.value]),
+  );
+  const bidirectional =
+    predates && /^BIDIRECTIONAL$/i.test(settings.get("throttle_mode") ?? "");
+  const rateAdded = bidirectional && translate4dModes(records);
+  const dropped = [];
+
+  const activeProfile = clamp(restoredProfile ?? lastProfile, 0, PROFILE_COUNT - 1);
   const throws = rateProfiles.map((profile) =>
-    profile.rcRate.map((rcRate) => translateThrow(rcRate)),
+    profile.rcRate.map((rcRate, axis) =>
+      translateThrow(
+        rcRate,
+        bidirectional ? pidProfiles[activeProfile].fGain[axis] : undefined,
+      ),
+    ),
   );
   const expos = rateProfiles.map((profile) =>
     profile.expo.map((expo, axis) =>
@@ -400,6 +499,23 @@ export function migrateBackupForDampedBaseMode(text) {
         if (record.name === "throw_expo") {
           notes.push("removed throw_expo setting");
           translated.add("throw_expo");
+          break;
+        }
+        if (REMOVED_4D_SETTINGS.has(record.name)) {
+          if (!REMOVED_4D_SETTINGS.get(record.name).test(record.value)) {
+            const line = `${record.name} = ${record.value}`;
+            if (!dropped.includes(line)) dropped.push(line);
+          }
+          break;
+        }
+        if (record.name === "reverse_coupled_axes") {
+          const mask = parseIntValue(record.value, 0);
+          AXES.forEach((axis, index) => {
+            const name = `reverse_${axis}_gyro`;
+            if (mask & (1 << index) && !settings.has(name)) {
+              output.push(`set ${name} = THRUST`);
+            }
+          });
           break;
         }
         if (OLD_EXPO_NAMES.has(record.name)) {
@@ -520,5 +636,19 @@ export function migrateBackupForDampedBaseMode(text) {
     notes.push("folded saved servo trims into servo centers");
   }
 
-  return { text: output.join(eol), migrated: true, notes };
+  if (rateAdded) {
+    notes.push("added an always-on RATE mode for the bidirectional (4D) setup");
+  }
+  for (const line of dropped) {
+    notes.push(`removed ${line}: the setting no longer exists`);
+  }
+
+  return {
+    text: output.join(eol),
+    migrated: true,
+    notes,
+    bidirectional,
+    rateAdded,
+    dropped,
+  };
 }
