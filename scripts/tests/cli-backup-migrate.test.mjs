@@ -107,6 +107,19 @@ test('old saved servo trims are folded into servo centers and drop the trim line
     assert.ok(!lines.some((line) => line.startsWith('servo trim ')));
 });
 
+test('a servo line with an update rate keeps its speed and flags when a trim is folded in', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        'servo 1 1580 -420 470 500 500 333 0 1',
+        'servo 2 1500 -500 500 500 500 50 120 0',
+        'servo trim 1 20',
+        'servo trim 2 -10',
+    ]));
+
+    const lines = outputLines(result);
+    assert.ok(lines.includes('servo 1 1600 -440 450 500 500 0 1'));
+    assert.ok(lines.includes('servo 2 1490 -490 510 500 500 120 0'));
+});
+
 test('removed adjustments are dropped and F-gain adjustment ranges are converted', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         'adjfunc 0 17 0 1300 1700 0 1300 1700 1300 1700 1 50 150',

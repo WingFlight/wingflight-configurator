@@ -150,7 +150,12 @@ function parseServoLine(tokens) {
   if (tokens.length < 9) {
     return null;
   }
-  const values = tokens.slice(2, 9).map((token) => parseIntValue(token, NaN));
+  // Nine values: the form that still had the servo's own update rate after rpos.
+  const fields = tokens.slice(2, 10);
+  if (fields.length === 8) {
+    fields.splice(5, 1);
+  }
+  const values = fields.map((token) => parseIntValue(token, NaN));
   if (values.some((value) => !Number.isFinite(value))) {
     return null;
   }
