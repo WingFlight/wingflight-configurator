@@ -3,6 +3,7 @@
   import { i18n } from "@/js/i18n.js";
   import { Mixer } from "@/js/Mixer.js";
   import { assignServoNames } from "@/js/ServoNames.js";
+  import { canVectorRoll } from "@/js/thrust_vector_rules.js";
   import WarningNote from "@/components/notes/WarningNote.svelte";
   import ServoOutputMeter from "./ServoOutputMeter.svelte";
   import { isCrsfReceiver } from "@/tabs/receiver/protocols.js";
@@ -42,6 +43,14 @@
   let landingGear = $state(false);
   let gearChannel = $state(Mixer.GEAR_CHANNEL_DEFAULT);
   let steerableWheel = $state(false);
+
+  // Roll from the thrust needs two motors tilting against each other; a
+  // single motor has no lever arm about the roll axis.
+  let rollAllowed = $derived(canVectorRoll(motors));
+
+  $effect(() => {
+    if (!rollAllowed && thrustVectorRoll) thrustVectorRoll = false;
+  });
 
   // Flaperons need a separate servo on each aileron.
   let canFlaperon = $derived(
@@ -268,10 +277,23 @@
         <div class="wizardSectionTitle">
           {$i18n.t("mixerWizardThrustVectorTitle")}
         </div>
-        <label class="wizardOption">
-          <input type="checkbox" bind:checked={thrustVectorRoll} />
+        <label class={["wizardOption", !rollAllowed && "disabled"]}>
+          <input
+            type="checkbox"
+            bind:checked={thrustVectorRoll}
+            disabled={!rollAllowed}
+          />
           <span>{$i18n.t("mixerWizardThrustVectorRoll")}</span>
         </label>
+        {#if !rollAllowed}
+          <div class="wizardHint wizardSubOption">
+            {$i18n.t("mixerWizardThrustVectorRollNeedsTwoMotors")}
+          </div>
+        {:else if thrustVectorRoll}
+          <div class="wizardHint wizardSubOption">
+            {$i18n.t("mixerWizardThrustVectorRollTwoMotors")}
+          </div>
+        {/if}
         <label class="wizardOption">
           <input type="checkbox" bind:checked={thrustVectorPitch} />
           <span>{$i18n.t("mixerWizardThrustVectorPitch")}</span>
@@ -366,6 +388,10 @@
     select {
       margin-left: 6px;
     }
+  }
+
+  .wizardOption.disabled {
+    opacity: 0.5;
   }
 
   // Depends on the option above it.

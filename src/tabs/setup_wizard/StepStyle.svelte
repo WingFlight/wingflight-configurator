@@ -4,15 +4,16 @@
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
+  import { THROTTLE_MODE_BIDIRECTIONAL } from "@/js/ReverseFlight.js";
 
   import {
-    STYLES,
     STYLE_AXES as AXES,
     applyStyle,
     expoOf,
     matchingStyle,
     rateOf,
     relaxOf,
+    stylesFor,
   } from "./styles.js";
 
   import RateCurve from "./RateCurve.svelte";
@@ -20,12 +21,22 @@
 
   const wiz = getContext("setupWizard");
 
+  let styles = $derived(
+    stylesFor(
+      FC.REVERSE_FLIGHT_CONFIG?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
+    ),
+  );
+
   // One rate scale for every curve on the page, so they compare.
   let scale = $derived(
-    Math.max(...STYLES.map((s) => s.rate.roll), ...AXES.map((a) => rate(a))),
+    Math.max(...styles.map((s) => s.rate.roll), ...AXES.map((a) => rate(a))),
   );
 
   let changed = $state(false);
+
+  // Only the 4D style sets throws; the others go back to what the model had.
+  const initialThrows = [...FC.BASE_MODE_CONFIG.stick_throw];
+  let throwsChanged = false;
 
   let current = $derived(matchingStyle(FC.RC_TUNING, FC.PID_PROFILE));
 
@@ -47,6 +58,10 @@
 
   function apply(style) {
     applyStyle(style, FC.RC_TUNING, FC.PID_PROFILE);
+    if (FC.BASE_MODE_CONFIG.hasBaseMode && (style.throws || throwsChanged)) {
+      FC.BASE_MODE_CONFIG.stick_throw = [...(style.throws ?? initialThrows)];
+      throwsChanged = true;
+    }
     changed = true;
     wiz.markChanged();
   }
@@ -61,6 +76,13 @@
       MSPCodes.MSP_SET_PID_PROFILE,
       mspHelper.crunch(MSPCodes.MSP_SET_PID_PROFILE),
     );
+    if (throwsChanged) {
+      await MSP.promise(
+        MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
+      );
+      throwsChanged = false;
+    }
     changed = false;
   });
 </script>
@@ -68,7 +90,7 @@
 <p>{$i18n.t("setupWizardStyleIntro")}</p>
 
 <div class="styles">
-  {#each STYLES as style (style.key)}
+  {#each styles as style (style.key)}
     <button
       class={["style", isCurrent(style) && "current"]}
       onclick={() => apply(style)}

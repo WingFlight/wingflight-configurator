@@ -9,8 +9,18 @@
 
   import { AXES } from "./surfaces.js";
   import { matchingStyle } from "./styles.js";
+  import {
+    RATE_MODE_ID,
+    THROTTLE_MODE_BIDIRECTIONAL,
+    REVERSE_AXIS_PITCH,
+    REVERSE_AXIS_YAW,
+    isRateMissing,
+    isThrustAxis,
+  } from "@/js/ReverseFlight.js";
 
   const wiz = getContext("setupWizard");
+
+  const THRUST_VECTOR_MODE_ID = 63; // msp/msp_box.c
 
   let finished = $state(false);
 
@@ -55,6 +65,54 @@
     FC.MODE_RANGES.some((r) => r.id === 0 && r.range.start < r.range.end),
   );
 
+  let reverseFlight = $derived(FC.REVERSE_FLIGHT_CONFIG);
+  let bidirectional = $derived(
+    reverseFlight?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
+  );
+  let rateMissing = $derived(
+    isRateMissing(
+      reverseFlight,
+      FC.AUX_CONFIG_IDS,
+      FC.MODE_RANGES,
+      FC.MODE_RANGES_EXTRA,
+    ),
+  );
+  let gimbalModeAssigned = $derived(
+    FC.MODE_RANGES.some(
+      (r) => r.id === THRUST_VECTOR_MODE_ID && r.range.start < r.range.end,
+    ),
+  );
+  // RATE and the gimbal's mode are often on over the whole channel, not on a switch.
+  function modeText(id, assigned) {
+    if (!assigned) return $i18n.t("setupWizardModesNotAssigned");
+    const alwaysOn = FC.MODE_RANGES.some(
+      (r) => r.id === id && r.range.start <= 900 && r.range.end >= 2100,
+    );
+    return alwaysOn
+      ? $i18n.t("setupWizardModesAlwaysOnSet")
+      : $i18n.t("setupWizardModesAssigned");
+  }
+  let gimbalText = $derived(
+    wiz.gimbals
+      .map((g) =>
+        $i18n.t("setupWizardGimbalServo", {
+          1: g.servo + 1,
+          2: $i18n.t(`setupWizardGimbalAxis_${g.axis}`),
+        }),
+      )
+      .join(", "),
+  );
+  let linkedText = $derived(
+    [
+      isThrustAxis(reverseFlight, REVERSE_AXIS_YAW) &&
+        $i18n.t("setupWizardGimbalLinked_yaw"),
+      isThrustAxis(reverseFlight, REVERSE_AXIS_PITCH) &&
+        $i18n.t("setupWizardGimbalLinked_pitch"),
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
+
   async function finish() {
     if (wiz.pending) {
       await wiz.save();
@@ -87,6 +145,37 @@
       ? $i18n.t(`setupWizardStyle_${style.key}`)
       : $i18n.t("setupWizardFinishStyleCustom")}
   </dd>
+
+  {#if reverseFlight}
+    <dt>{$i18n.t("setupWizardMotorThrottleTitle")}</dt>
+    <dd>
+      {bidirectional
+        ? $i18n.t("setupWizardMotorThrottle_bidirectional")
+        : $i18n.t("setupWizardMotorThrottle_normal")}
+    </dd>
+  {/if}
+
+  {#if wiz.gimbals.length > 0}
+    <dt>{$i18n.t("setupWizardStep_gimbal")}</dt>
+    <dd>{gimbalText}</dd>
+
+    <dt>{$i18n.t("setupWizardModes_thrustVector")}</dt>
+    <dd class={gimbalModeAssigned ? "good" : "bad"}>
+      {modeText(THRUST_VECTOR_MODE_ID, gimbalModeAssigned)}
+    </dd>
+  {/if}
+
+  {#if bidirectional && linkedText}
+    <dt>{$i18n.t("setupWizardGimbalLinkedTitle")}</dt>
+    <dd>{linkedText}</dd>
+  {/if}
+
+  {#if bidirectional}
+    <dt>{$i18n.t("setupWizardModes_rate")}</dt>
+    <dd class={rateMissing ? "bad" : "good"}>
+      {modeText(RATE_MODE_ID, !rateMissing)}
+    </dd>
+  {/if}
 
   <dt>{$i18n.t("setupWizardModes_arm")}</dt>
   <dd class={armAssigned ? "good" : "bad"}>

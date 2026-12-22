@@ -2,6 +2,12 @@ import { FC } from "@/js/fc.svelte.js";
 import { GainCurve } from "@/js/GainCurve.js";
 import { MixerCurve } from "@/js/MixerCurve.js";
 import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
+import {
+  REVERSE_FLIGHT_DEFAULTS,
+  THROTTLE_MODE_BIDIRECTIONAL,
+  readReverseFlightConfig,
+  writeReverseFlightConfig,
+} from "@/js/ReverseFlight.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { clampServoConfig } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
@@ -673,6 +679,55 @@ function encodeBaseModeConfig() {
   return Uint8Array.from(buffer);
 }
 
+// MSP2_WING_REVERSE_FLIGHT_CONFIG / _SET_ / _STATUS, firmware pg/reverse_flight.c
+// defaults. A save is kept so the Receiver tab reads it back after its reboot. The
+// status is a disarmed aircraft with the stick at the neutral point.
+const virtualReverseFlightConfig = {
+  ...REVERSE_FLIGHT_DEFAULTS,
+  reverse_gyro: [...REVERSE_FLIGHT_DEFAULTS.reverse_gyro],
+  reverse_stick: [...REVERSE_FLIGHT_DEFAULTS.reverse_stick],
+  motor_bidir_mask: 0,
+};
+
+// Same as the firmware's getThrottleNeutral(): the middle of the throttle range, which
+// is rc_center unless rc_min_throttle/rc_max_throttle move it.
+function virtualThrottleNeutral() {
+  const rc = FC.RC_CONFIG ?? {};
+  const center = rc.rc_center ?? 1500;
+  const deflection = rc.rc_deflection ?? 400;
+  const clamp = (v) => Math.min(Math.max(v, 885), 2115);
+  const min = rc.rc_min_throttle
+    ? clamp(rc.rc_min_throttle)
+    : center - deflection * 0.9;
+  const max = rc.rc_max_throttle
+    ? clamp(rc.rc_max_throttle)
+    : center + deflection * 0.9;
+  return Math.round((min + Math.max(max, min + 10)) / 2);
+}
+
+function encodeReverseFlightConfig() {
+  const buffer = [];
+  writeReverseFlightConfig(buffer, virtualReverseFlightConfig);
+  buffer.push16(virtualThrottleNeutral()).push8(FC.CONFIG?.motorCount ?? 1);
+  return Uint8Array.from(buffer);
+}
+
+function encodeReverseFlightStatus() {
+  const enabled =
+    virtualReverseFlightConfig.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL;
+  const buffer = [];
+  buffer.push8(1); // payload version
+  buffer
+    .push8(enabled ? 1 : 0)
+    .push8(enabled ? 1 : 0) // REVERSE_STATE_DISARMED / _OFF
+    .push8(1) // direction forward
+    .push8(enabled ? 1 : 0) // stick in deadband
+    .push16(virtualThrottleNeutral());
+  // stick thrust, motor command, thrust, speed: 0; gimbal and surface factors: 1
+  [0, 0, 0, 0, 1000, 1000].forEach((v) => buffer.push16(v));
+  return Uint8Array.from(buffer);
+}
+
 // Runs a virtual reply through the real decoder, so FC is updated exactly as it would
 // be by hardware (and a payload that drifts from the wire format shows up here).
 function decodeVirtualReply(code, payload) {
@@ -729,6 +784,38 @@ export function getVirtualResponse(code, requestData) {
         gyro_authority: config.gyro_authority.slice(),
         iterm_stick_limit: config.iterm_stick_limit.slice(),
       };
+      return undefined;
+    }
+    case MSPCodes.MSP2_WING_REVERSE_FLIGHT_CONFIG:
+      return decodeVirtualReply(code, encodeReverseFlightConfig());
+    case MSPCodes.MSP2_WING_REVERSE_FLIGHT_STATUS:
+      return decodeVirtualReply(code, encodeReverseFlightStatus());
+    // Exactly 21 bytes of payload version 1, as msp.c requires: the start of the read,
+    // so the read's decoder takes it with the read-only bytes filled in. The limits are
+    // the firmware's.
+    case MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG: {
+      if (requestData?.length !== 21) return undefined;
+      const bytes = Uint8Array.from([...requestData, 0, 0, 0]);
+      const c = readReverseFlightConfig(new DataView(bytes.buffer));
+      if (!c) return undefined;
+      const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+      Object.assign(virtualReverseFlightConfig, {
+        ...c,
+        throttle_mode: Math.min(c.throttle_mode, THROTTLE_MODE_BIDIRECTIONAL),
+        throttle_deadband: Math.min(c.throttle_deadband, 200),
+        throttle_reverse_hysteresis: Math.min(
+          c.throttle_reverse_hysteresis,
+          200,
+        ),
+        throttle_reverse_limit: clamp(c.throttle_reverse_limit, 10, 100),
+        reverse_motor_time: clamp(c.reverse_motor_time, 10, 1000),
+        reverse_time_constant: clamp(c.reverse_time_constant, 50, 5000),
+        reverse_fade: clamp(c.reverse_fade, 1, 50),
+        reverse_motor_dwell: Math.min(c.reverse_motor_dwell, 250),
+        reverse_vario_crossover: Math.min(c.reverse_vario_crossover, 200),
+        reverse_vario_fade: clamp(c.reverse_vario_fade, 1, 100),
+        esc_neutral: Math.min(c.esc_neutral, 2000),
+      });
       return undefined;
     }
     case MSPCodes.MSP_SELECT_SETTING: {
@@ -1173,7 +1260,9 @@ export function applyVirtualConfig() {
   };
 
   // Mirrors the boxes wingflight-firmware reports (msp/msp_box.c) for a board with an
-  // accelerometer and no GPS, LED strip or thrust vector: names and permanent IDs pair by index.
+  // accelerometer and no GPS or LED strip: names and permanent IDs pair by index. The
+  // firmware always offers the thrust vector modes; they are last here so the mode bits
+  // of the others keep their place.
   FC.AUX_CONFIG = [
     "ARM",
     "ANGLE",
@@ -1190,8 +1279,12 @@ export function applyVirtualConfig() {
     "MANUAL",
     "TRIM CAPTURE",
     "RATE",
+    "THRUST VECTOR",
+    "THRUST VECTOR ATTITUDE HOLD",
   ];
-  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66];
+  FC.AUX_CONFIG_IDS = [
+    0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66, 63, 64,
+  ];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

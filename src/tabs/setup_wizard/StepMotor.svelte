@@ -13,6 +13,17 @@
     getPortFunc,
   } from "@/tabs/configuration/util.js";
   import motorState from "@/tabs/motors/state.svelte.js";
+  import {
+    THROTTLE_MODE_NORMAL,
+    THROTTLE_MODE_BIDIRECTIONAL,
+    motorMaskForThrottleMode,
+    escNeutralPulse,
+    escNeutralAuto,
+    ESC_NEUTRAL_AUTO,
+    ESC_NEUTRAL_MIN,
+    ESC_NEUTRAL_MAX,
+    ESC_NEUTRAL_PROTOCOLS,
+  } from "@/js/ReverseFlight.js";
 
   import {
     clearSrxl2Port,
@@ -83,6 +94,117 @@
   let keepalive;
 
   let motorCount = $derived(FC.CONFIG.motorCount ?? 0);
+
+  //// Bidirectional (4D) throttle: zero thrust at mid stick, the motor spins
+  //// both ways. Null on firmware without it, which hides the choice.
+  const THROTTLE_CHOICES = [
+    { key: "normal", mode: THROTTLE_MODE_NORMAL },
+    { key: "bidirectional", mode: THROTTLE_MODE_BIDIRECTIONAL },
+  ];
+  let reverseFlight = $derived(FC.REVERSE_FLIGHT_CONFIG);
+  let bidirectional = $derived(
+    reverseFlight?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
+  );
+  // What the motor driver runs now: motor modes apply at boot, so a reverse
+  // spin test only makes sense once a bidirectional setup has been saved and
+  // the board restarted.
+  const runningBidirectional =
+    FC.REVERSE_FLIGHT_CONFIG?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL &&
+    (FC.REVERSE_FLIGHT_CONFIG?.motor_bidir_mask & 1) === 1;
+  let throttleChanged = $state(false);
+  let testReverse = $state(false);
+
+  // Live throttle stick position for the 4D mid-stick check: arming needs the
+  // stick inside the deadband around the neutral point.
+  let statusTimer;
+  let statusStopped = false;
+  async function pollStatus() {
+    if (statusStopped) return;
+    if (bidirectional) {
+      await MSP.promise(MSPCodes.MSP2_WING_REVERSE_FLIGHT_STATUS);
+    }
+    if (!statusStopped) statusTimer = setTimeout(pollStatus, 150);
+  }
+  if (FC.REVERSE_FLIGHT_CONFIG) pollStatus();
+
+  let stick = $derived.by(() => {
+    const status = FC.REVERSE_FLIGHT_STATUS;
+    if (!bidirectional || !status || !status.throttleChannel) return null;
+    const offset = status.throttleChannel - reverseFlight.throttle_neutral;
+    return {
+      channel: status.throttleChannel,
+      offset,
+      inDeadband: Math.abs(offset) <= reverseFlight.throttle_deadband,
+    };
+  });
+
+  function setThrottleMode(mode) {
+    if (!reverseFlight || reverseFlight.throttle_mode === mode) return;
+    stopEverything();
+    reverseFlight.throttle_mode = mode;
+    // Bidirectional throttle needs every motor bidirectional (the FC refuses
+    // to arm otherwise), so they go together.
+    reverseFlight.motor_bidir_mask = motorMaskForThrottleMode(
+      mode,
+      reverseFlight.motor_count || motorCount,
+    );
+    throttleChanged = true;
+    wiz.markChanged();
+  }
+
+  //// ESC neutral (esc_neutral): the pulse for zero thrust, which the FC also
+  //// sends while disarmed. A 3D ESC initialises only if it sees its own
+  //// neutral at power-up, so this is the arming point. Analog protocols only:
+  //// DShot carries zero thrust as a command, not a pulse width.
+  const NEUTRAL_STEP_US = 1;
+  const NEUTRAL_SEND_DELAY_MS = 100;
+
+  let showNeutral = $derived(
+    bidirectional && ESC_NEUTRAL_PROTOCOLS.includes(current),
+  );
+  let neutralIsAuto = $derived(reverseFlight?.esc_neutral === ESC_NEUTRAL_AUTO);
+  let neutralPulse = $derived(escNeutralPulse(FC.MOTOR_CONFIG, reverseFlight));
+  let neutralChanged = $state(false);
+  // Sends each change straight away, so the ESC sees it while disarmed. Only
+  // while the motor driver already runs bidirectional and nothing on this
+  // step waits for a reboot: before that the motor isn't sent a neutral.
+  let neutralLive = $state(false);
+  let neutralLiveAvailable = $derived(
+    runningBidirectional && !changed && !throttleChanged,
+  );
+  let neutralTimer;
+
+  function sendReverseFlightConfig() {
+    return MSP.promise(
+      MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP2_WING_SET_REVERSE_FLIGHT_CONFIG),
+    );
+  }
+
+  function sendNeutralSoon() {
+    if (!neutralLive || !neutralLiveAvailable || wiz.armed) return;
+    clearTimeout(neutralTimer);
+    neutralTimer = setTimeout(sendReverseFlightConfig, NEUTRAL_SEND_DELAY_MS);
+  }
+
+  function setNeutral(value) {
+    if (!reverseFlight) return;
+    reverseFlight.esc_neutral =
+      value === ESC_NEUTRAL_AUTO
+        ? ESC_NEUTRAL_AUTO
+        : Math.min(
+            ESC_NEUTRAL_MAX,
+            Math.max(ESC_NEUTRAL_MIN, Math.round(value)),
+          );
+    neutralChanged = true;
+    wiz.markChanged();
+    sendNeutralSoon();
+  }
+
+  function setNeutralLive(on) {
+    neutralLive = on;
+    if (on && neutralChanged) sendNeutralSoon();
+  }
 
   function choose(choice) {
     setProtocol(indexOf(choice.protocol));
@@ -190,16 +312,21 @@
   }
 
   wiz.setCommit(async () => {
-    if (!changed) return;
     function send(code) {
       return MSP.promise(code, mspHelper.crunch(code));
     }
-    if (portsChanged) await send(MSPCodes.MSP_SET_SERIAL_CONFIG);
-    if (telemetryChanged) {
-      await send(MSPCodes.MSP_SET_FEATURE_CONFIG);
-      await send(MSPCodes.MSP_SET_ESC_SENSOR_CONFIG);
+    if (changed) {
+      if (portsChanged) await send(MSPCodes.MSP_SET_SERIAL_CONFIG);
+      if (telemetryChanged) {
+        await send(MSPCodes.MSP_SET_FEATURE_CONFIG);
+        await send(MSPCodes.MSP_SET_ESC_SENSOR_CONFIG);
+      }
+      await send(MSPCodes.MSP_SET_MOTOR_CONFIG);
     }
-    await send(MSPCodes.MSP_SET_MOTOR_CONFIG);
+    if ((throttleChanged || neutralChanged) && FC.REVERSE_FLIGHT_CONFIG) {
+      clearTimeout(neutralTimer);
+      await sendReverseFlightConfig();
+    }
   });
 
   // The FC drops a motor override 1 s after the last one it received
@@ -246,7 +373,9 @@
     // A spin needs the battery in, so "the battery is unplugged" no longer
     // holds: calibration asks again.
     batteryOut = false;
-    hold(motor, [motor], testThrottle * 10);
+    // Negative is reverse on a bidirectional motor (flight/motors.c).
+    const sign = runningBidirectional && testReverse ? -1 : 1;
+    hold(motor, [motor], testThrottle * 10 * sign);
   }
 
   function stopSpin(motor) {
@@ -255,13 +384,14 @@
 
   //// Calibrate: a PWM ESC learns the throttle range. Full throttle is held
   //// while the battery is plugged in, then low throttle. DShot has no range
-  //// to learn.
+  //// to learn. Not with bidirectional throttle: zero is mid-range there, and
+  //// a 3D ESC is set up with its own neutral (esc_neutral).
 
   const FULL_THROTTLE = 1000; // MOTOR_OVERRIDE_MAX
   // The override ramp from zero to full, and a margin.
   const RAMP_SECONDS = 5;
 
-  let isPwm = $derived(current === "PWM");
+  let canCalibrate = $derived(current === "PWM" && !bidirectional);
   // idle -> full (held at 100 %) -> done
   let calibration = $state("idle");
   let batteryOut = $state(false);
@@ -310,6 +440,14 @@
   onDestroy(() => {
     clearInterval(fullTimer);
     stopOutput();
+    statusStopped = true;
+    clearTimeout(statusTimer);
+    // A change still waiting is sent, so the FC holds what the step showed
+    // (Save writes it, Revert sends the snapshot back).
+    if (neutralTimer && neutralLive && neutralLiveAvailable) {
+      clearTimeout(neutralTimer);
+      sendReverseFlightConfig();
+    }
   });
 </script>
 
@@ -400,7 +538,120 @@
   <p class="muted">{$i18n.t("setupWizardMotorDshot150NoRpm")}</p>
 {/if}
 
-{#if changed}
+{#if reverseFlight}
+  <fieldset class="choices">
+    <legend>{$i18n.t("setupWizardMotorThrottleTitle")}</legend>
+    {#each THROTTLE_CHOICES as choice (choice.key)}
+      {@const selected = reverseFlight.throttle_mode === choice.mode}
+      <label class={["choice", selected && "selected"]}>
+        <input
+          type="radio"
+          name="throttle-mode"
+          value={choice.mode}
+          checked={selected}
+          onchange={() => setThrottleMode(choice.mode)}
+        />
+        <span class="choice-name">
+          {$i18n.t(`setupWizardMotorThrottle_${choice.key}`)}
+          {#if selected}
+            <i class="fas fa-check-circle" aria-hidden="true"></i>
+          {/if}
+        </span>
+        <span class="muted"
+          >{$i18n.t(`setupWizardMotorThrottleHelp_${choice.key}`)}</span
+        >
+      </label>
+    {/each}
+  </fieldset>
+  {#if bidirectional}
+    <p class="muted">
+      {#if motorState.isDshot}
+        {$i18n.t("setupWizardMotorBidirectionalDshot")}
+      {:else}
+        {$i18n.t("setupWizardMotorBidirectionalPwm", {
+          1: neutralPulse,
+        })}
+      {/if}
+    </p>
+    {#if showNeutral}
+      <section class="neutral">
+        <strong>{$i18n.t("setupWizardMotorNeutralTitle")}</strong>
+        <p class="muted">{$i18n.t("setupWizardMotorNeutralHelp")}</p>
+        <div class="neutral-row">
+          <button
+            class="btn"
+            aria-label="−{NEUTRAL_STEP_US} µs"
+            disabled={wiz.armed}
+            onclick={() => setNeutral(neutralPulse - NEUTRAL_STEP_US)}>−</button
+          >
+          <input
+            type="range"
+            aria-label={$i18n.t("setupWizardMotorNeutralTitle")}
+            min={ESC_NEUTRAL_MIN}
+            max={ESC_NEUTRAL_MAX}
+            step={NEUTRAL_STEP_US}
+            value={neutralPulse}
+            disabled={wiz.armed}
+            oninput={(e) => setNeutral(Number(e.target.value))}
+          />
+          <button
+            class="btn"
+            aria-label="+{NEUTRAL_STEP_US} µs"
+            disabled={wiz.armed}
+            onclick={() => setNeutral(neutralPulse + NEUTRAL_STEP_US)}>+</button
+          >
+          <span class="neutral-value">{neutralPulse} µs</span>
+          <button
+            class={["btn", neutralIsAuto && "primary"]}
+            disabled={wiz.armed}
+            onclick={() => setNeutral(ESC_NEUTRAL_AUTO)}
+          >
+            {$i18n.t("setupWizardMotorNeutralAuto", {
+              1: escNeutralAuto(FC.MOTOR_CONFIG),
+            })}
+          </button>
+        </div>
+        {#if neutralLiveAvailable}
+          <label class="prop">
+            <input
+              type="checkbox"
+              checked={neutralLive}
+              onchange={(e) => setNeutralLive(e.target.checked)}
+            />
+            {$i18n.t("setupWizardMotorNeutralLive")}
+          </label>
+          <p class="muted">{$i18n.t("setupWizardMotorNeutralLiveHelp")}</p>
+        {:else}
+          <p class="muted">{$i18n.t("setupWizardMotorNeutralAfterReboot")}</p>
+        {/if}
+      </section>
+    {/if}
+    {#if stick}
+      <div class={["midstick", stick.inDeadband ? "ok" : "off"]}>
+        <i
+          class={[
+            "fas",
+            stick.inDeadband ? "fa-check-circle" : "fa-exclamation-triangle",
+          ]}
+          aria-hidden="true"
+        ></i>
+        <span>
+          {$i18n.t("setupWizardMotorMidStick", {
+            1: stick.channel,
+            2: (stick.offset >= 0 ? "+" : "") + stick.offset,
+          })}
+          {stick.inDeadband
+            ? $i18n.t("setupWizardMotorMidStickOk")
+            : $i18n.t("setupWizardMotorMidStickOff", {
+                1: reverseFlight.throttle_deadband,
+              })}
+        </span>
+      </div>
+    {/if}
+  {/if}
+{/if}
+
+{#if changed || throttleChanged}
   <div class="actions">
     <span>{$i18n.t("setupWizardRebootNeeded")}</span>
     <button class="btn primary" onclick={wiz.saveAndReboot}>
@@ -428,7 +679,7 @@
     </div>
   </section>
 
-  {#if isPwm}
+  {#if canCalibrate}
     <!-- 1: calibrate. Each stage has its instruction beside it. -->
     <section class="card">
       <h3>
@@ -544,13 +795,17 @@
   <!-- The spin test: pick a throttle, hold to spin. -->
   <section class="card">
     <h3>
-      {#if isPwm}<span class="num">2</span>{/if}
+      {#if canCalibrate}<span class="num">2</span>{/if}
       {$i18n.t("setupWizardMotorTestTitle")}
     </h3>
     <p class="muted">
-      {motorCount > 1
-        ? $i18n.t("setupWizardMotorTestCheckTwin")
-        : $i18n.t("setupWizardMotorTestCheck")}
+      {#if runningBidirectional}
+        {$i18n.t("setupWizardMotorTestCheckBidirectional")}
+      {:else if motorCount > 1}
+        {$i18n.t("setupWizardMotorTestCheckTwin")}
+      {:else}
+        {$i18n.t("setupWizardMotorTestCheck")}
+      {/if}
     </p>
     <div class="actions">
       <span class="step-label">{$i18n.t("setupWizardMotorTestThrottle")}</span>
@@ -569,6 +824,35 @@
         {/each}
       </span>
     </div>
+    {#if runningBidirectional}
+      <div class="actions">
+        <span class="step-label"
+          >{$i18n.t("setupWizardMotorTestDirection")}</span
+        >
+        <span class="segments">
+          <label class={["segment", !testReverse && "selected"]}>
+            <input
+              type="radio"
+              name="test-direction"
+              value={false}
+              bind:group={testReverse}
+              disabled={!canRun || output !== null}
+            />
+            {$i18n.t("setupWizardMotorTestForward")}
+          </label>
+          <label class={["segment", testReverse && "selected"]}>
+            <input
+              type="radio"
+              name="test-direction"
+              value={true}
+              bind:group={testReverse}
+              disabled={!canRun || output !== null}
+            />
+            {$i18n.t("setupWizardMotorTestReverse")}
+          </label>
+        </span>
+      </div>
+    {/if}
     <div class="actions">
       {#each allMotors() as motor (motor)}
         <button
@@ -601,6 +885,54 @@
 </div>
 
 <style lang="scss">
+  .neutral {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-sunken);
+    max-width: 70ch;
+  }
+
+  .neutral-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 160px;
+    }
+  }
+
+  .neutral-value {
+    min-width: 5em;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .midstick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-soft);
+    max-width: 70ch;
+
+    &.ok i {
+      color: var(--color-status-good);
+    }
+
+    &.off i {
+      color: var(--color-yellow-500, var(--color-border-accent));
+    }
+  }
+
   .btn {
     @extend %button;
   }

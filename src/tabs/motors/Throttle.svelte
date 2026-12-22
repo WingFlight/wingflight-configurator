@@ -12,8 +12,13 @@
   import Switch from "@/components/Switch.svelte";
   import Tooltip from "@/components/Tooltip.svelte";
   import NumberInput from "@/components/NumberInput.svelte";
-  import InfoNote from "@/components/notes/InfoNote.svelte";
   import WarningNote from "@/components/notes/WarningNote.svelte";
+  import InfoNote from "@/components/notes/InfoNote.svelte";
+  import {
+    THROTTLE_MODE_BIDIRECTIONAL,
+    ESC_NEUTRAL_PROTOCOLS,
+    escNeutralPulse,
+  } from "@/js/ReverseFlight.js";
 
   import motorState from "./state.svelte.js";
 
@@ -31,6 +36,15 @@
 
   let realtimeThrottleEndpoint = $state(false);
 
+  // Bidirectional (4D) throttle is set in the Receiver tab; the ESC has to match.
+  let bidirectional = $derived(
+    FC.REVERSE_FLIGHT_CONFIG?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
+  );
+  // Which ESC setup the note asks for depends on how the protocol sends zero thrust.
+  let protocolName = $derived(
+    motorState.throttleProtocols[FC.MOTOR_CONFIG.motor_pwm_protocol],
+  );
+
   function save(code) {
     return MSP.promise(code, mspHelper.crunch(code));
   }
@@ -46,6 +60,22 @@
 
 <Section label="motorsSectionLabelThrottle">
   <SubSection>
+    {#if bidirectional && isEnabled}
+      <div transition:slide>
+        {#if motorState.isDshot}
+          <InfoNote message="motorsBidirectionalDshotNote" />
+        {:else if protocolName === "SRXL2"}
+          <InfoNote message="motorsBidirectionalSrxl2Note" />
+        {:else if ESC_NEUTRAL_PROTOCOLS.includes(protocolName)}
+          <InfoNote>
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+            {@html $i18n.t("motorsBidirectionalNote", {
+              1: escNeutralPulse(FC.MOTOR_CONFIG, FC.REVERSE_FLIGHT_CONFIG),
+            })}
+          </InfoNote>
+        {/if}
+      </div>
+    {/if}
     <Field id="esc-protocol" label="motorsEscProtocol">
       {#snippet tooltip()}
         <Tooltip
