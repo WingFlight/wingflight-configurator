@@ -27,6 +27,10 @@
 //    at 50 Hz instead of 333 Hz would follow the gimbal and the reversal later;
 //  - `reverse_coupled_axes` becomes the per-axis `reverse_*_gyro = THRUST`.
 //
+// 4D test builds could also fly an axis damped with `p_setpoint_weight` 0. That becomes
+// `*_rate_mode = OFF`, the RATE switch leaving the axis DAMPED. A weight between 0 and 100
+// has no equivalent: the axis flies RATE and the setting is reported as dropped.
+//
 // The shape of the stick curve and the fact that old profiles combine
 // freely mean the result is a best fit: the user still has to double-check
 // the model before flying.
@@ -64,7 +68,8 @@ const ALWAYS_ON_RANGE = ["875", "2125"];
 // Settings of 4D test builds that no longer exist, with the value that did nothing.
 const REMOVED_4D_SETTINGS = new Map([
   ["reverse_surface_gain", /^100$/],
-  ["p_setpoint_weight", /^100(\s*,\s*100)*$/],
+  // 0 becomes *_rate_mode = OFF, see emitProfile()
+  ["p_setpoint_weight", /^(0|100)(\s*,\s*(0|100))*$/],
 ]);
 
 const DEFAULT_SERVO = {
@@ -302,6 +307,7 @@ export function migrateBackupForDampedBaseMode(text) {
   }));
   const pidProfiles = Array.from({ length: PROFILE_COUNT }, () => ({
     fGain: [...OLD_DEFAULT_F_GAIN],
+    damped: [false, false, false],
   }));
 
   const records = [];
@@ -393,6 +399,11 @@ export function migrateBackupForDampedBaseMode(text) {
           pidProfiles[clamp(currentProfile, 0, PROFILE_COUNT - 1)].fGain[axis] =
             parseIntValue(record.value, OLD_DEFAULT_F_GAIN[axis]);
         }
+      } else if (record.name === "p_setpoint_weight") {
+        const weights = record.value.split(",");
+        pidProfiles[clamp(currentProfile, 0, PROFILE_COUNT - 1)].damped = AXES.map(
+          (_, i) => parseIntValue(weights[i], 100) === 0,
+        );
       }
       continue;
     }
@@ -484,12 +495,17 @@ export function migrateBackupForDampedBaseMode(text) {
       return;
     }
     const values = fGains[index];
+    const damped = pidProfiles[index].damped;
+    // The damper of the test builds had no cap by default. A `gyro_authority` of the
+    // backup's own comes after these lines and wins.
+    const authority = gyroAuthority.map((value, i) => (damped[i] ? 100 : value));
     output.push(
       `set roll_f_gain = ${values[0]}`,
       `set pitch_f_gain = ${values[1]}`,
       `set yaw_f_gain = ${values[2]}`,
-      `set gyro_authority = ${gyroAuthority.join(",")}`,
+      `set gyro_authority = ${authority.join(",")}`,
       "set iterm_stick_limit = 0,0,0",
+      ...AXES.filter((_, i) => damped[i]).map((axis) => `set ${axis}_rate_mode = OFF`),
     );
     emittedProfile = true;
   };
@@ -684,6 +700,9 @@ export function migrateBackupForDampedBaseMode(text) {
   }
   if (servoRate) {
     notes.push(`set servo_pwm_rate to ${servoRate} Hz from the servos' own rates`);
+  }
+  if (predates && pidProfiles.some((profile) => profile.damped.includes(true))) {
+    notes.push("kept the axes flown damped (p_setpoint_weight 0) DAMPED in RATE");
   }
   for (const line of dropped) {
     notes.push(`removed ${line}: the setting no longer exists`);

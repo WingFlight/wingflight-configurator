@@ -41,6 +41,7 @@
       BASE_MODE_CONFIG: {
         gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority,
         iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit,
+        rate_mode: FC.BASE_MODE_CONFIG.rate_mode,
       },
     });
   }
@@ -250,6 +251,9 @@
       ];
       FC.BASE_MODE_CONFIG.iterm_stick_limit = [
         ...initialState.BASE_MODE_CONFIG.iterm_stick_limit,
+      ];
+      FC.BASE_MODE_CONFIG.rate_mode = [
+        ...initialState.BASE_MODE_CONFIG.rate_mode,
       ];
     }
   }

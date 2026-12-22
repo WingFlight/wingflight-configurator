@@ -274,6 +274,47 @@ test('removed 4D settings that had an effect are reported', () => {
     assert.ok(lines.includes('set reverse_pitch_gyro = THRUST'));
 });
 
+test('an axis flown damped in a 4D setup stays DAMPED in RATE, per profile', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        'set throttle_mode = BIDIRECTIONAL',
+        'profile 0',
+        'set p_setpoint_weight = 0,100,100',
+        'profile 1',
+        'set p_setpoint_weight = 100, 0, 0',
+        'set gyro_authority = 60,70,80',
+        'profile 2',
+        'set p_setpoint_weight = 100,100,100',
+    ]));
+    assert.deepEqual(result.dropped, []);
+    assert.equal(result.rateAdded, true);
+    const lines = outputLines(result);
+    const profile = (n) => {
+        const from = lines.indexOf(`profile ${n}`);
+        const to = lines.findIndex((line, i) => i > from && /^(profile|rateprofile|save)/.test(line));
+        return lines.slice(from, to < 0 ? undefined : to);
+    };
+    const modes = (n) => profile(n).filter((line) => line.includes('_rate_mode'));
+    assert.deepEqual(modes(0), ['set roll_rate_mode = OFF']);
+    assert.deepEqual(modes(1), ['set pitch_rate_mode = OFF', 'set yaw_rate_mode = OFF']);
+    assert.deepEqual(modes(2), []);
+    // no cap by default for the damper, the backup's own caps last
+    const caps = (n) => profile(n).filter((line) => line.startsWith('set gyro_authority'));
+    assert.deepEqual(caps(0), ['set gyro_authority = 100,40,40']);
+    assert.equal(caps(1).at(-1), 'set gyro_authority = 60,70,80');
+    assert.ok(!lines.some((line) => line.includes('p_setpoint_weight')));
+});
+
+test('a damper weight between 0 and 100 is reported, the axis flies RATE', () => {
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        'set throttle_mode = BIDIRECTIONAL',
+        'profile 0',
+        'set p_setpoint_weight = 0,50,100',
+    ]));
+    assert.deepEqual(result.dropped, ['p_setpoint_weight = 0,50,100']);
+    assert.deepEqual(outputLines(result).filter((line) => line.includes('_rate_mode')),
+        ['set roll_rate_mode = OFF']);
+});
+
 test('normal throttle gets no RATE mode and the default throws', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         ...BODY_4D.filter((line) => !line.includes('throttle_mode')),

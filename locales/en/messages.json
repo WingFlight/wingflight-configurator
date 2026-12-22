@@ -7073,6 +7073,12 @@
     "profilesAxisFeel": {
         "message": "Axis feel"
     },
+    "profilesRateMode": {
+        "message": "RATE"
+    },
+    "profilesRateModeHelp": {
+        "message": "On: this axis flies RATE while the RATE switch is on. Off: it stays DAMPED, so the stick moves the surface directly and the gyro only damps rotation, even while the other axes fly RATE. Without the RATE switch every axis is DAMPED either way."
+    },
     "profilesGyroAuthority": {
         "message": "Gyro authority [%]"
     },

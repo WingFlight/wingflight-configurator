@@ -83,6 +83,25 @@ test('write sends the 9 settings without the version or status', () => {
     ]);
 });
 
+test('the rate mode per axis after the status round-trips as a 10th byte', () => {
+    const reply = [4, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 0b101];
+    const config = decode(reply);
+    assert.equal(config.hasBaseMode, true);
+    assert.equal(config.hasRateMode, true);
+    assert.deepEqual(config.rate_mode, [true, false, true]);
+    assert.deepEqual(encode(config), [...reply.slice(1, 10), 0b101]);
+    config.rate_mode = [false, true, true];
+    assert.equal(encode(config).at(-1), 0b110);
+});
+
+test('firmware without the rate mode reads as RATE on every axis and gets 9 bytes', () => {
+    const config = decode([4, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 0b101]);
+    decode([4, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0], config);
+    assert.equal(config.hasRateMode, false);
+    assert.deepEqual(config.rate_mode, [true, true, true]);
+    assert.equal(encode(config).length, 9);
+});
+
 test('only an error reply counts as a refused write', () => {
     assert.equal(baseModeWriteRefused(undefined), false);
     assert.equal(baseModeWriteRefused({ unsupported: false, crcError: false }), false);
