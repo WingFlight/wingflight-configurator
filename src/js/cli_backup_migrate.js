@@ -23,6 +23,8 @@
 //    attitude while the thrust is reversed;
 //  - throws come from the active PID profile's F gain instead of the default one;
 //  - an always-on THRUST VECTOR range is widened so 125 % endpoints stay inside it;
+//  - the servos' own update rates become the one `servo_pwm_rate`: a 4D model's servos
+//    at 50 Hz instead of 333 Hz would follow the gimbal and the reversal later;
 //  - `reverse_coupled_axes` becomes the per-axis `reverse_*_gyro = THRUST`.
 //
 // The shape of the stick curve and the fact that old profiles combine
@@ -47,6 +49,11 @@ const OLD_F_GAIN_MIN = 50;
 const OLD_F_TERM_SCALE = 0.000025;
 const OLD_MANUAL_MIN_THROW = 0.3;
 const NEW_DEFAULT_GYRO_AUTHORITY = 40;
+
+const PWM_SERVO_COUNT = 8;
+const DEFAULT_MIX_SERVOS = [1, 2, 3, 4];
+const DEFAULT_SERVO_RATE = 50;
+const MAX_SERVO_RATE = 333;
 
 const RATE_BOX_ID = 66;
 const THRUST_VECTOR_BOX_ID = 63;
@@ -187,6 +194,30 @@ function applyServoTrim(servo, trim) {
 
 function formatServoLine(index, servo) {
   return `servo ${index} ${servo.mid} ${servo.min} ${servo.max} ${servo.rneg} ${servo.rpos} ${servo.speed} ${servo.flags}`;
+}
+
+// The one update rate for servos that each had their own: the lowest among the PWM
+// servos in the mix, so no servo gets more than it was set to. Null when the backup
+// has no per-servo rates or the rate would be the default.
+function commonServoRate(records) {
+  const rates = new Map();
+  const mixed = new Set();
+  for (const record of records) {
+    if (record.type === "servo") {
+      const tokens = record.trimmed.split(/\s+/);
+      if (tokens.length === 10) {
+        rates.set(record.index, parseIntValue(tokens[7], DEFAULT_SERVO_RATE));
+      }
+    }
+    const rule = /^mixer\s+rule\s+\d+\s+\S+\s+\S+\s+S(\d+)\b/i.exec(record.trimmed);
+    if (rule && Number(rule[1]) >= 1 && Number(rule[1]) <= PWM_SERVO_COUNT) {
+      mixed.add(Number(rule[1]));
+    }
+  }
+  // A diff leaves out the default mix, and servos with default settings.
+  const used = mixed.size > 0 ? [...mixed] : DEFAULT_MIX_SERVOS;
+  const rate = Math.min(...used.map((i) => rates.get(i) ?? DEFAULT_SERVO_RATE));
+  return rate > DEFAULT_SERVO_RATE ? Math.min(rate, MAX_SERVO_RATE) : null;
 }
 
 function isEmptyModeSlot(tokens) {
@@ -407,6 +438,10 @@ export function migrateBackupForDampedBaseMode(text) {
   const bidirectional =
     predates && /^BIDIRECTIONAL$/i.test(settings.get("throttle_mode") ?? "");
   const rateAdded = bidirectional && translate4dModes(records);
+  const servoRate =
+    bidirectional && !settings.has("servo_pwm_rate")
+      ? commonServoRate(records)
+      : null;
   const dropped = [];
 
   const activeProfile = clamp(restoredProfile ?? lastProfile, 0, PROFILE_COUNT - 1);
@@ -532,6 +567,9 @@ export function migrateBackupForDampedBaseMode(text) {
           break;
         }
         output.push(record.raw);
+        if (record.name === "throttle_mode" && servoRate) {
+          output.push(`set servo_pwm_rate = ${servoRate}`);
+        }
         break;
       case "aux": {
         const tokens = record.tokens;
@@ -643,6 +681,9 @@ export function migrateBackupForDampedBaseMode(text) {
 
   if (rateAdded) {
     notes.push("added an always-on RATE mode for the bidirectional (4D) setup");
+  }
+  if (servoRate) {
+    notes.push(`set servo_pwm_rate to ${servoRate} Hz from the servos' own rates`);
   }
   for (const line of dropped) {
     notes.push(`removed ${line}: the setting no longer exists`);

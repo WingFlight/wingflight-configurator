@@ -237,6 +237,26 @@ test('a 4D dump reuses an empty mode slot, and an assigned RATE is kept', () => 
     assert.equal(outputLines(assigned).filter((line) => line.startsWith('aux ')).length, 1);
 });
 
+test('a 4D setup keeps the update rate all its servos had', () => {
+    const migrate = (...body) => outputLines(migrateBackupForDampedBaseMode(oldBackup([
+        ...body, 'set throttle_mode = BIDIRECTIONAL',
+    ]))).filter((line) => line.startsWith('set servo_pwm_rate'));
+    const servo = (n, rate) => `servo ${n} 1500 -500 500 500 500 ${rate} 0 0`;
+    const rule = (n, dst) => `mixer rule ${n} set SR ${dst} 1000 0 1000 0 0 0 0`;
+
+    assert.deepEqual(migrate(servo(1, 333), servo(2, 333), rule(0, 'S1'), rule(1, 'S2'), rule(2, 'M1')),
+        ['set servo_pwm_rate = 333']);
+    // the slowest servo in the mix decides; one outside the mix doesn't
+    assert.deepEqual(migrate(servo(1, 333), servo(2, 165), servo(3, 60), rule(0, 'S1'), rule(1, 'S2')),
+        ['set servo_pwm_rate = 165']);
+    // a mixed servo without a line has the default rate
+    assert.deepEqual(migrate(servo(1, 333), rule(0, 'S1'), rule(1, 'S2')), []);
+    // default mix: servos 1-4
+    assert.deepEqual(migrate(servo(1, 333), servo(2, 333), servo(3, 333)), []);
+    assert.deepEqual(migrate(servo(1, 333), servo(2, 333), servo(3, 333), servo(4, 333)),
+        ['set servo_pwm_rate = 333']);
+});
+
 test('removed 4D settings that had an effect are reported', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         'set throttle_mode = BIDIRECTIONAL',
