@@ -139,7 +139,7 @@ export function getDebugModes() {
   ];
 }
 
-export function getLogFields() {
+export function getLogFields(hasLock = false) {
   return [
     "command",
     "setpoint",
@@ -163,6 +163,7 @@ export function getLogFields() {
     "esc",
     "bec",
     "esc2",
+    ...(hasLock ? ["lock"] : []),
   ];
 }
 

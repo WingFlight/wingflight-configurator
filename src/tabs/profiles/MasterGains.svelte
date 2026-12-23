@@ -310,8 +310,12 @@
                   {/if}
                 </div>
               </td>
-              <td></td>
-              <td></td>
+              <td colspan="2">
+                {#if FC.PID_RUNTIME_GAINS?.dampedLock != null}
+                  {$i18n.t("profilesDampedLockLive")}
+                  {FC.PID_RUNTIME_GAINS.dampedLock}%
+                {/if}
+              </td>
             </tr>
             {#if CONFIGURATOR.expertMode}
               <tr>

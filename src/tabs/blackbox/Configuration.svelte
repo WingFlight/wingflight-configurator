@@ -86,7 +86,7 @@
     DEBUG_AXIS.map((label, value) => ({ value, label })),
   );
 
-  let logFields = $derived(getLogFields());
+  let logFields = $derived(getLogFields(FC.PID_RUNTIME_GAINS?.version >= 4));
 
   let showMode = $derived(FC.BLACKBOX.blackboxDevice !== 0);
   let showRateAndFlags = $derived(showMode && FC.BLACKBOX.blackboxMode !== 0);
