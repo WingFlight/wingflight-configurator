@@ -142,11 +142,15 @@
 
   // Live RATE_MODE from MSP_STATUS (refreshed by the status poll below).
   // Only the RATE row is highlighted while RATE is actually selected;
-  // DAMPED's Throw row is implicit, so it gets no highlight.
-  let rateActive = $derived.by(() => {
-    const rateIndex = FC.AUX_CONFIG?.indexOf("RATE") ?? -1;
-    return rateIndex >= 0 && bit_check(FC.CONFIG.mode, rateIndex);
-  });
+  // DAMPED's Throw row is implicit, so it gets no highlight. ADAPTIVE ATT
+  // LOCK forces the RATE base mode on every axis while it is engaged, so it
+  // counts as RATE too.
+  let rateActive = $derived.by(() =>
+    ["RATE", "ADAPTIVE ATT LOCK"].some((name) => {
+      const index = FC.AUX_CONFIG?.indexOf(name) ?? -1;
+      return index >= 0 && bit_check(FC.CONFIG.mode, index);
+    }),
+  );
 
   function updateLiveSetpoints() {
     liveSetpoints = {

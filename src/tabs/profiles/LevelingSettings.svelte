@@ -113,3 +113,102 @@
     </SubSection>
   </Section>
 {/if}
+
+{#if configuredModes.has("ADAPTIVE ATT LOCK") && FC.PID_PROFILE.hasAal}
+  <Section label="profilesAalGroup">
+    <SubSection>
+      {#each [["Roll", "aalGainRoll"], ["Pitch", "aalGainPitch"], ["Yaw", "aalGainYaw"]] as [axis, key] (key)}
+        <Field
+          id="aal-gain-{axis.toLowerCase()}"
+          label="profilesAalGain{axis}"
+          unit="°/s/°"
+        >
+          {#snippet tooltip()}
+            {$i18n.t("profilesAalGainHelp")}
+          {/snippet}
+          <NumberInput
+            id="aal-gain-{axis.toLowerCase()}"
+            min="0"
+            max="25"
+            step="0.1"
+            bind:value={
+              () => FC.PID_PROFILE[key] / 10,
+              (v) => (FC.PID_PROFILE[key] = Math.round(v * 10))
+            }
+          />
+        </Field>
+      {/each}
+      <Field id="aal-deadband" label="profilesAalDeadband" unit="%">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalDeadbandHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-deadband"
+          min="0"
+          max="100"
+          bind:value={FC.PID_PROFILE.aalDeadband}
+        />
+      </Field>
+      <Field id="aal-authority-min" label="profilesAalAuthorityMin" unit="%">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalAuthorityMinHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-authority-min"
+          min="0"
+          max="100"
+          bind:value={FC.PID_PROFILE.aalAuthorityMin}
+        />
+      </Field>
+      <Field id="aal-max-error" label="profilesAalMaxError" unit="°">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalMaxErrorHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-max-error"
+          min="5"
+          max="80"
+          bind:value={FC.PID_PROFILE.aalMaxError}
+        />
+      </Field>
+      <Field id="aal-relax-time" label="profilesAalRelaxTime" unit="ms">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalRelaxTimeHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-relax-time"
+          min="10"
+          max="2500"
+          step="10"
+          bind:value={
+            () => FC.PID_PROFILE.aalRelaxTime * 10,
+            (v) => (FC.PID_PROFILE.aalRelaxTime = Math.round(v / 10))
+          }
+        />
+      </Field>
+      <Field id="aal-capture-time" label="profilesAalCaptureTime" unit="ms">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalCaptureTimeHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-capture-time"
+          min="0"
+          max="2000"
+          step="10"
+          bind:value={FC.PID_PROFILE.aalCaptureTime}
+        />
+      </Field>
+      <Field id="aal-max-rate" label="profilesAalMaxRate" unit="°/s">
+        {#snippet tooltip()}
+          {$i18n.t("profilesAalMaxRateHelp")}
+        {/snippet}
+        <NumberInput
+          id="aal-max-rate"
+          min="10"
+          max="1800"
+          bind:value={FC.PID_PROFILE.aalMaxRate}
+        />
+      </Field>
+    </SubSection>
+  </Section>
+{/if}

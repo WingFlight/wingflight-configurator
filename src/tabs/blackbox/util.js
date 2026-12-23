@@ -135,6 +135,7 @@ export function getDebugModes() {
     "SNAP_RELAX",
     "PROP_HANG",
     "FBUS",
+    "AAL",
   ];
 }
 

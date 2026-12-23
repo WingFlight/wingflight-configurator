@@ -137,6 +137,17 @@ function defaultPidSlot() {
       propHangStrength: 100,
       propHangAngle: 20,
       propHangFade: 500,
+      // Adaptive Attitude Lock
+      hasAal: true,
+      aalGainRoll: 40,
+      aalGainPitch: 40,
+      aalGainYaw: 40,
+      aalDeadband: 5,
+      aalAuthorityMin: 0,
+      aalMaxError: 30,
+      aalRelaxTime: 20,
+      aalCaptureTime: 300,
+      aalMaxRate: 300,
       masterGainRoll: 100,
       masterGainPitch: 100,
       masterGainYaw: 100,
@@ -1190,8 +1201,11 @@ export function applyVirtualConfig() {
     "MANUAL",
     "TRIM CAPTURE",
     "RATE",
+    "ADAPTIVE ATT LOCK",
   ];
-  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66];
+  FC.AUX_CONFIG_IDS = [
+    0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66, 67,
+  ];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

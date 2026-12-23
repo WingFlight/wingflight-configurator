@@ -18,8 +18,9 @@
   // Permanent box IDs (wingflight-firmware msp/msp_box.c) and the box names
   // the FC reports for them, before and after the firmware#182 rename. ARM
   // is the only one the model can't fly without; the rest are optional,
-  // flight modes first and the PASSTHROUGH bench tool last. ATT HOLD and TRAINER
-  // need an accelerometer, so the FC only reports them on a board with one.
+  // flight modes first and the PASSTHROUGH bench tool last. ATT HOLD, ADAPTIVE
+  // ATT LOCK and TRAINER need an accelerometer, so the FC only reports them on a
+  // board with one (and ADAPTIVE ATT LOCK only on firmware that has it).
   const MODES = [
     { id: 0, key: "arm", names: ["ARM"], icon: "fa-power-off", required: true },
     {
@@ -46,6 +47,15 @@
       group: "rate",
     },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
+    // Adaptive Attitude Lock (flight/aal.c): flies on RATE, and any ANGLE, ATT HOLD or
+    // TRAINER switch overrides it, so it is warned about when it shares one of
+    // their switch positions.
+    {
+      id: 67,
+      key: "aal",
+      names: ["ADAPTIVE ATT LOCK"],
+      icon: "fa-anchor",
+    },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
     {
       id: 12,
@@ -178,6 +188,30 @@
       }
     }, SETTLE_MS);
   }
+
+  // Permanent IDs of ANGLE, ATT HOLD and TRAINER, which all override
+  // ADAPTIVE ATT LOCK.
+  const AAL_OVERRIDES = [1, 6, 47];
+
+  // True when an assigned ADAPTIVE ATT LOCK range overlaps an ANGLE, ATT HOLD
+  // or TRAINER range on the same channel: that switch position would never
+  // fly AAL.
+  let aalOverlaps = $derived.by(() => {
+    const aal = FC.MODE_RANGES.filter(
+      (r) => r.id === 67 && r.range.start < r.range.end,
+    );
+    return FC.MODE_RANGES.some(
+      (r) =>
+        AAL_OVERRIDES.includes(r.id) &&
+        r.range.start < r.range.end &&
+        aal.some(
+          (a) =>
+            a.auxChannelIndex === r.auxChannelIndex &&
+            a.range.start < r.range.end &&
+            r.range.start < a.range.end,
+        ),
+    );
+  });
 
   async function writeSlot(index, id, auxChannelIndex, range) {
     FC.MODE_RANGES[index] = { id, auxChannelIndex, range };
@@ -317,6 +351,9 @@
     {@render modeRow(mode)}
   {/each}
 </ul>
+{#if aalOverlaps}
+  <div class="note warn">{$i18n.t("setupWizardModesAalOverlap")}</div>
+{/if}
 
 <style lang="scss">
   .btn {

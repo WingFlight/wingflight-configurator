@@ -27,7 +27,7 @@ export function getModeDescription(modeName) {
 // isn't named here falls into a trailing "other" group so it stays reachable.
 export const MODE_GROUPS = [
     { key: 'Arming', modes: ['ARM', 'PREARM', 'FAILSAFE'] },
-    { key: 'Flight', modes: ['ANGLE', 'ATT HOLD', 'GYRO OFF', 'MANUAL', 'SETUP', 'PASSTHROUGH', 'TRAINER'] },
+    { key: 'Flight', modes: ['ANGLE', 'ATT HOLD', 'ADAPTIVE ATT LOCK', 'GYRO OFF', 'MANUAL', 'SETUP', 'PASSTHROUGH', 'TRAINER'] },
     // RATE and Trim Capture are paired: RATE uses the captured radio trim as
     // a surface offset instead of reading it as a rotation command.
     { key: 'Rate', modes: ['RATE', 'TRIM CAPTURE', 'AUTO TRIM'] },

@@ -7100,6 +7100,57 @@
     "profilesAttHoldMaxRateHelp": {
         "message": "Safety clamp (deg/s) on how fast Attitude Hold may rotate the aircraft back toward the frozen attitude once the sticks return inside the deadband."
     },
+    "profilesAalGroup": {
+        "message": "Adaptive Attitude Lock"
+    },
+    "profilesAalGainRoll": {
+        "message": "Roll spring gain"
+    },
+    "profilesAalGainPitch": {
+        "message": "Pitch spring gain"
+    },
+    "profilesAalGainYaw": {
+        "message": "Yaw spring gain"
+    },
+    "profilesAalGainHelp": {
+        "message": "Correction rate, in °/s per degree of error, that pulls the aircraft back to the reference attitude. Higher holds tighter but can oscillate. 0 turns the spring off on this axis"
+    },
+    "profilesAalDeadband": {
+        "message": "Stick deadband"
+    },
+    "profilesAalDeadbandHelp": {
+        "message": "Percent of stick treated as centred. Inside it the reference attitude stays put and the spring has full authority"
+    },
+    "profilesAalAuthorityMin": {
+        "message": "Spring at full stick"
+    },
+    "profilesAalAuthorityMinHelp": {
+        "message": "Percent of the spring kept at full stick. The spring fades from full at the deadband to this at full stick. 0 makes full stick feel like plain RATE"
+    },
+    "profilesAalMaxError": {
+        "message": "Max attitude error"
+    },
+    "profilesAalMaxErrorHelp": {
+        "message": "Largest attitude error the reference can store. If the aircraft is pushed further from the reference, the reference is dragged along, so the spring never pulls back more than this"
+    },
+    "profilesAalRelaxTime": {
+        "message": "Reference relax time"
+    },
+    "profilesAalRelaxTimeHelp": {
+        "message": "Time constant of the reference relaxing to the measured attitude at full stick. Shorter makes the reference follow the aircraft more closely while the stick is out, so less is pulled back on release"
+    },
+    "profilesAalCaptureTime": {
+        "message": "Capture fade-in"
+    },
+    "profilesAalCaptureTimeHelp": {
+        "message": "Time over which the spring fades in after the mode is switched on, so engaging it does not jerk the aircraft. 0 engages at once"
+    },
+    "profilesAalMaxRate": {
+        "message": "Max correction rate"
+    },
+    "profilesAalMaxRateHelp": {
+        "message": "Clamp, in °/s, on how fast the spring may rotate the aircraft back to the reference attitude"
+    },
     "rateSetupCopyRateProfile": {
         "message": "Copy rateprofile"
     },
@@ -8222,6 +8273,12 @@
     },
     "modeHelp ATT HOLD": {
         "message": "Holds whatever attitude the aircraft is in when the sticks are centered, even upside down or on its side."
+    },
+    "mode ADAPTIVE ATT LOCK": {
+        "message": "ADAPTIVE ATT LOCK"
+    },
+    "modeHelp ADAPTIVE ATT LOCK": {
+        "message": "Flies on the RATE base mode. Keeps the attitude you command: the stick moves a reference attitude, and a bounded spring pulls the aircraft back to it when the stick is centred. Spring authority fades as the stick moves out, so full stick feels like plain rate. Any ANGLE, ATT HOLD or TRAINER switch overrides it."
     },
     "mode SETUP": {
         "message": "PASSTHROUGH"
@@ -10152,6 +10209,9 @@
     "setupWizardModesOptional": {
         "message": "Optional"
     },
+    "setupWizardModesAalOverlap": {
+        "message": "ADAPTIVE ATT LOCK shares a switch position with ANGLE, ATT HOLD or TRAINER. Those modes override it, so it will never fly there. Give it its own position."
+    },
     "setupWizardModesOptionalHint": {
         "message": "Add the ones you want. A 3-position switch works well for off / TRAINER / ATT HOLD; if both are on, ATT HOLD wins."
     },
@@ -10190,6 +10250,12 @@
     },
     "setupWizardModes_trainer": {
         "message": "TRAINER"
+    },
+    "setupWizardModes_aal": {
+        "message": "ADAPTIVE ATT LOCK"
+    },
+    "setupWizardModesHelp_aal": {
+        "message": "Flies on RATE: the stick moves a held attitude, and a bounded spring holds it when the stick is centred. ATT HOLD, ANGLE and TRAINER switches override it, so keep one of those or a normal mode on a switch as a way out."
     },
     "setupWizardModesHelp_trainer": {
         "message": "Normal rate flying inside bank and pitch limits: the stabilizer stops the model rolling or pitching past them. It doesn't level the wings for you."
