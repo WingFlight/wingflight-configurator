@@ -41,6 +41,10 @@
       BASE_MODE_CONFIG: {
         gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority,
         iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit,
+        damped_lock: FC.BASE_MODE_CONFIG.damped_lock,
+        damped_lock_leak_time: FC.BASE_MODE_CONFIG.damped_lock_leak_time,
+        damped_lock_deadband: FC.BASE_MODE_CONFIG.damped_lock_deadband,
+        damped_lock_relax_time: FC.BASE_MODE_CONFIG.damped_lock_relax_time,
       },
     });
   }
@@ -251,6 +255,14 @@
       FC.BASE_MODE_CONFIG.iterm_stick_limit = [
         ...initialState.BASE_MODE_CONFIG.iterm_stick_limit,
       ];
+      for (const key of [
+        "damped_lock",
+        "damped_lock_leak_time",
+        "damped_lock_deadband",
+        "damped_lock_relax_time",
+      ]) {
+        FC.BASE_MODE_CONFIG[key] = initialState.BASE_MODE_CONFIG[key];
+      }
     }
   }
 

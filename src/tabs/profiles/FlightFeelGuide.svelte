@@ -6,8 +6,8 @@
   // what each one feels like in the air and which way to turn it. Always
   // visible rather than a tooltip, so it works on touch screens too.
   // `throttle` adds the Throttle (TPA) line (main loop only), `speed` the
-  // GPS Speed (SPA) line.
-  let { throttle = false, speed = false } = $props();
+  // GPS Speed (SPA) line, `lock` the DAMPED lock line.
+  let { throttle = false, speed = false, lock = false } = $props();
 
   let rows = $derived([
     { name: "profilesMasterGainColumn", text: "profilesFlightFeelGuideGain" },
@@ -23,6 +23,14 @@
       : []),
     ...(speed
       ? [{ name: "controlAxisSpeed", text: "profilesFlightFeelGuideSpeed" }]
+      : []),
+    ...(lock
+      ? [
+          {
+            name: "profilesDampedLock",
+            text: "profilesFlightFeelGuideDampedLock",
+          },
+        ]
       : []),
   ]);
 </script>

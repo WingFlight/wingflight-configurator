@@ -154,6 +154,8 @@ export function getFunctions() {
         { id: 123,  name: 'TVBouncebackRoll',            min: 1,     max: 10,   ticks: 1,    pips: [ 1, 3, 5, 7, 10 ] },
         { id: 124,  name: 'TVBouncebackPitch',           min: 1,     max: 10,   ticks: 1,    pips: [ 1, 3, 5, 7, 10 ] },
         { id: 125,  name: 'TVBouncebackYaw',             min: 1,     max: 10,   ticks: 1,    pips: [ 1, 3, 5, 7, 10 ] },
+        // DAMPED lock strength, percent (0 = off), flight/damped_lock.c.
+        { id: 126,  name: 'DampedLock',                  min: 0,     max: 100,  ticks: 10,   pips: [ 0, 25, 50, 75, 100 ] },
     ];
 }
 
@@ -176,7 +178,7 @@ export const FUNCTION_GROUPS = [
     { label: 'adjustmentsGroupPidGains', ids: [14, 18, 22, 15, 19, 23, 16, 20, 24, 17, 21, 25, 56, 57, 58, 59, 60] },
     { label: 'adjustmentsGroupFilters', ids: [33, 34, 35, 36, 37, 38] },
     { label: 'adjustmentsGroupYawDynamics', ids: [72, 74, 73] },
-    { label: 'adjustmentsGroupStability', ids: [47, 45, 46, 87, 88] },
+    { label: 'adjustmentsGroupStability', ids: [47, 45, 46, 87, 88, 126] },
     { label: 'adjustmentsGroupMasterGains', ids: [84, 85, 86, 114, 115, 116, 120, 121, 122] },
     { label: 'adjustmentsGroupAccTrim', ids: [64, 65] },
     { label: 'adjustmentsGroupThrustVector', ids: [95, 100, 105, 96, 101, 106, 97, 102, 107, 98, 103, 108, 99, 104, 109, 92, 93, 94, 117, 118, 119, 123, 124, 125] },
