@@ -3386,6 +3386,9 @@
     "adjustmentsFunctionHelpAttHoldGain": {
         "message": "How strongly Attitude Hold returns the model to its held attitude once the sticks are centred."
     },
+    "adjustmentsFunctionHelpDampedLock": {
+        "message": "DAMPED lock strength, percent. 0 is plain DAMPED; higher holds the attitude harder."
+    },
     "adjustmentsFunctionHelpTVHoldGain": {
         "message": "How strongly TV Attitude Hold returns the thrust vector loop to its held attitude once the sticks are centred."
     },
@@ -3814,6 +3817,9 @@
     },
     "adjustmentsFunctionAttHoldGain": {
         "message": "Attitude Hold Gain"
+    },
+    "adjustmentsFunctionDampedLock": {
+        "message": "DAMPED Lock"
     },
     "adjustmentsFunctionTVMasterGainRoll": {
         "message": "TV Master Gain Roll"
@@ -6913,6 +6919,39 @@
     },
     "profilesItermStickLimitHelp": {
         "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
+    },
+    "profilesDampedLockGroup": {
+        "message": "DAMPED lock"
+    },
+    "profilesDampedLock": {
+        "message": "DAMPED lock"
+    },
+    "profilesDampedLockHint": {
+        "message": "0 = off. Higher holds attitude harder; radio trim still sets the steady state."
+    },
+    "profilesDampedLockHelp": {
+        "message": "In DAMPED, holds the attitude the stick leaves the aircraft at, so a gust or a change of speed is pushed back instead of only damped. 0 is plain DAMPED. The held attitude slowly lets go towards the aircraft, so the radio trim still sets where it flies hands-off."
+    },
+    "profilesDampedLockAdvanced": {
+        "message": "Advanced"
+    },
+    "profilesDampedLockLeakTime": {
+        "message": "Leak time"
+    },
+    "profilesDampedLockLeakTimeHelp": {
+        "message": "Time constant of the held attitude letting go towards the aircraft. Shorter lets the radio trim take over sooner; longer holds against slow disturbances for longer."
+    },
+    "profilesDampedLockDeadband": {
+        "message": "Deadband"
+    },
+    "profilesDampedLockDeadbandHelp": {
+        "message": "Stick deflection, in percent, inside which the lock has full authority. It fades out as the stick moves beyond this."
+    },
+    "profilesDampedLockRelaxTime": {
+        "message": "Relax time"
+    },
+    "profilesDampedLockRelaxTimeHelp": {
+        "message": "Time constant of the held attitude following the aircraft at full stick. Shorter leaves less to pull back when the stick is released."
     },
     "profilesItermDecayGroup": {
         "message": "I-Term Decay"

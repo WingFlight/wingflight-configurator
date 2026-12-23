@@ -5,6 +5,20 @@ import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { clampServoConfig } from "@/js/servoLimits.js";
 import { getManufacturer } from "@/tabs/esc_programming/manufacturers/index.js";
+import {
+  BASE_MODE_DEFAULTS,
+  DAMPED_LOCK_LEAK_TIME_MIN,
+  DAMPED_LOCK_MAX,
+  DAMPED_LOCK_RELAX_TIME_MIN,
+} from "@/js/BaseMode.js";
+
+// DAMPED lock defaults (pg/pid.c resetDampedLockConfig), one copy per PID profile slot.
+const DAMPED_LOCK_DEFAULTS = {
+  damped_lock: BASE_MODE_DEFAULTS.damped_lock,
+  damped_lock_leak_time: BASE_MODE_DEFAULTS.damped_lock_leak_time,
+  damped_lock_deadband: BASE_MODE_DEFAULTS.damped_lock_deadband,
+  damped_lock_relax_time: BASE_MODE_DEFAULTS.damped_lock_relax_time,
+};
 
 // MSP_SELECT_SETTING's index offset for "select rate profile N" (see Rates.svelte)
 const RATE_PROFILE_MASK = 128;
@@ -161,6 +175,8 @@ function defaultPidSlot() {
       gyro_authority: [40, 40, 40],
       iterm_stick_limit: [0, 0, 0],
     },
+    // ... and its DAMPED lock (dampedLockConfig_t), payload version 5
+    lock: { ...DAMPED_LOCK_DEFAULTS },
   };
 }
 
@@ -255,6 +271,7 @@ function loadPidSlot(index) {
   Object.assign(FC.PID_PROFILE, slot.profile);
   FC.BASE_MODE_CONFIG.gyro_authority = slot.axis.gyro_authority.slice();
   FC.BASE_MODE_CONFIG.iterm_stick_limit = slot.axis.iterm_stick_limit.slice();
+  Object.assign(FC.BASE_MODE_CONFIG, slot.lock);
   FC.CONFIG.profile = index;
 }
 
@@ -266,6 +283,7 @@ function storePidSlot() {
       gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority.slice(),
       iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit.slice(),
     },
+    lock: dampedLockOf(FC.BASE_MODE_CONFIG),
   };
 }
 
@@ -659,18 +677,32 @@ function encodeSrxl2EscConfig() {
   return Uint8Array.from(buffer);
 }
 
-// MSP2_WING_BASE_MODE_CONFIG: payload version 4, throws of the active rate
-// profile, damping of the active PID profile and status flags. There is no
-// base mode logic in virtual mode, so RATE is never flown or selected.
+// MSP2_WING_BASE_MODE_CONFIG: payload version 5, throws of the active rate
+// profile, damping of the active PID profile, status flags and the active PID
+// profile's DAMPED lock. There is no base mode logic in virtual mode, so RATE
+// is never flown or selected.
 function encodeBaseModeConfig() {
   const config = FC.BASE_MODE_CONFIG;
   const buffer = [];
-  buffer.push8(4); // payload version
+  buffer.push8(5); // payload version
   for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
   buffer.push8(0);
+  buffer.push8(config.damped_lock);
+  buffer.push8(config.damped_lock_leak_time);
+  buffer.push8(config.damped_lock_deadband);
+  buffer.push8(config.damped_lock_relax_time);
   return Uint8Array.from(buffer);
+}
+
+function dampedLockOf(config) {
+  return {
+    damped_lock: config.damped_lock,
+    damped_lock_leak_time: config.damped_lock_leak_time,
+    damped_lock_deadband: config.damped_lock_deadband,
+    damped_lock_relax_time: config.damped_lock_relax_time,
+  };
 }
 
 // Runs a virtual reply through the real decoder, so FC is updated exactly as it would
@@ -707,10 +739,13 @@ export function getVirtualResponse(code, requestData) {
       return undefined;
     case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
       return decodeVirtualReply(code, encodeBaseModeConfig());
-    // Exactly 9 bytes, as msp.c requires. Values are clamped like the FC's
-    // setter, then stored in the globals and the active profiles' slots.
+    // Exactly 9 bytes, or 13 with the DAMPED lock, as msp.c requires. Values
+    // are clamped like the FC's setter, then stored in the globals and the
+    // active profiles' slots.
     case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
-      if (requestData?.length !== 9) return undefined;
+      if (requestData?.length !== 9 && requestData?.length !== 13) {
+        return undefined;
+      }
       const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
       const config = FC.BASE_MODE_CONFIG;
       config.stick_throw = Array.from(requestData.slice(0, 3), (v) =>
@@ -729,6 +764,19 @@ export function getVirtualResponse(code, requestData) {
         gyro_authority: config.gyro_authority.slice(),
         iterm_stick_limit: config.iterm_stick_limit.slice(),
       };
+      if (requestData.length === 13) {
+        config.damped_lock = Math.min(requestData[9], DAMPED_LOCK_MAX);
+        config.damped_lock_leak_time = Math.max(
+          requestData[10],
+          DAMPED_LOCK_LEAK_TIME_MIN,
+        );
+        config.damped_lock_deadband = Math.min(requestData[11], 100);
+        config.damped_lock_relax_time = Math.max(
+          requestData[12],
+          DAMPED_LOCK_RELAX_TIME_MIN,
+        );
+        pidSlots[FC.CONFIG.profile].lock = dampedLockOf(config);
+      }
       return undefined;
     }
     case MSPCodes.MSP_SELECT_SETTING: {
