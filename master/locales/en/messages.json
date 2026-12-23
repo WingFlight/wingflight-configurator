@@ -3387,7 +3387,7 @@
         "message": "How strongly Attitude Hold returns the model to its held attitude once the sticks are centred."
     },
     "adjustmentsFunctionHelpDampedLock": {
-        "message": "DAMPED lock strength, percent. 0 is plain DAMPED; higher holds the attitude harder."
+        "message": "Use one dedicated AUX knob. In continuous mode the full receiver span is fixed. Low turns the lock off, centre uses the saved profile strength and high gives 100%. The knob can share a gain channel. Keep it separate from mode and profile switches."
     },
     "adjustmentsFunctionHelpTVHoldGain": {
         "message": "How strongly TV Attitude Hold returns the thrust vector loop to its held attitude once the sticks are centred."
@@ -6920,14 +6920,20 @@
     "profilesItermStickLimitHelp": {
         "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
     },
+    "blackboxLog_lock": {
+        "message": "DAMPED lock"
+    },
+    "profilesDampedLockLive": {
+        "message": "Live"
+    },
     "profilesDampedLock": {
         "message": "DAMPED Lock"
     },
     "profilesDampedLockHelp": {
-        "message": "In DAMPED, holds the attitude the stick leaves the aircraft at, so a gust is pushed back instead of only damped. 0 = off. Higher holds attitude harder; the held attitude slowly lets go, so the radio trim still sets the steady state."
+        "message": "Holds bank and nose angle against gusts. Independent of Master Gain. A knob can turn the lock on even with the saved strength at 0%. Live shows the knob setting before ground scaling."
     },
     "profilesFlightFeelGuideDampedLock": {
-        "message": "A light hold on the attitude in DAMPED. Gusts are resisted, but radio trim still sets the steady state, and the stick always overrides it. 0 = off. Raise it until gusts are held; lower it if the model feels stiff."
+        "message": "Resists brief changes in bank and nose angle. An out-of-trim model can still roll slowly. Reduce strength if the model oscillates. Master Gain does not scale this correction."
     },
     "profilesDampedLockLeakTime": {
         "message": "Leak time"
@@ -6945,7 +6951,7 @@
         "message": "Relax time"
     },
     "profilesDampedLockRelaxTimeHelp": {
-        "message": "Time constant of the held attitude following the aircraft at full stick. Shorter leaves less to pull back when the stick is released."
+        "message": "Extra time constant for releasing existing error as the stick moves, on the ground or at a surface limit. The lock follows stick-driven rotation immediately."
     },
     "profilesItermDecayGroup": {
         "message": "I-Term Decay"
