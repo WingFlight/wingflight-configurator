@@ -6920,20 +6920,14 @@
     "profilesItermStickLimitHelp": {
         "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
     },
-    "profilesDampedLockGroup": {
-        "message": "DAMPED lock"
-    },
     "profilesDampedLock": {
-        "message": "DAMPED lock"
-    },
-    "profilesDampedLockHint": {
-        "message": "0 = off. Higher holds attitude harder; radio trim still sets the steady state."
+        "message": "DAMPED Lock"
     },
     "profilesDampedLockHelp": {
-        "message": "In DAMPED, holds the attitude the stick leaves the aircraft at, so a gust or a change of speed is pushed back instead of only damped. 0 is plain DAMPED. The held attitude slowly lets go towards the aircraft, so the radio trim still sets where it flies hands-off."
+        "message": "In DAMPED, holds the attitude the stick leaves the aircraft at, so a gust is pushed back instead of only damped. 0 = off. Higher holds attitude harder; the held attitude slowly lets go, so the radio trim still sets the steady state."
     },
-    "profilesDampedLockAdvanced": {
-        "message": "Advanced"
+    "profilesFlightFeelGuideDampedLock": {
+        "message": "A light hold on the attitude in DAMPED. Gusts are resisted, but radio trim still sets the steady state, and the stick always overrides it. 0 = off. Raise it until gusts are held; lower it if the model feels stiff."
     },
     "profilesDampedLockLeakTime": {
         "message": "Leak time"
