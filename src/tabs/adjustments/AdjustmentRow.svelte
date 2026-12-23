@@ -1,6 +1,7 @@
 <script>
   import wNumb from "wnumb";
 
+  import { DAMPED_LOCK_ADJUSTMENT_FUNCTION } from "./adjustmentState.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
 
@@ -138,6 +139,13 @@
     adjType > 0 ? toPercent(adjChannelPos) : null,
   );
 
+  // Function 126 uses a fixed centre and endpoints on firmware reporting
+  // the live strength. A linear range preview would misreport the correction.
+  let lockKnob = $derived(
+    adjType === 1 &&
+      adjRange.adjFunction === DAMPED_LOCK_ADJUSTMENT_FUNCTION &&
+      FC.PID_RUNTIME_GAINS?.dampedLock != null,
+  );
   let adjResult = $derived(
     calcAdjValue(adjRange, adjType, enaChannelPos, adjChannelPos, ALWAYS_ON_CH),
   );
@@ -280,69 +288,78 @@
         />
       </div>
     </div>
-    <div class="cell ch-slider">
-      <div class="slider-wrap" class:disabled={adjType === 0}>
-        <RangeSlider
-          compact
-          opts={rangeSliderOpts}
-          bind:start={adjRange.adjRange1.start}
-          bind:end={adjRange.adjRange1.end}
-          markerPercent={adjMarkerPercent}
-        />
-      </div>
-      {#if adjType === 2}
-        <div class="slider-wrap">
+    {#if lockKnob}
+      <div class="cell ch-slider">988 / 1500 / 2012 &micro;s</div>
+      <div class="cell ch-range"></div>
+    {:else}
+      <div class="cell ch-slider">
+        <div class="slider-wrap" class:disabled={adjType === 0}>
           <RangeSlider
             compact
-            opts={incSliderOpts}
-            bind:start={adjRange.adjRange2.start}
-            bind:end={adjRange.adjRange2.end}
+            opts={rangeSliderOpts}
+            bind:start={adjRange.adjRange1.start}
+            bind:end={adjRange.adjRange1.end}
+            markerPercent={adjMarkerPercent}
           />
         </div>
-      {/if}
-    </div>
-    <div class="cell ch-range">
-      <div class="range-line" class:disabled={adjType === 0}>
-        <NumberInput
-          min={AUX_MIN}
-          max={adjRange.adjRange1.end}
-          step="5"
-          disabled={adjType === 0}
-          bind:value={adjRange.adjRange1.start}
-        />
-        <span class="dash">-</span>
-        <NumberInput
-          min={adjRange.adjRange1.start}
-          max={AUX_MAX}
-          step="5"
-          disabled={adjType === 0}
-          bind:value={adjRange.adjRange1.end}
-        />
+        {#if adjType === 2}
+          <div class="slider-wrap">
+            <RangeSlider
+              compact
+              opts={incSliderOpts}
+              bind:start={adjRange.adjRange2.start}
+              bind:end={adjRange.adjRange2.end}
+            />
+          </div>
+        {/if}
       </div>
-      {#if adjType === 2}
-        <div class="range-line">
+      <div class="cell ch-range">
+        <div class="range-line" class:disabled={adjType === 0}>
           <NumberInput
             min={AUX_MIN}
-            max={adjRange.adjRange2.end}
+            max={adjRange.adjRange1.end}
             step="5"
-            bind:value={adjRange.adjRange2.start}
+            disabled={adjType === 0}
+            bind:value={adjRange.adjRange1.start}
           />
           <span class="dash">-</span>
           <NumberInput
-            min={adjRange.adjRange2.start}
+            min={adjRange.adjRange1.start}
             max={AUX_MAX}
             step="5"
-            bind:value={adjRange.adjRange2.end}
+            disabled={adjType === 0}
+            bind:value={adjRange.adjRange1.end}
           />
         </div>
-      {/if}
-    </div>
+        {#if adjType === 2}
+          <div class="range-line">
+            <NumberInput
+              min={AUX_MIN}
+              max={adjRange.adjRange2.end}
+              step="5"
+              bind:value={adjRange.adjRange2.start}
+            />
+            <span class="dash">-</span>
+            <NumberInput
+              min={adjRange.adjRange2.start}
+              max={AUX_MAX}
+              step="5"
+              bind:value={adjRange.adjRange2.end}
+            />
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     <!-- row 3: function -->
     <div class="cell func" class:disabled={adjType === 0}>
       <div class="value-line">
         <span class="value-label">{$i18n.t("adjustmentFunctionValue")}</span>
-        <span class="value-box">{adjResult.string}</span>
+        <span class="value-box"
+          >{lockKnob
+            ? FC.PID_RUNTIME_GAINS.dampedLock + "%"
+            : adjResult.string}</span
+        >
       </div>
 
       {#if adjType === 2}
@@ -352,32 +369,39 @@
         </div>
       {/if}
     </div>
-    <div class="cell func-slider">
-      <div class="slider-wrap" class:disabled={adjType === 0}>
-        <RangeSlider
-          compact
-          opts={initialValSliderOpts}
-          bind:start={adjRange.adjMin}
-          bind:end={adjRange.adjMax}
-          markerPercent={valMarkerPercent}
+    {#if lockKnob}
+      <div class="cell func-slider">
+        0% / {$i18n.t("profilesDampedLock")} / 100%
+      </div>
+      <div class="cell func-range"></div>
+    {:else}
+      <div class="cell func-slider">
+        <div class="slider-wrap" class:disabled={adjType === 0}>
+          <RangeSlider
+            compact
+            opts={initialValSliderOpts}
+            bind:start={adjRange.adjMin}
+            bind:end={adjRange.adjMax}
+            markerPercent={valMarkerPercent}
+          />
+        </div>
+      </div>
+      <div class="cell func-range range-line" class:disabled={adjType === 0}>
+        <NumberInput
+          min={adjConfig.min}
+          max={adjRange.adjMax}
+          disabled={adjType === 0}
+          bind:value={adjRange.adjMin}
+        />
+        <span class="dash">-</span>
+        <NumberInput
+          min={adjRange.adjMin}
+          max={adjConfig.max}
+          disabled={adjType === 0}
+          bind:value={adjRange.adjMax}
         />
       </div>
-    </div>
-    <div class="cell func-range range-line" class:disabled={adjType === 0}>
-      <NumberInput
-        min={adjConfig.min}
-        max={adjRange.adjMax}
-        disabled={adjType === 0}
-        bind:value={adjRange.adjMin}
-      />
-      <span class="dash">-</span>
-      <NumberInput
-        min={adjRange.adjMin}
-        max={adjConfig.max}
-        disabled={adjType === 0}
-        bind:value={adjRange.adjMax}
-      />
-    </div>
+    {/if}
   </div>
 </GroupCard>
 

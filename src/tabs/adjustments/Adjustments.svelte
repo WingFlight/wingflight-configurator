@@ -4,6 +4,7 @@
 
   import { AUTO_CHANNEL, channelFromFc } from "@/js/aux_channel.js";
   import * as config from "@/js/config.js";
+  import { DAMPED_LOCK_ADJUSTMENT_FUNCTION } from "./adjustmentState.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { showErrorDialog } from "@/js/main.js";
@@ -241,6 +242,7 @@
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_RC);
     await MSP.promise(MSPCodes.MSP_ADJUSTMENT_RANGES);
+    await MSP.promise(MSPCodes.MSP2_WING_EFFECTIVE_PID_GAINS);
     for (const range of FC.ADJUSTMENT_RANGES) {
       range.adjChannel = channelFromFc(range.adjChannel);
     }
@@ -256,6 +258,14 @@
     pollerInterval = setInterval(async () => {
       await MSP.promise(MSPCodes.MSP_RC);
       autoSelectChannel();
+      if (
+        FC.PID_RUNTIME_GAINS?.version >= 4 &&
+        FC.ADJUSTMENT_RANGES.some(
+          (range) => range.adjFunction === DAMPED_LOCK_ADJUSTMENT_FUNCTION,
+        )
+      ) {
+        await MSP.promise(MSPCodes.MSP2_WING_EFFECTIVE_PID_GAINS);
+      }
     }, 200);
   });
 

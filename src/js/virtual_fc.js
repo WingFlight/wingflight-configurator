@@ -343,7 +343,7 @@ function encodeEffectivePidGains() {
   const atten = Math.max(0.25, fwTpa);
 
   const buffer = [];
-  buffer.push8(3); // payload version
+  buffer.push8(4); // payload version
   buffer.push8(profile.pid_mode);
   buffer.push32(centi(fwTpa * 100));
 
@@ -367,6 +367,7 @@ function encodeEffectivePidGains() {
   buffer.push32(centi(100)); // SPA scale: no GPS fix
   buffer.push16(0); // SPA speed
   buffer.push8(profile.fwSpaCurve > 0 ? 1 : 0);
+  buffer.push8(pidSlots[FC.CONFIG.profile].lock.damped_lock);
 
   return Uint8Array.from(buffer);
 }
