@@ -543,6 +543,10 @@ MspHelper.prototype.process_data = function(dataHandler) {
                     runtimeGains.fwSpaEnabled = false;
                 }
 
+                // Payload v4 adds the knob-adjusted percentage before ground scaling.
+                if (version >= 4 && data.remaining() >= 1) {
+                    runtimeGains.dampedLock = data.readU8();
+                }
                 FC.PID_RUNTIME_GAINS = runtimeGains;
                 break;
             }

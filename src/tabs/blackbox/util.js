@@ -135,11 +135,12 @@ export function getDebugModes() {
     "SNAP_RELAX",
     "PROP_HANG",
     "FBUS",
+    "DAMPED_LOCK",
     "REVERSE_FLIGHT",
   ];
 }
 
-export function getLogFields() {
+export function getLogFields(hasLock = false) {
   return [
     "command",
     "setpoint",
@@ -163,6 +164,7 @@ export function getLogFields() {
     "esc",
     "bec",
     "esc2",
+    ...(hasLock ? ["lock"] : []),
   ];
 }
 

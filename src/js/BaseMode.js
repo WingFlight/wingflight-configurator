@@ -8,18 +8,33 @@
 // and written back as 0 so saving migrates the board to DAMPED. The throws
 // share the axis expo from MSP_RC_TUNING.
 //
+// Payload version 5 appends the DAMPED lock of the current PID profile
+// (flight/damped_lock.c) after the status byte: strength, leak time, deadband
+// and relax time, one byte each. The write then takes 13 bytes with the lock
+// in the same order. It is only sent to firmware that replied version 5, so
+// older firmware still gets the 9 bytes it accepts.
+//
 // Newer firmware appends the per-axis rate mode (bit 0 roll, 1 pitch, 2 yaw:
-// the RATE switch applies to the axis, else it stays DAMPED) to the version 4
-// reply after the status, and takes it as a 10th byte of the write.
+// the RATE switch applies to the axis, else it stays DAMPED) to the version 5
+// reply after the lock, and takes it as a 14th byte of the write.
 
 export const STICK_THROW_MIN = 10;
 export const STICK_THROW_MAX = 100;
 export const GYRO_AUTHORITY_MIN = 5;
+export const DAMPED_LOCK_MAX = 100;
+export const DAMPED_LOCK_LEAK_TIME_MIN = 5;
+export const DAMPED_LOCK_RELAX_TIME_MIN = 1;
 
 export const BASE_MODE_DEFAULTS = {
     stick_throw: [41, 33, 30],
     gyro_authority: [40, 40, 40],
     iterm_stick_limit: [0, 0, 0],
+    // DAMPED lock: strength (percent, 0 = off), leak time (0.1 s), deadband
+    // (percent of stick) and relax time (10 ms), as pg/pid.c resets them
+    damped_lock: 0,
+    damped_lock_leak_time: 30,
+    damped_lock_deadband: 5,
+    damped_lock_relax_time: 20,
     rate_mode: [true, true, true],
 };
 
@@ -34,6 +49,8 @@ export function createBaseModeConfig() {
         hasRateMode: false,
         // false until firmware that has MSP2_WING_BASE_MODE_CONFIG replies
         hasBaseMode: false,
+        // false until firmware that replies payload version 5 does
+        hasDampedLock: false,
         // Read-only status from the last reply
         rate_flown: false,
         rate_selected: false,
@@ -44,6 +61,7 @@ export function createBaseModeConfig() {
 
 export function readBaseModeConfig(data, config) {
     config.hasBaseMode = false;
+    config.hasDampedLock = false;
     config.hasRateMode = false;
     config.payloadVersion = 4;
     const version = data.readU8();
@@ -54,6 +72,10 @@ export function readBaseModeConfig(data, config) {
         data.readU8(); // legacy rate_default: ignored, saving writes DAMPED
     } else if (version === 4) {
         if (data.remaining() < 10) {
+            return;
+        }
+    } else if (version === 5) {
+        if (data.remaining() < 14) {
             return;
         }
     } else {
@@ -67,8 +89,15 @@ export function readBaseModeConfig(data, config) {
     const status = data.readU8();
     config.rate_flown = Boolean(status & 1);
     config.rate_selected = Boolean(status & 2);
+    if (version >= 5) {
+        config.damped_lock = data.readU8();
+        config.damped_lock_leak_time = data.readU8();
+        config.damped_lock_deadband = data.readU8();
+        config.damped_lock_relax_time = data.readU8();
+        config.hasDampedLock = true;
+    }
     config.payloadVersion = version;
-    config.hasRateMode = version === 4 && data.remaining() >= 1;
+    config.hasRateMode = version === 5 && data.remaining() >= 1;
     const rateMode = config.hasRateMode ? data.readU8() : 7;
     config.rate_mode = [0, 1, 2].map((i) => Boolean(rateMode & (1 << i)));
     config.hasBaseMode = true;
@@ -81,8 +110,14 @@ export function writeBaseModeConfig(buffer, config) {
     for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
     for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
     for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
-    if (config.hasRateMode) {
-        buffer.push8(config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0));
+    if (config.payloadVersion >= 5 && config.hasDampedLock) {
+        buffer.push8(config.damped_lock)
+            .push8(config.damped_lock_leak_time)
+            .push8(config.damped_lock_deadband)
+            .push8(config.damped_lock_relax_time);
+        if (config.hasRateMode) {
+            buffer.push8(config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0));
+        }
     }
 }
 

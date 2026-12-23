@@ -1,6 +1,12 @@
 <script>
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
+  import { CONFIGURATOR } from "@/js/configurator.svelte.js";
+  import {
+    DAMPED_LOCK_LEAK_TIME_MIN,
+    DAMPED_LOCK_MAX,
+    DAMPED_LOCK_RELAX_TIME_MIN,
+  } from "@/js/BaseMode.js";
   import { isGpsActive } from "@/tabs/configuration/util.js";
 
   import FlightFeelGuide from "./FlightFeelGuide.svelte";
@@ -10,6 +16,7 @@
   import {
     ITERM_DECAY_TIME_ADJUSTMENT_FUNCTIONS,
     BOUNCEBACK_ADJUSTMENT_FUNCTIONS,
+    DAMPED_LOCK_ADJUSTMENT_FUNCTION,
     MASTER_GAIN_ADJUSTMENT_FUNCTIONS,
     adjustmentChannelLabel,
     adjustmentTitle,
@@ -89,6 +96,15 @@
 
   let rows = $derived(
     showSpeed ? [...MASTER_GAIN_AXES, SPEED_ROW] : MASTER_GAIN_AXES,
+  );
+
+  // DAMPED lock (firmware flight/damped_lock.c, MSP2_WING_BASE_MODE_CONFIG
+  // payload version 5): one strength per PID profile, plus three Expert Mode
+  // tuning rows. Leak time is stored in 0.1 s and relax time in 10 ms; both
+  // are shown in plain units.
+  let showLock = $derived(FC.BASE_MODE_CONFIG.hasDampedLock);
+  let lockAdjustment = $derived(
+    getAdjustmentState(DAMPED_LOCK_ADJUSTMENT_FUNCTION),
   );
 
   function masterGainAdjustmentState(axisIndex) {
@@ -264,10 +280,123 @@
               </td>
             </tr>
           {/each}
+          {#if showLock}
+            <tr>
+              <td class="axis LOCK">
+                <span class="axis-label">
+                  {$i18n.t("profilesDampedLock")} [%]
+                  <HelpIcon>{$i18n.t("profilesDampedLockHelp")}</HelpIcon>
+                </span>
+              </td>
+              <td>
+                <div
+                  class="runtime-control"
+                  class:runtime-controlled={lockAdjustment}
+                  class:runtime-active={lockAdjustment?.active}
+                  title={adjustmentTitle(lockAdjustment)}
+                >
+                  <NumberInput
+                    id="damped-lock"
+                    min="0"
+                    max={DAMPED_LOCK_MAX}
+                    bind:value={FC.BASE_MODE_CONFIG.damped_lock}
+                  />
+                  {#if lockAdjustment}
+                    <span class="adjustment-badge">
+                      {lockAdjustment.active
+                        ? (adjustmentChannelLabel(lockAdjustment) ?? "LIVE")
+                        : "ADJ"}
+                    </span>
+                  {/if}
+                </div>
+              </td>
+              <td colspan="2">
+                {#if FC.PID_RUNTIME_GAINS?.dampedLock != null}
+                  {$i18n.t("profilesDampedLockLive")}
+                  {FC.PID_RUNTIME_GAINS.dampedLock}%
+                {/if}
+              </td>
+            </tr>
+            {#if CONFIGURATOR.expertMode}
+              <tr>
+                <td class="axis LOCK sub">
+                  <span class="axis-label">
+                    {$i18n.t("profilesDampedLockLeakTime")} [s]
+                    <HelpIcon
+                      >{$i18n.t("profilesDampedLockLeakTimeHelp")}</HelpIcon
+                    >
+                  </span>
+                </td>
+                <td>
+                  <NumberInput
+                    id="damped-lock-leak-time"
+                    min={DAMPED_LOCK_LEAK_TIME_MIN / 10}
+                    max="25"
+                    step="0.1"
+                    bind:value={
+                      () => FC.BASE_MODE_CONFIG.damped_lock_leak_time / 10,
+                      (v) =>
+                        (FC.BASE_MODE_CONFIG.damped_lock_leak_time = Math.round(
+                          v * 10,
+                        ))
+                    }
+                  />
+                </td>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="axis LOCK sub">
+                  <span class="axis-label">
+                    {$i18n.t("profilesDampedLockDeadband")} [%]
+                    <HelpIcon
+                      >{$i18n.t("profilesDampedLockDeadbandHelp")}</HelpIcon
+                    >
+                  </span>
+                </td>
+                <td>
+                  <NumberInput
+                    id="damped-lock-deadband"
+                    min="0"
+                    max="100"
+                    bind:value={FC.BASE_MODE_CONFIG.damped_lock_deadband}
+                  />
+                </td>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="axis LOCK sub">
+                  <span class="axis-label">
+                    {$i18n.t("profilesDampedLockRelaxTime")} [ms]
+                    <HelpIcon
+                      >{$i18n.t("profilesDampedLockRelaxTimeHelp")}</HelpIcon
+                    >
+                  </span>
+                </td>
+                <td>
+                  <NumberInput
+                    id="damped-lock-relax-time"
+                    min={DAMPED_LOCK_RELAX_TIME_MIN * 10}
+                    max="2500"
+                    step="10"
+                    bind:value={
+                      () => FC.BASE_MODE_CONFIG.damped_lock_relax_time * 10,
+                      (v) =>
+                        (FC.BASE_MODE_CONFIG.damped_lock_relax_time =
+                          Math.round(v / 10))
+                    }
+                  />
+                </td>
+                <td></td>
+                <td></td>
+              </tr>
+            {/if}
+          {/if}
         </tbody>
       </table>
     </div>
-    <FlightFeelGuide throttle speed={showSpeed} />
+    <FlightFeelGuide throttle speed={showSpeed} lock={showLock} />
   </div>
 </Section>
 
@@ -425,6 +554,16 @@
     background-color: hsl(190, 80%, 82%);
   }
 
+  .axis.LOCK {
+    background-color: hsl(280, 60%, 88%);
+  }
+
+  // Expert Mode lock tuning rows: lighter, indented under the strength row.
+  .axis.LOCK.sub {
+    padding-left: 24px;
+    font-weight: 400;
+  }
+
   :global(html[data-theme="dark"]) .axis.ROLL {
     background-color: hsl(0, 40%, 30%);
   }
@@ -443,6 +582,10 @@
 
   :global(html[data-theme="dark"]) .axis.SPEED {
     background-color: hsl(190, 40%, 28%);
+  }
+
+  :global(html[data-theme="dark"]) .axis.LOCK {
+    background-color: hsl(280, 25%, 30%);
   }
 
   // This table has room to spare even at desktop density - it's not the

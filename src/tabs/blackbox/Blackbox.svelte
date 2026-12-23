@@ -48,6 +48,7 @@
     await MSP.promise(MSPCodes.MSP_SDCARD_SUMMARY);
     await MSP.promise(MSPCodes.MSP_BLACKBOX_CONFIG);
     await MSP.promise(MSPCodes.MSP_DEBUG_CONFIG);
+    await MSP.promise(MSPCodes.MSP2_WING_EFFECTIVE_PID_GAINS);
 
     initialState = snapshotState();
     loading = false;

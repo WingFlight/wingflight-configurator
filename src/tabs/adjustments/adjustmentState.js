@@ -37,6 +37,9 @@ export const TV_ITERM_DECAY_TIME_ADJUSTMENT_FUNCTIONS = [117, 118, 119]; // Roll
 
 // Per-axis Bounce Back score (1-10), main loop and Thrust Vector loop.
 export const BOUNCEBACK_ADJUSTMENT_FUNCTIONS = [120, 121, 122]; // Roll/Pitch/Yaw
+
+// DAMPED lock strength (flight/damped_lock.c) -- a single scalar per PID profile.
+export const DAMPED_LOCK_ADJUSTMENT_FUNCTION = 126;
 export const TV_BOUNCEBACK_ADJUSTMENT_FUNCTIONS = [123, 124, 125]; // Roll/Pitch/Yaw
 
 // Mixer rule role (Mixer.ROLE_*, pg/mixer.h) -> the adjustment function that
