@@ -21,7 +21,6 @@
   import TrainerSettings from "./TrainerSettings.svelte";
   import MasterGains from "./MasterGains.svelte";
   import AxisFeel from "./AxisFeel.svelte";
-  import DampedLock from "./DampedLock.svelte";
 
   let loading = $state(true);
   let initialState = $state(null);
@@ -322,9 +321,6 @@
         <MasterGains />
         {#if FC.BASE_MODE_CONFIG.hasBaseMode}
           <AxisFeel />
-        {/if}
-        {#if FC.BASE_MODE_CONFIG.hasDampedLock}
-          <DampedLock />
         {/if}
       {/if}
       {#if configuredModes.has("TRAINER")}
