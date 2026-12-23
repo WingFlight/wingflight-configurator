@@ -273,17 +273,6 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "267",
-      "path": "./pr/267/",
-      "branch": "aal-mode",
-      "date": "2026-12-23T17:50:13Z",
-      "number": 267,
-      "title": "Add Adaptive Attitude Lock settings, mode and wizard entry",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/267",
-      "draft": false
     }
   ]
 }
