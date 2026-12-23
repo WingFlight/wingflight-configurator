@@ -16,6 +16,10 @@
 // Sport is the firmware default for relax. Trainer lets I hold trim against
 // wind sooner; 3D keeps I from winding up through big, fast inputs, which
 // shows as bounce-back at the end of a snap or roll.
+// 4D is for a light indoor model with a reversible motor on a gimbal, and is offered
+// with bidirectional throttle only. It also sets the throws (percent per axis, in the
+// base mode config): the large surfaces of a 4D model need more of their travel in
+// MANUAL and DAMPED than the default throws give.
 export const STYLES = [
   {
     key: "trainer",
@@ -45,7 +49,24 @@ export const STYLES = [
     relax: 7,
     relaxLevel: 15,
   },
+  {
+    key: "4d",
+    bidirectional: true,
+    rate: { roll: 500, pitch: 400, yaw: 300 },
+    expo: 48,
+    relax: 7,
+    relaxLevel: 15,
+    throws: [80, 65, 50],
+  },
 ];
+
+// The styles to offer: 4D first with bidirectional throttle, not at all without.
+export function stylesFor(bidirectional) {
+  const common = STYLES.filter((style) => !style.bidirectional);
+  return bidirectional
+    ? [...STYLES.filter((style) => style.bidirectional), ...common]
+    : common;
+}
 
 export const STYLE_AXES = ["roll", "pitch", "yaw"];
 const AXIS_SUFFIX = { roll: "Roll", pitch: "Pitch", yaw: "Yaw" };

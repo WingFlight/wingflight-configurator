@@ -45,6 +45,7 @@
         damped_lock_leak_time: FC.BASE_MODE_CONFIG.damped_lock_leak_time,
         damped_lock_deadband: FC.BASE_MODE_CONFIG.damped_lock_deadband,
         damped_lock_relax_time: FC.BASE_MODE_CONFIG.damped_lock_relax_time,
+        rate_mode: FC.BASE_MODE_CONFIG.rate_mode,
       },
     });
   }
@@ -263,6 +264,9 @@
       ]) {
         FC.BASE_MODE_CONFIG[key] = initialState.BASE_MODE_CONFIG[key];
       }
+      FC.BASE_MODE_CONFIG.rate_mode = [
+        ...initialState.BASE_MODE_CONFIG.rate_mode,
+      ];
     }
   }
 

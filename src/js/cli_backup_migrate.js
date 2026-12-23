@@ -16,6 +16,21 @@
 //    and end stops, since saved trims no longer exist;
 //  - removed Shape/servo-trim adjustments and removed settings are dropped.
 //
+// A bidirectional (4D) setup was flown in rate mode with the MANUAL travel its own F
+// gain gave, so on top of that:
+//
+//  - RATE is put on a mode slot that is always on: in DAMPED nothing would hold the
+//    attitude while the thrust is reversed;
+//  - throws come from the active PID profile's F gain instead of the default one;
+//  - an always-on THRUST VECTOR range is widened so 125 % endpoints stay inside it;
+//  - the servos' own update rates become the one `servo_pwm_rate`: a 4D model's servos
+//    at 50 Hz instead of 333 Hz would follow the gimbal and the reversal later;
+//  - `reverse_coupled_axes` becomes the per-axis `reverse_*_gyro = THRUST`.
+//
+// 4D test builds could also fly an axis damped with `p_setpoint_weight` 0. That becomes
+// `*_rate_mode = OFF`, the RATE switch leaving the axis DAMPED. A weight between 0 and 100
+// has no equivalent: the axis flies RATE and the setting is reported as dropped.
+//
 // The shape of the stick curve and the fact that old profiles combine
 // freely mean the result is a best fit: the user still has to double-check
 // the model before flying.
@@ -38,6 +53,24 @@ const OLD_F_GAIN_MIN = 50;
 const OLD_F_TERM_SCALE = 0.000025;
 const OLD_MANUAL_MIN_THROW = 0.3;
 const NEW_DEFAULT_GYRO_AUTHORITY = 40;
+
+const PWM_SERVO_COUNT = 8;
+const DEFAULT_MIX_SERVOS = [1, 2, 3, 4];
+const DEFAULT_SERVO_RATE = 50;
+const MAX_SERVO_RATE = 333;
+
+const RATE_BOX_ID = 66;
+const THRUST_VECTOR_BOX_ID = 63;
+const MODE_SLOT_COUNT = 20; // MAX_MODE_ACTIVATION_CONDITION_COUNT
+// The widest range the firmware stores. A range's end is exclusive.
+const ALWAYS_ON_RANGE = ["875", "2125"];
+
+// Settings of 4D test builds that no longer exist, with the value that did nothing.
+const REMOVED_4D_SETTINGS = new Map([
+  ["reverse_surface_gain", /^100$/],
+  // 0 becomes *_rate_mode = OFF, see emitProfile()
+  ["p_setpoint_weight", /^(0|100)(\s*,\s*(0|100))*$/],
+]);
 
 const DEFAULT_SERVO = {
   mid: 1500,
@@ -120,8 +153,8 @@ function oldFullStickThrow(rcRate, fGain) {
   );
 }
 
-function translateThrow(rcRate) {
-  const oldThrow = oldFullStickThrow(rcRate, OLD_DEFAULT_F_GAIN[0]);
+function translateThrow(rcRate, fGain = OLD_DEFAULT_F_GAIN[0]) {
+  const oldThrow = oldFullStickThrow(rcRate, fGain);
   return Math.round(clamp(oldThrow, 0.1, 1) * 100);
 }
 
@@ -129,7 +162,12 @@ function parseServoLine(tokens) {
   if (tokens.length < 9) {
     return null;
   }
-  const values = tokens.slice(2, 9).map((token) => parseIntValue(token, NaN));
+  // Nine values: the form that still had the servo's own update rate after rpos.
+  const fields = tokens.slice(2, 10);
+  if (fields.length === 8) {
+    fields.splice(5, 1);
+  }
+  const values = fields.map((token) => parseIntValue(token, NaN));
   if (values.some((value) => !Number.isFinite(value))) {
     return null;
   }
@@ -163,10 +201,94 @@ function formatServoLine(index, servo) {
   return `servo ${index} ${servo.mid} ${servo.min} ${servo.max} ${servo.rneg} ${servo.rpos} ${servo.speed} ${servo.flags}`;
 }
 
+// The one update rate for servos that each had their own: the lowest among the PWM
+// servos in the mix, so no servo gets more than it was set to. Null when the backup
+// has no per-servo rates or the rate would be the default.
+function commonServoRate(records) {
+  const rates = new Map();
+  const mixed = new Set();
+  for (const record of records) {
+    if (record.type === "servo") {
+      const tokens = record.trimmed.split(/\s+/);
+      if (tokens.length === 10) {
+        rates.set(record.index, parseIntValue(tokens[7], DEFAULT_SERVO_RATE));
+      }
+    }
+    const rule = /^mixer\s+rule\s+\d+\s+\S+\s+\S+\s+S(\d+)\b/i.exec(record.trimmed);
+    if (rule && Number(rule[1]) >= 1 && Number(rule[1]) <= PWM_SERVO_COUNT) {
+      mixed.add(Number(rule[1]));
+    }
+  }
+  // A diff leaves out the default mix, and servos with default settings.
+  const used = mixed.size > 0 ? [...mixed] : DEFAULT_MIX_SERVOS;
+  const rate = Math.min(...used.map((i) => rates.get(i) ?? DEFAULT_SERVO_RATE));
+  return rate > DEFAULT_SERVO_RATE ? Math.min(rate, MAX_SERVO_RATE) : null;
+}
+
+function isEmptyModeSlot(tokens) {
+  return (
+    tokens[2] === "0" &&
+    parseIntValue(tokens[4], 0) >= parseIntValue(tokens[5], 0) &&
+    parseIntValue(tokens[7], 0) === 0
+  );
+}
+
+// Puts RATE on a slot that is on over the whole channel, and widens a THRUST VECTOR
+// range meant to be always on. Changes `records`; returns whether RATE was added.
+function translate4dModes(records) {
+  const aux = records.filter((record) => record.type === "aux");
+  for (const record of aux) {
+    const tokens = record.tokens;
+    if (
+      tokens[2] === String(THRUST_VECTOR_BOX_ID) &&
+      parseIntValue(tokens[4], 1500) <= 900 &&
+      parseIntValue(tokens[5], 1500) >= 2100
+    ) {
+      [tokens[4], tokens[5]] = ALWAYS_ON_RANGE;
+      record.raw = tokens.join(" ");
+    }
+  }
+
+  if (aux.some((record) => record.tokens[2] === String(RATE_BOX_ID))) {
+    return false;
+  }
+  // A dump lists every slot, a diff only the ones in use.
+  const bySlot = new Map(
+    aux.map((record) => [parseIntValue(record.tokens[1], -1), record]),
+  );
+  for (let slot = 0; slot < MODE_SLOT_COUNT; slot++) {
+    const existing = bySlot.get(slot);
+    if (existing && !isEmptyModeSlot(existing.tokens)) {
+      continue;
+    }
+    const raw = `aux ${slot} ${RATE_BOX_ID} 0 ${ALWAYS_ON_RANGE.join(" ")} 0 0`;
+    const record = { raw, trimmed: raw, type: "aux", tokens: raw.split(" ") };
+    if (existing) {
+      records[records.indexOf(existing)] = record;
+      return true;
+    }
+    // after the last mode line, else before the first profile (or the save)
+    let at = aux.length > 0 ? records.indexOf(aux.at(-1)) + 1 : -1;
+    if (at < 0) {
+      at = records.findIndex(
+        (r) =>
+          r.type === "profile" ||
+          r.type === "rateprofile" ||
+          /^(save|batch\s+end)\b/i.test(r.trimmed),
+      );
+    }
+    records.splice(at < 0 ? records.length : at, 0, record);
+    return true;
+  }
+  return false;
+}
+
 /**
  * Translates a pre-22.17 CLI backup to the current settings. Returns the
  * (possibly unchanged) text, whether it was an old backup, and any notes
- * about lines/values that were dropped or approximated.
+ * about lines/values that were dropped or approximated. For a bidirectional (4D)
+ * setup `bidirectional` is true, `rateAdded` tells whether an always-on RATE mode
+ * was added and `dropped` lists removed settings that had an effect.
  */
 export function migrateBackupForDampedBaseMode(text) {
   const predates = backupPredatesDampedBaseMode(text);
@@ -185,6 +307,7 @@ export function migrateBackupForDampedBaseMode(text) {
   }));
   const pidProfiles = Array.from({ length: PROFILE_COUNT }, () => ({
     fGain: [...OLD_DEFAULT_F_GAIN],
+    damped: [false, false, false],
   }));
 
   const records = [];
@@ -195,6 +318,8 @@ export function migrateBackupForDampedBaseMode(text) {
   let currentRateProfile = 0;
   let pendingProfileRestore = false;
   let pendingRateRestore = false;
+  let restoredProfile = null;
+  let lastProfile = 0;
   let restoredRateProfile = null;
   let lastRateProfile = 0;
   let hasProfileHeader = false;
@@ -225,8 +350,10 @@ export function migrateBackupForDampedBaseMode(text) {
     if ((match = /^profile\s+(\d+)\b/i.exec(trimmed))) {
       record.type = "profile";
       record.index = Number(match[1]);
+      lastProfile = record.index;
       if (pendingProfileRestore) {
         record.restore = true;
+        restoredProfile = record.index;
         pendingProfileRestore = false;
         currentProfile = record.index;
       } else {
@@ -272,6 +399,11 @@ export function migrateBackupForDampedBaseMode(text) {
           pidProfiles[clamp(currentProfile, 0, PROFILE_COUNT - 1)].fGain[axis] =
             parseIntValue(record.value, OLD_DEFAULT_F_GAIN[axis]);
         }
+      } else if (record.name === "p_setpoint_weight") {
+        const weights = record.value.split(",");
+        pidProfiles[clamp(currentProfile, 0, PROFILE_COUNT - 1)].damped = AXES.map(
+          (_, i) => parseIntValue(weights[i], 100) === 0,
+        );
       }
       continue;
     }
@@ -311,8 +443,26 @@ export function migrateBackupForDampedBaseMode(text) {
     PROFILE_COUNT - 1,
   );
 
+  const settings = new Map(
+    records.filter((r) => r.type === "set").map((r) => [r.name, r.value]),
+  );
+  const bidirectional =
+    predates && /^BIDIRECTIONAL$/i.test(settings.get("throttle_mode") ?? "");
+  const rateAdded = bidirectional && translate4dModes(records);
+  const servoRate =
+    bidirectional && !settings.has("servo_pwm_rate")
+      ? commonServoRate(records)
+      : null;
+  const dropped = [];
+
+  const activeProfile = clamp(restoredProfile ?? lastProfile, 0, PROFILE_COUNT - 1);
   const throws = rateProfiles.map((profile) =>
-    profile.rcRate.map((rcRate) => translateThrow(rcRate)),
+    profile.rcRate.map((rcRate, axis) =>
+      translateThrow(
+        rcRate,
+        bidirectional ? pidProfiles[activeProfile].fGain[axis] : undefined,
+      ),
+    ),
   );
   const expos = rateProfiles.map((profile) =>
     profile.expo.map((expo, axis) =>
@@ -345,12 +495,17 @@ export function migrateBackupForDampedBaseMode(text) {
       return;
     }
     const values = fGains[index];
+    const damped = pidProfiles[index].damped;
+    // The damper of the test builds had no cap by default. A `gyro_authority` of the
+    // backup's own comes after these lines and wins.
+    const authority = gyroAuthority.map((value, i) => (damped[i] ? 100 : value));
     output.push(
       `set roll_f_gain = ${values[0]}`,
       `set pitch_f_gain = ${values[1]}`,
       `set yaw_f_gain = ${values[2]}`,
-      `set gyro_authority = ${gyroAuthority.join(",")}`,
+      `set gyro_authority = ${authority.join(",")}`,
       "set iterm_stick_limit = 0,0,0",
+      ...AXES.filter((_, i) => damped[i]).map((axis) => `set ${axis}_rate_mode = OFF`),
     );
     emittedProfile = true;
   };
@@ -402,6 +557,23 @@ export function migrateBackupForDampedBaseMode(text) {
           translated.add("throw_expo");
           break;
         }
+        if (REMOVED_4D_SETTINGS.has(record.name)) {
+          if (!REMOVED_4D_SETTINGS.get(record.name).test(record.value)) {
+            const line = `${record.name} = ${record.value}`;
+            if (!dropped.includes(line)) dropped.push(line);
+          }
+          break;
+        }
+        if (record.name === "reverse_coupled_axes") {
+          const mask = parseIntValue(record.value, 0);
+          AXES.forEach((axis, index) => {
+            const name = `reverse_${axis}_gyro`;
+            if (mask & (1 << index) && !settings.has(name)) {
+              output.push(`set ${name} = THRUST`);
+            }
+          });
+          break;
+        }
         if (OLD_EXPO_NAMES.has(record.name)) {
           translated.add("rate");
           break;
@@ -411,6 +583,9 @@ export function migrateBackupForDampedBaseMode(text) {
           break;
         }
         output.push(record.raw);
+        if (record.name === "throttle_mode" && servoRate) {
+          output.push(`set servo_pwm_rate = ${servoRate}`);
+        }
         break;
       case "aux": {
         const tokens = record.tokens;
@@ -520,5 +695,25 @@ export function migrateBackupForDampedBaseMode(text) {
     notes.push("folded saved servo trims into servo centers");
   }
 
-  return { text: output.join(eol), migrated: true, notes };
+  if (rateAdded) {
+    notes.push("added an always-on RATE mode for the bidirectional (4D) setup");
+  }
+  if (servoRate) {
+    notes.push(`set servo_pwm_rate to ${servoRate} Hz from the servos' own rates`);
+  }
+  if (predates && pidProfiles.some((profile) => profile.damped.includes(true))) {
+    notes.push("kept the axes flown damped (p_setpoint_weight 0) DAMPED in RATE");
+  }
+  for (const line of dropped) {
+    notes.push(`removed ${line}: the setting no longer exists`);
+  }
+
+  return {
+    text: output.join(eol),
+    migrated: true,
+    notes,
+    bidirectional,
+    rateAdded,
+    dropped,
+  };
 }

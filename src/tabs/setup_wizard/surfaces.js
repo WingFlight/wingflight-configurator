@@ -78,6 +78,49 @@ export function surfacesFromRules(rules, servoCount) {
     .map((s) => ({ ...s, kind: surfaceKind(s.axes, s.flap, s.base) }));
 }
 
+// Thrust vector inputs (MIXER_IN_STABILIZED_TV_ROLL/PITCH/YAW). They follow
+// the same signs as AXES: pitch + is stick forward, yaw + is yaw left.
+export const VECTOR_AXES = [
+  { key: "roll", input: 27 },
+  { key: "pitch", input: 28 },
+  { key: "yaw", input: 29 },
+];
+
+// Servos that tilt the motor gimbal: driven by a thrust vector input. One
+// entry per servo, with the gimbal axis of its first such rule. Surface
+// servos (AXES, flap) are left to surfacesFromRules(); a servo mixed from
+// both shows up in each.
+export function gimbalsFromRules(rules, servoCount) {
+  const byServo = new Map();
+  for (const rule of rules) {
+    if (rule.oper !== OP_SET && rule.oper !== OP_ADD) continue;
+    const axis = VECTOR_AXES.find((a) => a.input === rule.src);
+    if (!axis) continue;
+    if (rule.weight === 0 && rule.weightNeg === 0) continue;
+    const servo = rule.dst - 1;
+    if (servo < 0 || servo >= servoCount || byServo.has(servo)) continue;
+    byServo.set(servo, { servo, axis: axis.key, input: axis.input });
+  }
+  return [...byServo.values()].sort((a, b) => a.servo - b.servo);
+}
+
+// Servos (0-based) with a thrust vector roll rule. Two or more is roll from two
+// motors tilting against each other (Mixer setup with two motors), not a gimbal
+// rolling one motor.
+export function vectorRollServos(rules, servoCount) {
+  const roll = VECTOR_AXES.find((a) => a.key === "roll").input;
+  const servos = new Set();
+  for (const rule of rules) {
+    if (rule.oper !== OP_SET && rule.oper !== OP_ADD) continue;
+    if (rule.src !== roll) continue;
+    if (rule.weight === 0 && rule.weightNeg === 0) continue;
+    const servo = rule.dst - 1;
+    if (servo < 0 || servo >= servoCount) continue;
+    servos.add(servo);
+  }
+  return [...servos].sort((a, b) => a - b);
+}
+
 // Servo numbers (1-based) that the surface mix drives but that are past the
 // servos in use (up to `slots`), so surfacesFromRules() leaves them out. The
 // firmware only sends a servo that has a PWM output or a bus channel

@@ -136,6 +136,7 @@ export function getDebugModes() {
     "PROP_HANG",
     "FBUS",
     "DAMPED_LOCK",
+    "REVERSE_FLIGHT",
   ];
 }
 

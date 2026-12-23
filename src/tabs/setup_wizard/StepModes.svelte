@@ -6,6 +6,12 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { bit_check } from "@/js/serial_backend";
 
+  import {
+    RATE_MODE_ID,
+    THROTTLE_MODE_BIDIRECTIONAL,
+    isRateMissing,
+  } from "@/js/ReverseFlight.js";
+
   import { rangeForSwitch } from "./modeRanges.js";
   import ModeRangeBar from "./ModeRangeBar.svelte";
   import RadioMixGuide from "./RadioMixGuide.svelte";
@@ -31,7 +37,7 @@
     // RATE and Trim Capture are paired: the radio trim is captured in
     // MANUAL or DAMPED and applied as a surface offset in RATE.
     {
-      id: 66,
+      id: RATE_MODE_ID,
       key: "rate",
       names: ["RATE"],
       icon: "fa-tachometer-alt",
@@ -47,6 +53,15 @@
     },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
+    // The gimbal loop's outputs are zero while this is off, so a model with a
+    // thrust vector gimbal needs it on whenever it flies (Always on).
+    {
+      id: 63,
+      key: "thrustVector",
+      names: ["THRUST VECTOR"],
+      icon: "fa-crosshairs",
+      gimbal: true,
+    },
     {
       id: 12,
       key: "passthrough",
@@ -55,14 +70,82 @@
     },
   ];
 
-  // Only the modes this FC offers.
+  let hasGimbal = $derived(wiz.gimbals.length > 0);
+  let bidirectional = $derived(
+    FC.REVERSE_FLIGHT_CONFIG?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
+  );
+
+  // Only the modes this FC offers; THRUST VECTOR only for a model with a
+  // gimbal, and then it is required.
   let offered = $derived(
-    MODES.filter((m) => FC.AUX_CONFIG.some((name) => m.names.includes(name))),
+    MODES.filter(
+      (m) =>
+        FC.AUX_CONFIG.some((name) => m.names.includes(name)) &&
+        (!m.gimbal || hasGimbal),
+    ),
   );
-  let rateModes = $derived(offered.filter((m) => m.group === "rate"));
+  let requiredModes = $derived(offered.filter((m) => isRequired(m)));
+  // With bidirectional throttle RATE is one of the required modes, and TRIM
+  // CAPTURE an optional one: a 4D model is often flown without any trim.
+  let rateModes = $derived(
+    bidirectional ? [] : offered.filter((m) => m.group === "rate"),
+  );
   let optionalModes = $derived(
-    offered.filter((m) => !m.required && m.group !== "rate"),
+    offered.filter((m) => !isRequired(m) && !rateModes.includes(m)),
   );
+  let rateMissing = $derived(
+    isRateMissing(
+      FC.REVERSE_FLIGHT_CONFIG,
+      FC.AUX_CONFIG_IDS,
+      FC.MODE_RANGES,
+      FC.MODE_RANGES_EXTRA,
+    ),
+  );
+
+  function isRequired(mode) {
+    return mode.required || offersAlwaysOn(mode);
+  }
+
+  // Modes the whole flight depends on, so they can go without a switch: the
+  // gimbal's, and RATE for a 4D model. With the thrust reversed only RATE
+  // holds the attitude; the DAMPED base mode just damps.
+  function offersAlwaysOn(mode) {
+    return (
+      (mode.gimbal && hasGimbal) || (mode.id === RATE_MODE_ID && bidirectional)
+    );
+  }
+
+  // The widest range the firmware stores (steps -125..125). Its end is
+  // exclusive (isRangeActive() in fc/rc_modes.h), so 900-2100 would drop out
+  // with a radio sending 2100 us or more at 125 % endpoints.
+  const ALWAYS_ON = { start: 875, end: 2125 };
+
+  // A range over the whole channel: on in every switch position.
+  async function alwaysOn(mode) {
+    let index = rangeIndex(mode);
+    if (index < 0) index = freeSlot();
+    if (index < 0) return;
+    await writeSlot(index, mode.id, 0, { ...ALWAYS_ON });
+  }
+
+  function isAlwaysOn(range) {
+    return (
+      !!range &&
+      range.range.start <= ALWAYS_ON.start &&
+      range.range.end >= ALWAYS_ON.end
+    );
+  }
+
+  // A slot with no mode, no range and no link. A linked mode (Auxiliary tab)
+  // is stored with an empty range but is in use.
+  function freeSlot() {
+    return FC.MODE_RANGES.findIndex(
+      (r, i) =>
+        r.id === 0 &&
+        !(r.range.start < r.range.end) &&
+        !FC.MODE_RANGES_EXTRA[i]?.linkedTo,
+    );
+  }
 
   const AUX_OFFSET = 4; // AUX1 is the fifth channel
   const MOVE_US = 300; // a switch, not stick noise
@@ -193,9 +276,7 @@
 
   async function save(mode, aux, from, to) {
     let index = rangeIndex(mode);
-    if (index < 0) {
-      index = FC.MODE_RANGES.findIndex((r) => !(r.range.start < r.range.end));
-    }
+    if (index < 0) index = freeSlot();
     if (index < 0) return;
     await writeSlot(index, mode.id, aux, rangeForSwitch(from, to));
   }
@@ -223,8 +304,8 @@
     <div class="text">
       <span class="mode-name">
         {$i18n.t(`setupWizardModes_${mode.key}`)}
-        <span class={["tag", mode.required && "required"]}>
-          {mode.required
+        <span class={["tag", isRequired(mode) && "required"]}>
+          {isRequired(mode)
             ? $i18n.t("setupWizardModesRequired")
             : $i18n.t("setupWizardModesOptional")}
         </span>
@@ -237,6 +318,19 @@
         <span class="prompt">{$i18n.t("setupWizardModesFlick")}</span>
         <button class="btn" onclick={cancel}>
           {$i18n.t("setupWizardModesCancel")}
+        </button>
+      {:else if range && isAlwaysOn(range)}
+        <span class="range-text">{$i18n.t("setupWizardModesAlwaysOnSet")}</span>
+        <span class={["live", active && "on"]}>
+          {active
+            ? $i18n.t("setupWizardModesOn")
+            : $i18n.t("setupWizardModesOff")}
+        </span>
+        <button class="btn" onclick={() => listen(mode)}>
+          {$i18n.t("setupWizardModesChange")}
+        </button>
+        <button class="btn" onclick={() => remove(mode)}>
+          {$i18n.t("setupWizardModesRemove")}
         </button>
       {:else if range}
         <span class="assigned">
@@ -267,6 +361,11 @@
         </button>
       {:else}
         <span class="muted">{$i18n.t("setupWizardModesNotAssigned")}</span>
+        {#if offersAlwaysOn(mode)}
+          <button class="btn primary" onclick={() => alwaysOn(mode)}>
+            {$i18n.t("setupWizardModesAlwaysOn")}
+          </button>
+        {/if}
         <button
           class={["btn", mode.required && "primary"]}
           onclick={() => listen(mode)}
@@ -284,10 +383,19 @@
 
 <h3 class="group">{$i18n.t("setupWizardModesGroupRequired")}</h3>
 <ul class="modes">
-  {#each offered.filter((m) => m.required) as mode (mode.id)}
+  {#each requiredModes as mode (mode.id)}
     {@render modeRow(mode)}
   {/each}
 </ul>
+
+{#if bidirectional}
+  <div class="note">{$i18n.t("setupWizardModesArmBidirectional")}</div>
+{/if}
+{#if rateMissing}
+  <div class="note warn">
+    {$i18n.t("setupWizardModesRateBidirectional")}
+  </div>
+{/if}
 
 {#if !assignment(MODES[0])}
   <div class="note warn">{$i18n.t("setupWizardModesArmMissing")}</div>
@@ -296,7 +404,7 @@
 {/if}
 
 {#if rateModes.length > 0}
-  {@const rate = rateModes.find((m) => m.id === 66)}
+  {@const rate = rateModes.find((m) => m.id === RATE_MODE_ID)}
   {@const trimCapture = rateModes.find((m) => m.id === 60)}
   <h3 class="group">{$i18n.t("setupWizardModesGroupRate")}</h3>
   <p class="hint">{$i18n.t("setupWizardModesRateHint")}</p>

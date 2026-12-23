@@ -299,9 +299,25 @@ export async function replayBackup(cliEngine, backupText) {
     GUI.log(i18n.getMessage("backupOldBusServosSkipped", [skipped.length]));
   }
 
-  const { text: commandsText, migrated } = migrateBackupForDampedBaseMode(servoText);
+  const {
+    text: commandsText,
+    migrated,
+    bidirectional,
+    rateAdded,
+    dropped = [],
+  } = migrateBackupForDampedBaseMode(servoText);
   if (migrated) {
     GUI.log(i18n.getMessage("backupMigratedDampedBaseMode"));
+  }
+  if (bidirectional) {
+    GUI.log(
+      i18n.getMessage(
+        rateAdded ? "backupMigrated4dRate" : "backupMigrated4d",
+      ),
+    );
+  }
+  if (dropped.length > 0) {
+    GUI.log(i18n.getMessage("backupMigratedDropped", [dropped.join(", ")]));
   }
 
   await cliEngine.executeCommands(commandsText);

@@ -13,6 +13,10 @@
 // and relax time, one byte each. The write then takes 13 bytes with the lock
 // in the same order. It is only sent to firmware that replied version 5, so
 // older firmware still gets the 9 bytes it accepts.
+//
+// Newer firmware appends the per-axis rate mode (bit 0 roll, 1 pitch, 2 yaw:
+// the RATE switch applies to the axis, else it stays DAMPED) to the version 5
+// reply after the lock, and takes it as a 14th byte of the write.
 
 export const STICK_THROW_MIN = 10;
 export const STICK_THROW_MAX = 100;
@@ -31,6 +35,7 @@ export const BASE_MODE_DEFAULTS = {
     damped_lock_leak_time: 30,
     damped_lock_deadband: 5,
     damped_lock_relax_time: 20,
+    rate_mode: [true, true, true],
 };
 
 export function createBaseModeConfig() {
@@ -39,6 +44,9 @@ export function createBaseModeConfig() {
         stick_throw: [...BASE_MODE_DEFAULTS.stick_throw],
         gyro_authority: [...BASE_MODE_DEFAULTS.gyro_authority],
         iterm_stick_limit: [...BASE_MODE_DEFAULTS.iterm_stick_limit],
+        rate_mode: [...BASE_MODE_DEFAULTS.rate_mode],
+        // The firmware has rate_mode; without it every axis follows the switch
+        hasRateMode: false,
         // false until firmware that has MSP2_WING_BASE_MODE_CONFIG replies
         hasBaseMode: false,
         // false until firmware that replies payload version 5 does
@@ -54,6 +62,7 @@ export function createBaseModeConfig() {
 export function readBaseModeConfig(data, config) {
     config.hasBaseMode = false;
     config.hasDampedLock = false;
+    config.hasRateMode = false;
     config.payloadVersion = 4;
     const version = data.readU8();
     if (version === 3) {
@@ -88,6 +97,9 @@ export function readBaseModeConfig(data, config) {
         config.hasDampedLock = true;
     }
     config.payloadVersion = version;
+    config.hasRateMode = version === 5 && data.remaining() >= 1;
+    const rateMode = config.hasRateMode ? data.readU8() : 7;
+    config.rate_mode = [0, 1, 2].map((i) => Boolean(rateMode & (1 << i)));
     config.hasBaseMode = true;
 }
 
@@ -103,6 +115,9 @@ export function writeBaseModeConfig(buffer, config) {
             .push8(config.damped_lock_leak_time)
             .push8(config.damped_lock_deadband)
             .push8(config.damped_lock_relax_time);
+        if (config.hasRateMode) {
+            buffer.push8(config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0));
+        }
     }
 }
 

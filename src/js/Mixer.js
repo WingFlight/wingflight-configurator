@@ -2,6 +2,7 @@ import semver from "semver";
 import { API_VERSION_22_5 } from "@/js/configurator.svelte.js";
 import { FC } from "@/js/fc.svelte.js";
 import { withServoName } from "@/js/ServoNames.js";
+import { thrustVectorRules } from "@/js/thrust_vector_rules.js";
 
 export const Mixer = {
 
@@ -474,9 +475,6 @@ export const Mixer = {
 
         const OP_SET = Mixer.OP_SET, OP_ADD = Mixer.OP_ADD;
         const ROLL = 1, PITCH = 2, YAW = 3, THROTTLE = 4, RC_AUX1 = 13;
-        // MIXER_IN_STABILIZED_TV_ROLL/PITCH/YAW -- appended at the tail of
-        // firmware's MIXER_IN_* enum (pg/mixer.h), after RC_CHANNEL_18.
-        const TV_ROLL = 27, TV_PITCH = 28, TV_YAW = 29;
 
         if (options.layout === 'conventional') {
             if (options.ailerons === 'single') {
@@ -580,19 +578,12 @@ export const Mixer = {
             }
         }
 
-        // Thrust vectoring mounts vary -- 2-axis gimbals (commonly pitch+yaw,
-        // but roll+yaw and others exist too), single-axis, or full 3-axis --
-        // so each axis is wired independently rather than assuming a fixed
-        // combination.
-        if (options.thrustVectorRoll) {
-            rules.push(rule(OP_SET, TV_ROLL, nextServo++, 1000));
-        }
-        if (options.thrustVectorPitch) {
-            rules.push(rule(OP_SET, TV_PITCH, nextServo++, 1000));
-        }
-        if (options.thrustVectorYaw) {
-            rules.push(rule(OP_SET, TV_YAW, nextServo++, 1000));
-        }
+        // Thrust vectoring: each axis is chosen on its own. Roll needs two
+        // motors (one tilt servo each, moving against each other); a single
+        // motor gets no roll rule. See thrust_vector_rules.js.
+        const thrustVector = thrustVectorRules(options, nextServo);
+        rules.push(...thrustVector.rules);
+        nextServo = thrustVector.nextServo;
 
         // Landing gear goes after every other servo, so adding it doesn't
         // renumber the surfaces. Both are straight from the radio: a retract

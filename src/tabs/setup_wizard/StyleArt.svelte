@@ -1,6 +1,7 @@
 <script>
   // A small model on the kind of flight path each style is for: gentle
-  // turns (trainer), a loop (sport), a tumble (XA), a hover (3D).
+  // turns (trainer), a loop (sport), a tumble (XA), a hover (3D), hanging
+  // from the reversed prop, nose down (4D).
   // Decorative; the card's text names the style.
   let { style } = $props();
 </script>
@@ -34,6 +35,12 @@
     <path class="path" d="M49 13 A22 22 0 1 1 40.9 43" />
     <path class="arrow" d="M40.9 48.5 L40.9 43 L45.7 45.8" />
     {@render plane(60, 32, 35)}
+  {:else if style === "4d"}
+    <path class="arrow" d="M30 40 L30 12 M25 18 L30 12 L35 18" />
+    <path class="arrow" d="M90 12 L90 40 M85 34 L90 40 L95 34" />
+    {@render plane(60, 26, 90)}
+    <path class="wash" d="M48 44 Q44 49 48 54" />
+    <path class="wash" d="M72 44 Q76 49 72 54" />
   {:else}
     <line class="ground" x1="20" y1="60" x2="100" y2="60" />
     <line class="path" x1="36" y1="52" x2="48" y2="52" />
