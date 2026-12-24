@@ -1,3 +1,14 @@
+# 0.0.47
+
+Use with the 0.0.47 firmware (MSP API 22.17); older firmware is not supported. Before you update a model, read https://doc.wingflight.org/getting-started/upgrading-to-damped/.
+Add the DAMPED base mode and the RATE switch, replacing TRADITIONAL: gyro authority, I-term stick limit and a RATE switch per axis on the Profiles tab.
+Translate a backup from 0.0.46 or earlier when restoring it: throws, expo and F gain are converted, saved servo trims move into the servo centers, and the flight mode becomes DAMPED. A checklist of the radio trim changes has to be confirmed before the flasher restores it.
+Change the Rates tab to show Throw, Rate in deg/s and one shared Expo per axis together, with a clearer curve chart. Shape is gone, and Rate is hidden while RATE is not assigned on the Modes tab.
+Replace servo trim and Auto Trim with Trim Capture.
+Add the DAMPED lock to Flight Feel on the Profiles tab, with its live strength, and as an adjustment.
+Add bidirectional (4D) setup: throttle mode and reversing on the Receiver tab, bidirectional ESC notes on the Motors tab, and throttle, gimbal and 4D flying style steps in the Setup Wizard. Backups from the 4D test builds are translated.
+Raise the master gain limit to 300%, and give new Setup Wizard gain knobs a range of 0 to 180% (90% at center). Existing knobs keep theirs.
+
 # 0.0.46
 
 Use with the 0.0.46 firmware (MSP API 22.16); the 0.0.43 to 0.0.45 firmware works too.
