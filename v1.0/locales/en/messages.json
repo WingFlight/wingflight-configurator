@@ -167,6 +167,48 @@
     "backupOldBusServosSkipped": {
         "message": "<span class=\"message-negative\">Restore:</span> $1 line(s) for servo 9 and above were left out, because this backup was made before MSP API 22.16 and numbers bus servos differently. Set those servos and their mixer rules up again by hand."
     },
+    "backupPreDampedBaseModeWarning": {
+        "message": "<strong>Base mode has been forced to the new default, DAMPED.</strong> This backup predates the DAMPED base mode (or still sets the removed Rate by default option). RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+    },
+    "radioTrimUpgradeTitle": {
+        "message": "Change your radio before you fly"
+    },
+    "radioTrimUpgradeIntro": {
+        "message": "Up to snapshot 0.0.46 the flight controller had its own servo trim, so your radio is probably set up with Trim off in the aileron, elevator and rudder mixes and a TRIM mix sending the trim buttons to a spare channel. That trim no longer exists: the radio's own trims on the main mix now move the surfaces. Until you change the radio, the trim buttons do nothing. Do these steps in order:"
+    },
+    "radioTrimUpgradeStep1": {
+        "message": "<b>Delete the TRIM mix.</b> Remove the free mix (and any other mix lines) that sent the trim buttons to the spare channel. The Servo Trim adjustments it drove have been removed."
+    },
+    "radioTrimUpgradeStep2": {
+        "message": "<b>Set every trim to zero.</b> The trim values kept moving while Trim was off in the mixes, and would move the surfaces as soon as Trim is back on. Your old servo trims were moved into the servo centres by this restore, so start from zero."
+    },
+    "radioTrimUpgradeStep3": {
+        "message": "<b>Turn Trim back on in the main mixes.</b> In the Ailerons, Elevator and Rudder mixes, switch Trim on again (Ethos: the mix's <i>Trim</i> setting; EdgeTX: the mixer line's <i>Trim</i> option). If you turned the trims off anywhere else, for example in the flight modes, undo that too."
+    },
+    "radioTrimUpgradeStep4": {
+        "message": "<b>Check on the bench.</b> In DAMPED or MANUAL, each trim click must now move its surface the right way. Trim the model in flight with the radio trims. If you fly RATE, also set up TRIM CAPTURE on the Modes tab."
+    },
+    "radioTrimUpgradeAcknowledge": {
+        "message": "I will make these changes on my radio before flying"
+    },
+    "backupMigratedDampedBaseMode": {
+        "message": "<span class=\"message-negative\">Warning:</span> Base mode was forced to the new default DAMPED (RATE is selected with the RATE switch) and this backup's settings were updated for the DAMPED base mode. Double-check every setting before flying."
+    },
+    "backupMigrated4d": {
+        "message": "This is a bidirectional (4D) setup. The throws were set to the stick travel MANUAL had with its own F gain. Check on the Modes tab that RATE is on whenever you fly with the stabilizer."
+    },
+    "backupMigrated4dRate": {
+        "message": "This is a bidirectional (4D) setup. RATE was added to the modes, always on, so the stabilizer works as it did before, and the throws were set to the stick travel MANUAL had with its own F gain."
+    },
+    "backupMigratedDropped": {
+        "message": "Settings that no longer exist were left out: $1. The model may fly differently without them."
+    },
+    "backupOldFirmwareWarning": {
+        "message": "<span class=\"message-negative\">Warning:</span> This backup was made on older firmware than the one connected. Settings may have changed meaning in the update, so double-check every setting after restoring before flying."
+    },
+    "baseModeSaveRefused": {
+        "message": "<span class=\"message-negative\">Not saved:</span> the base mode settings (base mode, throws and axis feel) cannot be changed while armed. Disarm the model and save again."
+    },
     "eepromSaved": {
         "message": "EEPROM <span class=\"message-positive\">saved</span>"
     },
@@ -1610,7 +1652,7 @@
         "description": "Message that pops up to describe the CRASH arming disable flag"
     },
     "statusArmingDisableFlagsTooltipTHROTTLE": {
-        "message": "Throttle channel is too high",
+        "message": "Throttle channel is too high. With bidirectional (4D) throttle: the stick is not in the deadband at mid stick",
         "description": "Message that pops up to describe the THROTTLE arming disable flag"
     },
     "statusArmingDisableFlagsTooltipANGLE": {
@@ -1637,9 +1679,9 @@
         "message": "CLI is active",
         "description": "Message that pops up to describe the CLI arming disable flag"
     },
-    "statusArmingDisableFlagsTooltipCMS_MENU": {
-        "message": "CMS (config menu) is Active - over OSD or other display -",
-        "description": "Message that pops up to describe the CMS_MENU arming disable flag"
+    "statusArmingDisableFlagsTooltipNO_ARM_SWITCH": {
+        "message": "Bidirectional (4D) throttle needs an ARM switch: the sticks can't arm or disarm in this mode. Set up ARM in the Modes tab",
+        "description": "Message that pops up to describe the NO_ARM_SWITCH arming disable flag"
     },
     "statusArmingDisableFlagsTooltipBST": {
         "message": "A Black Sheep Telemetry device (TBS Core Pro for example) disarmed and is preventing arming",
@@ -1678,7 +1720,7 @@
         "description": "Message that pops up to describe the ACC_CALIB arming disable flag"
     },
     "statusArmingDisableFlagsTooltipMOTOR_PROTO": {
-        "message": "There is no motor throttle protocol selected",
+        "message": "There is no motor throttle protocol selected, or bidirectional (4D) throttle is on and a motor is not bidirectional (save the Receiver tab and reboot)",
         "description": "Message that pops up to describe the MOTOR_PROTO arming disable flag"
     },
     "statusArmingDisableFlagsTooltipSETUP": {
@@ -2516,8 +2558,7 @@
         "message": "Feedforward"
     },
     "profilesFeedforwardHelp": {
-        "message": "This is an additional pushing term based on stick input. FF helps the P-term push the craft for commanded stick moves, does not react to any aircraft movements though. The FF-term pushes based on the difference between the commanded Setpoint (deg/sec). Higher values (gains) will result in a sharper response to stick input. Too high of values may result in overshoot, as well as strikeback at the end of control inputs. Too low or zero (0) values will result in a slow and delayed response to stick inputs, as well as continued rotation after the stick is released.",
-        "description": "Feedforward Term helpicon message on PID table titlebar"
+        "message": "Feedforward match in percent (0-200). RATE takes its feedforward from the throw: at 100 the feedforward alone gives the throw at the full-stick rate, and P and I only correct towards the commanded rate. Below 100 leaves more to P and I for light airframes with very large surfaces; 0 switches it off. DAMPED and MANUAL do not use F."
     },
     "profilesBoost": {
         "message": "Boost"
@@ -2542,6 +2583,162 @@
     },
     "receiverSettings": {
         "message": "Channel Range"
+    },
+    "receiverThrottleMode": {
+        "message": "Throttle Mode"
+    },
+    "receiverThrottleModeLabel": {
+        "message": "Throttle mode"
+    },
+    "receiverThrottleModeHelp": {
+        "message": "<p><strong>Normal:</strong> throttle from 0% at the low end to 100% at the top.</p><p><strong>Bidirectional (4D):</strong> zero thrust at mid stick, forward above and reverse below, for planes with a reversible motor on a gimbal. The sticks move the surfaces and the gimbal the same way in both directions; Wingflight reverses only the gyro's correction, once the thrust or the plane's motion has reversed.</p><p>Choosing bidirectional also sets every motor to bidirectional. Set the ESCs to bidirectional (3D) mode as well.</p>"
+    },
+    "receiverThrottleModeNormal": {
+        "message": "Normal"
+    },
+    "receiverThrottleModeBidirectional": {
+        "message": "Bidirectional (4D)"
+    },
+    "receiverThrottleModeNote": {
+        "message": "Zero thrust at <strong>$1 μs</strong>. Arming needs an ARM switch (the sticks can't arm or disarm in this mode) and the throttle stick in the deadband. All motors run bidirectional: set the ESCs to bidirectional (3D) mode. With PWM or OneShot, set the ESC's PPM center throttle to the middle of the motor range (see the Motors tab)."
+    },
+    "receiverThrottleModeRateMissing": {
+        "message": "<b>No RATE mode is set up.</b> Without it a 4D model flies DAMPED: the gyro only damps, and nothing holds the attitude while the model flies backwards. Assign RATE on the Modes tab, over the whole range of a channel to have it always on."
+    },
+    "receiverThrottleStick": {
+        "message": "Throttle stick position"
+    },
+    "receiverThrottleReverse": {
+        "message": "Reverse"
+    },
+    "receiverThrottleForward": {
+        "message": "Forward"
+    },
+    "receiverThrottleFlipAt": {
+        "message": "flips at ±$1 μs"
+    },
+    "receiverReverseState": {
+        "message": "State"
+    },
+    "receiverReverseState_off": {
+        "message": "Off"
+    },
+    "receiverReverseState_disarmed": {
+        "message": "Disarmed"
+    },
+    "receiverReverseState_ground": {
+        "message": "On the ground"
+    },
+    "receiverReverseState_motorStopped": {
+        "message": "Motor stopped"
+    },
+    "receiverReverseState_forward": {
+        "message": "Forward"
+    },
+    "receiverReverseState_handover": {
+        "message": "Stopping (surface gyro off)"
+    },
+    "receiverReverseState_reverse": {
+        "message": "Reverse"
+    },
+    "receiverReverseMotor": {
+        "message": "Motor"
+    },
+    "receiverReverseGimbal": {
+        "message": "Gimbal factor"
+    },
+    "receiverReverseSurfaces": {
+        "message": "Surface factor"
+    },
+    "receiverThrottleDeadband": {
+        "message": "Deadband"
+    },
+    "receiverThrottleDeadbandHelp": {
+        "message": "Distance from the middle of the throttle range, each side, where the motor is stopped. Without a self-centring throttle stick you find the middle by feel, so keep it wide."
+    },
+    "receiverThrottleHysteresis": {
+        "message": "Reverse hysteresis"
+    },
+    "receiverThrottleHysteresisHelp": {
+        "message": "How far past the deadband the stick has to go before the motor changes direction, in % of the deadband. Stops the direction from chattering when the stick rests near an edge."
+    },
+    "receiverThrottleReverseLimit": {
+        "message": "Reverse limit"
+    },
+    "receiverThrottleReverseLimitHelp": {
+        "message": "Maximum reverse thrust, in % of full thrust."
+    },
+    "receiverReverseFlight": {
+        "message": "Reverse Flight"
+    },
+    "receiverReverseMotorTime": {
+        "message": "Motor reversal time"
+    },
+    "receiverReverseMotorTimeHelp": {
+        "message": "How quickly the ESC brakes the prop and spins it up the other way (time constant). Sets when the gimbal's gyro correction reverses."
+    },
+    "receiverReverseTimeConstant": {
+        "message": "Speed time constant"
+    },
+    "receiverReverseTimeConstantHelp": {
+        "message": "How quickly the plane changes speed. Sets when the surfaces' gyro correction reverses after the plane has stopped. Tune it from blackbox logs (debug mode REVERSE_FLIGHT)."
+    },
+    "receiverReverseFade": {
+        "message": "Fade range"
+    },
+    "receiverReverseFadeHelp": {
+        "message": "How much thrust or speed, in % of full, the gyro needs before it corrects at full gain. Below that its correction fades out instead of pushing with an uncertain direction. The sticks always work at full throw."
+    },
+    "receiverReverseMotorDwell": {
+        "message": "Pause before reversing"
+    },
+    "receiverReverseMotorDwellHelp": {
+        "message": "Keeps the motor stopped for this long before it may reverse. Only needed if the ESC loses sync on an instant reversal."
+    },
+    "receiverReverseAxes": {
+        "message": "Reversal per Axis"
+    },
+    "receiverReverseGyro_roll": {
+        "message": "Roll gyro reverses with"
+    },
+    "receiverReverseGyro_pitch": {
+        "message": "Pitch gyro reverses with"
+    },
+    "receiverReverseGyro_yaw": {
+        "message": "Yaw gyro reverses with"
+    },
+    "receiverReverseGyroMode_motion": {
+        "message": "Motion"
+    },
+    "receiverReverseGyroMode_thrust": {
+        "message": "Thrust"
+    },
+    "receiverReverseGyroMode_none": {
+        "message": "Never"
+    },
+    "receiverReverseGyroHelp": {
+        "message": "When the effect of this axis' servo or motors reverses. <strong>Motion:</strong> a surface in the free airflow, it works the other way round once the plane flies backwards; the gyro is off while the plane stops. <strong>Thrust:</strong> a surface in the prop wash, or one servo that moves both the surface and the motor (gimbal, or a motor on the surface); follows the thrust, and the motion when the motor is stopped. Map that servo to the surface's mixer input only, not also to the thrust vector input. <strong>Never:</strong> differential thrust; it works the same way in both directions, and the gyro fades in with the thrust."
+    },
+    "receiverReverseStick_roll": {
+        "message": "Reverse the roll stick too"
+    },
+    "receiverReverseStick_pitch": {
+        "message": "Reverse the pitch stick too"
+    },
+    "receiverReverseStick_yaw": {
+        "message": "Reverse the yaw stick too"
+    },
+    "receiverReverseStickHelp": {
+        "message": "Off: the stick moves the surfaces the same way in both directions, so flying backwards the plane turns the other way, as without a gyro. On: the stick reverses together with this axis' gyro, so the plane responds the same way in both directions. Also in MANUAL. No effect with <strong>Never</strong>."
+    },
+    "motorsBidirectionalNote": {
+        "message": "Bidirectional (4D) throttle is on (Receiver tab). Zero thrust is <strong>$1 μs</strong>: set the ESC's PPM center throttle to it and its direction to bidirectional, or move the ESC neutral in the Setup Wizard (Motor step) to where your ESC initialises."
+    },
+    "motorsBidirectionalSrxl2Note": {
+        "message": "Bidirectional (4D) throttle is on (Receiver tab). Set the SRXL2 ESC to bidirectional in its own setup. The ESC neutral of the Setup Wizard applies to PWM and OneShot ESCs only."
+    },
+    "motorsBidirectionalDshotNote": {
+        "message": "Bidirectional (4D) throttle is on (Receiver tab). Set the ESC's motor direction to bidirectional (3D)."
     },
     "receiverSettingsThrottleChannel": {
         "message": "Throttle Channel"
@@ -3158,6 +3355,9 @@
     "auxiliaryGroupFlight": {
         "message": "Flight Modes"
     },
+    "auxiliaryGroupRate": {
+        "message": "RATE + TRIM CAPTURE"
+    },
     "auxiliaryGroupThrustVector": {
         "message": "Thrust Vectoring"
     },
@@ -3351,6 +3551,9 @@
     "adjustmentsFunctionHelpAttHoldGain": {
         "message": "How strongly Attitude Hold returns the model to its held attitude once the sticks are centred."
     },
+    "adjustmentsFunctionHelpDampedLock": {
+        "message": "Use one dedicated AUX knob. In continuous mode the full receiver span is fixed. Low turns the lock off, centre uses the saved profile strength and high gives 100%. The knob can share a gain channel. Keep it separate from mode and profile switches."
+    },
     "adjustmentsFunctionHelpTVHoldGain": {
         "message": "How strongly TV Attitude Hold returns the thrust vector loop to its held attitude once the sticks are centred."
     },
@@ -3379,10 +3582,10 @@
         "message": "The roll Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpRollRCRate": {
-        "message": "The roll RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The roll Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpRollRCExpo": {
-        "message": "The roll expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The roll expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpRollP": {
         "message": "Roll P-gain: how hard the roll axis corrects errors right now. Too high oscillates quickly."
@@ -3417,9 +3620,6 @@
     "adjustmentsFunctionHelpBouncebackRoll": {
         "message": "How strongly the roll axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
     },
-    "adjustmentsFunctionHelpServoTrimRoll": {
-        "message": "Trim in µs for servos on the roll axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
-    },
     "adjustmentsFunctionHelpTVMasterGainRoll": {
         "message": "Thrust vector loop: scales roll P, I, D and F together, live, without changing the stored gains."
     },
@@ -3448,10 +3648,10 @@
         "message": "The pitch Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpPitchRCRate": {
-        "message": "The pitch RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The pitch Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpPitchRCExpo": {
-        "message": "The pitch expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The pitch expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpPitchP": {
         "message": "Pitch P-gain: how hard the pitch axis corrects errors right now. Too high oscillates quickly."
@@ -3486,9 +3686,6 @@
     "adjustmentsFunctionHelpBouncebackPitch": {
         "message": "How strongly the pitch axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
     },
-    "adjustmentsFunctionHelpServoTrimPitch": {
-        "message": "Trim in µs for servos on the pitch axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
-    },
     "adjustmentsFunctionHelpTVMasterGainPitch": {
         "message": "Thrust vector loop: scales pitch P, I, D and F together, live, without changing the stored gains."
     },
@@ -3517,10 +3714,10 @@
         "message": "The yaw Rate value in the active rate profile. Its exact effect depends on the rates type."
     },
     "adjustmentsFunctionHelpYawRCRate": {
-        "message": "The yaw RC Rate value in the active rate profile. Its exact effect depends on the rates type."
+        "message": "The yaw Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpYawRCExpo": {
-        "message": "The yaw expo in the active rate profile. Higher softens the stick around centre."
+        "message": "The yaw expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpYawP": {
         "message": "Yaw P-gain: how hard the yaw axis corrects errors right now. Too high oscillates quickly."
@@ -3554,9 +3751,6 @@
     },
     "adjustmentsFunctionHelpBouncebackYaw": {
         "message": "How strongly the yaw axis stops a fast manoeuvre bouncing back when you centre the stick. Higher means less bounce-back."
-    },
-    "adjustmentsFunctionHelpServoTrimYaw": {
-        "message": "Trim in µs for servos on the yaw axis, added on top of the servo Center (never changing it). Mapped: follows the channel, is not saved and starts from zero after a reboot. Stepped: each press of the switch moves the trim one step, holding it repeats; saved on disarm."
     },
     "adjustmentsFunctionHelpTVMasterGainYaw": {
         "message": "Thrust vector loop: scales yaw P, I, D and F together, live, without changing the stored gains."
@@ -3592,10 +3786,10 @@
         "message": "Rates"
     },
     "adjustmentsGroupRcRates": {
-        "message": "RC Rates"
+        "message": "Rate %"
     },
     "adjustmentsGroupRcExpo": {
-        "message": "RC Expo"
+        "message": "Expo"
     },
     "adjustmentsGroupPidGains": {
         "message": "PID Gains"
@@ -3614,9 +3808,6 @@
     },
     "adjustmentsGroupAccTrim": {
         "message": "Accelerometer Trim"
-    },
-    "adjustmentsGroupServoTrims": {
-        "message": "Servo Trims"
     },
     "adjustmentsGroupThrustVector": {
         "message": "Thrust Vector"
@@ -3664,22 +3855,22 @@
         "message": "Yaw Rate"
     },
     "adjustmentsFunctionPitchRCRate": {
-        "message": "Pitch RC Rate"
+        "message": "Pitch Rate %"
     },
     "adjustmentsFunctionRollRCRate": {
-        "message": "Roll RC Rate"
+        "message": "Roll Rate %"
     },
     "adjustmentsFunctionYawRCRate": {
-        "message": "Yaw RC Rate"
+        "message": "Yaw Rate %"
     },
     "adjustmentsFunctionPitchRCExpo": {
-        "message": "Pitch RC Expo"
+        "message": "Pitch Expo"
     },
     "adjustmentsFunctionRollRCExpo": {
-        "message": "Roll RC Expo"
+        "message": "Roll Expo"
     },
     "adjustmentsFunctionYawRCExpo": {
-        "message": "Yaw RC Expo"
+        "message": "Yaw Expo"
     },
     "adjustmentsFunctionPitchP": {
         "message": "Pitch P-gain"
@@ -3792,14 +3983,8 @@
     "adjustmentsFunctionAttHoldGain": {
         "message": "Attitude Hold Gain"
     },
-    "adjustmentsFunctionServoTrimRoll": {
-        "message": "Servo Trim Roll"
-    },
-    "adjustmentsFunctionServoTrimPitch": {
-        "message": "Servo Trim Pitch"
-    },
-    "adjustmentsFunctionServoTrimYaw": {
-        "message": "Servo Trim Yaw"
+    "adjustmentsFunctionDampedLock": {
+        "message": "DAMPED Lock"
     },
     "adjustmentsFunctionTVMasterGainRoll": {
         "message": "TV Master Gain Roll"
@@ -4034,30 +4219,6 @@
     },
     "servoMidHelp": {
         "message": "Center position in µs. The servo arm should be level in this position."
-    },
-    "servoLiveTrimHelp": {
-        "message": "Live trim in µs from a Mapped ServoTrim adjustment. The servo Center is unchanged; this is not saved and starts from zero after a reboot."
-    },
-    "servoTrimColumn": {
-        "message": "Trim"
-    },
-    "servoTrimColumnHelp": {
-        "message": "Saved trim in µs, added on top of Center. Stepped ServoTrim adjustments and Auto Trim set it; it never changes Center or the Min/Max end stops, and the output stays inside Min/Max. Limited to 20% of the larger Scale. While a ServoTrim adjustment covers the servo, the field is read-only and shows the trim in use (saved plus live). A badge shows a ServoTrim Roll/Pitch/Yaw adjustment range (Adjustments tab) for this servo's stabilized axis, highlighted when active, with the controlling AUX channel."
-    },
-    "servoTrimBadgesHelp": {
-        "message": "Shows a badge when a ServoTrim Roll/Pitch/Yaw adjustment range (Adjustments tab) is configured for this servo's stabilized axis. Highlighted when currently active, with the controlling AUX channel."
-    },
-    "servoTrimDrivenHelp": {
-        "message": "Set by a ServoTrim adjustment (Adjustments tab), so it can't be edited here. Shows the trim in use: saved $1 µs (Stepped, Auto Trim) plus live $2 µs (Mapped, not saved). Clear trims sets the saved part to 0."
-    },
-    "servoTrimClear": {
-        "message": "Clear trims"
-    },
-    "servoTrimToCenter": {
-        "message": "Move trims into Center"
-    },
-    "servoTrimActionsHelp": {
-        "message": "Clear trims sets every trim in this table to 0. Move trims into Center adds each trim to its Center and sets the trim to 0: the servo stays where it is, but the Min/Max end stops move with the Center."
     },
     "servoMin": {
         "message": "Min"
@@ -4943,6 +5104,12 @@
     },
     "mixerWizardThrustVectorRoll": {
         "message": "Roll"
+    },
+    "mixerWizardThrustVectorRollNeedsTwoMotors": {
+        "message": "Needs two motors: roll comes from tilting two motors against each other. One motor on the centre line can't roll the model."
+    },
+    "mixerWizardThrustVectorRollTwoMotors": {
+        "message": "One tilt servo per motor (left, then right), moving against each other for roll. With Pitch, the same two servos also move together for pitch."
     },
     "mixerWizardThrustVectorPitch": {
         "message": "Pitch"
@@ -5964,6 +6131,12 @@
     "firmwareFlasherWizardRestorePrompt": {
         "message": "Flashing complete. Restore your saved configuration onto the new firmware now?"
     },
+    "firmwareFlasherWizardRestoreReSetupRequired": {
+        "message": "Base mode has been forced to the new default, DAMPED. This backup predates the DAMPED base mode (or still sets the removed Rate by default option); RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+    },
+    "firmwareFlasherWizardRestoreCheckAll": {
+        "message": "The firmware has been updated. Double-check every setting on every tab after restoring before flying."
+    },
     "firmwareFlasherWizardRestoreNow": {
         "message": "Restore Now"
     },
@@ -5974,7 +6147,7 @@
         "message": "Restoring your configuration..."
     },
     "firmwareFlasherWizardRestoreDone": {
-        "message": "Configuration restored successfully."
+        "message": "Configuration restored successfully. Double-check every setting before flying."
     },
     "firmwareFlasherWizardRestoreFailed": {
         "message": "Could not reconnect to restore the configuration automatically. You can retry, or use the CLI tab's Load button to replay the saved backup_pre_flash file manually."
@@ -6065,6 +6238,9 @@
     },
     "firmwareFlasherFinishedTitle": {
         "message": "All done -- the update is complete"
+    },
+    "firmwareFlasherFinishedRestoreReSetupRequired": {
+        "message": "The old configuration was not restored. If you restore the backup by hand, the base mode will be DAMPED and the old settings will need translating: check every setting before flying."
     },
     "firmwareFlasherFinishedRestoreSkipped": {
         "message": "Configuration restore was skipped."
@@ -6900,6 +7076,60 @@
     "profilesPropHangFadeHelp": {
         "message": "Time over which the roll I-term comes back after the hang ends"
     },
+    "profilesAxisFeel": {
+        "message": "Axis feel"
+    },
+    "profilesRateMode": {
+        "message": "RATE"
+    },
+    "profilesRateModeHelp": {
+        "message": "On: this axis flies RATE while the RATE switch is on. Off: it stays DAMPED, so the stick moves the surface directly and the gyro only damps rotation, even while the other axes fly RATE. Without the RATE switch every axis is DAMPED either way."
+    },
+    "profilesGyroAuthority": {
+        "message": "Gyro authority [%]"
+    },
+    "profilesGyroAuthorityHelp": {
+        "message": "Cap on the P and D terms in DAMPED, as a percentage of full surface travel. 100 leaves them uncapped; lower values let the aircraft rotate more freely with the gyro only damping."
+    },
+    "profilesItermStickLimit": {
+        "message": "I-term stick limit [%]"
+    },
+    "profilesItermStickLimitHelp": {
+        "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
+    },
+    "blackboxLog_lock": {
+        "message": "DAMPED lock"
+    },
+    "profilesDampedLockLive": {
+        "message": "Live"
+    },
+    "profilesDampedLock": {
+        "message": "DAMPED Lock"
+    },
+    "profilesDampedLockHelp": {
+        "message": "Holds bank and nose angle against gusts. Independent of Master Gain. A knob can turn the lock on even with the saved strength at 0%. Live shows the knob setting before ground scaling."
+    },
+    "profilesFlightFeelGuideDampedLock": {
+        "message": "Resists brief changes in bank and nose angle. An out-of-trim model can still roll slowly. Reduce strength if the model oscillates. Master Gain does not scale this correction."
+    },
+    "profilesDampedLockLeakTime": {
+        "message": "Leak time"
+    },
+    "profilesDampedLockLeakTimeHelp": {
+        "message": "Time constant of the held attitude letting go towards the aircraft. Shorter lets the radio trim take over sooner; longer holds against slow disturbances for longer."
+    },
+    "profilesDampedLockDeadband": {
+        "message": "Deadband"
+    },
+    "profilesDampedLockDeadbandHelp": {
+        "message": "Stick deflection, in percent, inside which the lock has full authority. It fades out as the stick moves beyond this."
+    },
+    "profilesDampedLockRelaxTime": {
+        "message": "Relax time"
+    },
+    "profilesDampedLockRelaxTimeHelp": {
+        "message": "Extra time constant for releasing existing error as the stick moves, on the ground or at a surface limit. The lock follows stick-driven rotation immediately."
+    },
     "profilesItermDecayGroup": {
         "message": "I-Term Decay"
     },
@@ -7116,29 +7346,59 @@
     "rateSetupRates": {
         "message": "Rates"
     },
-    "rateSetupTuningHelp": {
-        "message": "<b>Rates and Expo</b>: Determine your stick feel based on these parameters. Use the graph and live 3D model to find your favourite rate setting."
-    },
     "rateSetupRotorflightRate": {
-        "message": "Rate"
-    },
-    "rateSetupRotorflightShape": {
-        "message": "Shape"
+        "message": "Rate [°/s]"
     },
     "rateSetupRotorflightExpo": {
-        "message": "Expo"
+        "message": "Expo [%]"
     },
     "rateSetupMaxVel": {
-        "message": "Max Vel [°/s]"
+        "message": "Full stick"
+    },
+    "rateSetupStick": {
+        "message": "Rates and Throws"
+    },
+    "rateSetupStickHelp": {
+        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, in °/s (stored as Rate % = °/s / 5, so it changes in 5 °/s steps).<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
+    },
+    "rateSetupThrowModes": {
+        "message": "DAMPED, MANUAL"
+    },
+    "rateSetupRateModes": {
+        "message": "RATE"
+    },
+    "rateSetupRateActive": {
+        "message": "Active"
+    },
+    "rateSetupExpoModes": {
+        "message": "Throw and rate"
     },
     "rateSetupRatesCurve": {
-        "message": "Rates Curves"
+        "message": "Stick Curves"
     },
     "rateSetupRatesCurveTip": {
-        "message": "Play with the rates and see how those affect the stick curve"
+        "message": "What the stick commands across its travel. <b>Throw</b> shows the surface travel in DAMPED and MANUAL, <b>Rate</b> the rotation rate in RATE; both are shaped by the same expo. The dashed lines are the same full-stick value with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
+    },
+    "rateSetupCurveViewThrow": {
+        "message": "Throw [%]"
+    },
+    "rateSetupCurveViewRate": {
+        "message": "Rate [°/s]"
+    },
+    "rateSetupCurveLive": {
+        "message": "Live sticks"
+    },
+    "rateSetupCurveStick": {
+        "message": "Stick"
+    },
+    "rateSetupCurveNoExpo": {
+        "message": "No expo"
     },
     "rateSetupRatesPreview": {
         "message": "Rates Preview"
+    },
+    "rateSetupThrow": {
+        "message": "Throw [%]"
     },
     "rateSetupDynamic": {
         "message": "Dynamics"
@@ -8195,25 +8455,34 @@
         "message": "MANUAL"
     },
     "modeHelp GYRO OFF": {
-        "message": "Turns stabilization off but keeps your rates and expo. Full-stick throw follows the F gain and rates, so it is less than full travel; set throws in PASSTHROUGH mode instead."
+        "message": "Turns stabilization off: the stick moves the surface through the throw and throw expo, with no gyro damping. Full-stick throw is the throw setting in the current rate profile."
     },
     "mode MANUAL": {
         "message": "MANUAL"
     },
     "modeHelp MANUAL": {
-        "message": "Turns stabilization off but keeps your rates and expo. Full-stick throw follows the F gain and rates, so it is less than full travel; set throws in PASSTHROUGH mode instead."
+        "message": "Turns stabilization off: the stick moves the surface through the throw and throw expo, with no gyro damping. Full-stick throw is the throw setting in the current rate profile."
     },
-    "mode TRADITIONAL": {
-        "message": "TRADITIONAL"
+    "mode RATE": {
+        "message": "RATE"
+    },
+    "modeHelp RATE": {
+        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
     },
-    "mode AUTO TRIM": {
-        "message": "AUTO TRIM"
+    "mode TRIM CAPTURE": {
+        "message": "TRIM CAPTURE"
     },
-    "modeHelp AUTO TRIM": {
-        "message": "While armed, records the current control-surface trim over a couple of seconds and saves it as the servo trim. The servo centers don't change. Switching off before disarming cancels the change."
+    "modeHelp TRIM CAPTURE": {
+        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
+    },
+    "modeHelp THRUST VECTOR": {
+        "message": "Enables the independent thrust-vector PID loop. Its output reaches the aircraft only when a Stabilized TV Roll/Pitch/Yaw mixer rule drives an output; when off, the loop resets and the TV inputs stay at zero."
+    },
+    "modeHelp THRUST VECTOR ATTITUDE HOLD": {
+        "message": "Holds the thrust-vector nozzle's attitude and heading when its stick is centred, independently of the main flight modes. Only takes effect while THRUST VECTOR is also engaged; axes with no Stabilized TV mixer rule are left free."
     },
     "mode BEEPER": {
         "message": "BEEPER"
@@ -9088,20 +9357,17 @@
     "setupWizardOpenReceiver": {
         "message": "Open the Receiver tab"
     },
-    "setupWizardTrimGainIntro": {
-        "message": "Two things you'll want in the air on the first flights: a way to trim, and a knob to turn the stabilizer gain up or down."
+    "setupWizardGainIntro": {
+        "message": "A knob to turn the stabilizer gain up or down is worth having for the first flights."
     },
-    "setupWizardTrimGainFull": {
+    "setupWizardGainFull": {
         "message": "Every adjustment slot is in use. Free one on the Adjustments tab."
     },
-    "setupWizardTrimGainChannel": {
+    "setupWizardGainChannel": {
         "message": "CH $1"
     },
-    "setupWizardTrimGainShared": {
+    "setupWizardGainShared": {
         "message": "CH $1 is also used by $2. That works, but they will all move together."
-    },
-    "setupWizardTrimUse": {
-        "message": "$1 trim"
     },
     "setupWizardGainUse": {
         "message": "the gain knob"
@@ -9112,125 +9378,14 @@
     "setupWizardModeUse": {
         "message": "the $1 switch"
     },
-    "setupWizardTrimGainDetect": {
+    "setupWizardGainDetect": {
         "message": "Detect"
     },
     "setupWizardRecommended": {
         "message": "Recommended"
     },
-    "setupWizardTrimTitle": {
-        "message": "Trim"
-    },
-    "setupWizardTrimQuestion": {
-        "message": "How do you want to trim?"
-    },
-    "setupWizardTrimRadio_programmable": {
-        "message": "A channel per trim"
-    },
-    "setupWizardTrimRadioHelp_programmable": {
-        "message": "Each trim on its own spare channel, moved by the trim buttons. The radio keeps the trim."
-    },
-    "setupWizardTrimRadio_buttons": {
-        "message": "Trim buttons on one channel"
-    },
-    "setupWizardTrimRadioHelp_buttons": {
-        "message": "All the trim buttons on one spare channel. The flight controller keeps the trim and saves it when you disarm."
-    },
-    "setupWizardTrimButtonsIntro": {
-        "message": "Each trim button puts its own value on one spare channel. A press moves the flight controller's trim by $1 µs; hold the button to repeat. The steps below use Ethos as the example; on other radios (EdgeTX, OpenTX, Jeti and so on) set up the same mix and weights, with each trim button as the switch for its mix line."
-    },
-    "setupWizardTrimButtonsStep1": {
-        "message": "<b>Model → Trims</b>: leave the aileron, elevator and rudder trims enabled, with <b>Audio</b> on so each press clicks."
-    },
-    "setupWizardTrimButtonsStep2": {
-        "message": "<b>Model → Mixes</b>: in the Ailerons, Elevator and Rudder mixes, turn <b>Trim</b> OFF. The trim buttons then only drive the TRIM mix below. A trim left on a stick is read as a small stick input, which the stabilizer holds against."
-    },
-    "setupWizardTrimButtonsStep3": {
-        "message": "Add a <b>Free mix</b> named TRIM: <b>Active condition</b> Always on, <b>Source</b> Maximum, <b>Operation</b> Add, <b>Output</b> a spare channel (CH8 here). Then <b>Add a new action</b> for each trim button, with these weights:"
-    },
-    "setupWizardTrimButtonsStep4": {
-        "message": "Click Detect and press any trim button."
-    },
-    "setupWizardTrimButtonsLayout": {
-        "message": "T1, T2 and T4 are the aileron, elevator and rudder trims on this radio. If yours differ, use your own aileron, elevator and rudder trims with the weights shown."
-    },
-    "setupWizardTrimButtonsButton": {
-        "message": "Trim button"
-    },
-    "setupWizardTrimButtonsWeight": {
-        "message": "Weight"
-    },
-    "setupWizardTrimButtonsTrims": {
-        "message": "Trims"
-    },
-    "setupWizardTrimButtonsImage1": {
-        "message": "Ethos Trims page: Trim Rudder with Audio on"
-    },
-    "setupWizardTrimButtonsImage2": {
-        "message": "Ethos Ailerons mix with Trim off"
-    },
-    "setupWizardTrimButtonsImage3": {
-        "message": "Ethos TRIM free mix: source Maximum, operation Add, an action per trim button, output CH8"
-    },
-    "setupWizardTrimButtonsZoom": {
+    "setupWizardZoomImage": {
         "message": "Click to enlarge or shrink"
-    },
-    "setupWizardTrimButtonsUse": {
-        "message": "Trim buttons"
-    },
-    "setupWizardTrimButtonsPress": {
-        "message": "Press any trim button…"
-    },
-    "setupWizardTrimButtonsCheck": {
-        "message": "Press each trim button: its box lights up. If one doesn't, check its weight in the TRIM mix."
-    },
-    "setupWizardTrimButtonsIdle": {
-        "message": "No trim button pressed (CH $1 reads $2 µs)."
-    },
-    "setupWizardTrimRadio_other": {
-        "message": "Auto trim only"
-    },
-    "setupWizardTrimRadioHelp_other": {
-        "message": "No trim channels: trim with the Auto trim switch. For radios that can't send their trims."
-    },
-    "setupWizardTrimProgrammable": {
-        "message": "The flight controller needs one spare channel for each trim, moved by the aileron, elevator and rudder trim buttons. The radio keeps the trim. The steps below use Ethos as the example; on other radios (EdgeTX, OpenTX, Jeti and so on) set up the same mixes, with each trim as the source of its own channel."
-    },
-    "setupWizardTrimChannelsStep1": {
-        "message": "<b>Model → Trims</b>: for the aileron, elevator and rudder trims set <b>Step</b> to Coarse, so each press moves the trim noticeably. Leave <b>Range</b> at 25%."
-    },
-    "setupWizardTrimChannelsStep2": {
-        "message": "<b>Model → Mixes</b>: in the Ailerons, Elevators and Rudders mixes, turn <b>Trim</b> OFF. The trims then only drive the trim channels below. A trim left on a stick is read as a small stick input, which the stabilizer holds against."
-    },
-    "setupWizardTrimChannelsStep3": {
-        "message": "Add a <b>Free mix</b> named ROLL TRIM: <b>Active condition</b> Always on, <b>Source</b> Trims → Trim Aileron, <b>Operation</b> Add, <b>Weight</b> 100%, <b>Output</b> a spare channel (CH9 here)."
-    },
-    "setupWizardTrimChannelsStep4": {
-        "message": "Add PITCH TRIM (source Trim Elevator) and YAW TRIM (source Trim Rudder) the same way, each on its own spare channel (CH10 and CH11 here)."
-    },
-    "setupWizardTrimChannelsStep5": {
-        "message": "Click Detect next to each trim below and press that trim."
-    },
-    "setupWizardTrimChannelsImage1": {
-        "message": "Ethos Trims page: Trim Rudder with Step Coarse and Range 25%"
-    },
-    "setupWizardTrimChannelsImage2": {
-        "message": "Ethos Rudders mix with Trim off"
-    },
-    "setupWizardTrimChannelsImage3": {
-        "message": "Ethos ROLL TRIM free mix: source Trim Aileron, operation Add, weight 100%, output CH9"
-    },
-    "setupWizardTrimChannelsImage4": {
-        "message": "Ethos Mixes list: ROLL, PITCH and YAW TRIM on CH9, CH10 and CH11"
-    },
-    "setupWizardTrimPress": {
-        "message": "Press and hold the $1 trim…"
-    },
-    "setupWizardTrimAuto": {
-        "message": "Use Auto trim: you'll give it a switch on the next step. Fly straight and level with it on for a few seconds, then land and disarm to keep the trim."
-    },
-    "setupWizardTrimAutoEveryone": {
-        "message": "Auto trim is on the next step for any radio, to make a trim permanent."
     },
     "setupWizardGainTitle": {
         "message": "Gain"
@@ -9299,7 +9454,7 @@
         "message": "On other radios (EdgeTX, OpenTX, Jeti and so on) do the same: one mix per control, with the control as its source and a spare channel as its output."
     },
     "setupWizardGainText": {
-        "message": "A knob or slider to turn the stabilizer up or down in flight: up if the model wanders, down if it wobbles. Fully down turns the stabilizer off, center is 75% and fully up is 150%."
+        "message": "A knob or slider to turn the stabilizer up or down in flight: up if the model wanders, down if it wobbles. Fully down turns the stabilizer off, center is 90% and fully up is 180%."
     },
     "setupWizardGainMode_single": {
         "message": "One knob"
@@ -9326,7 +9481,7 @@
         "message": "Turn the knob or slider…"
     },
     "setupWizardGainCentre": {
-        "message": "Fly the first flight with the knob at center (75%)."
+        "message": "Fly the first flight with the knob at center (90%)."
     },
     "setupWizardOpenAdjustments": {
         "message": "Open the Adjustments tab"
@@ -9446,7 +9601,7 @@
         "message": "Gyro direction"
     },
     "setupWizardStep_trimGain": {
-        "message": "Trim and gain"
+        "message": "Gain"
     },
     "setupWizardStep_modes": {
         "message": "Mode switches"
@@ -9747,6 +9902,201 @@
     },
     "setupWizardMotorCastle": {
         "message": "Castle Link is wired like Standard PWM: the ESC's signal wire goes to the motor (ESC) output. The flight controller reads the ESC's telemetry on that same wire, so no serial port is needed. Choosing it turns ESC telemetry on."
+    },
+    "setupWizardStep_gimbal": {
+        "message": "Gimbal"
+    },
+    "setupWizardMotorThrottleTitle": {
+        "message": "Throttle"
+    },
+    "setupWizardMotorThrottle_normal": {
+        "message": "Normal"
+    },
+    "setupWizardMotorThrottleHelp_normal": {
+        "message": "Motor off at the bottom of the stick, full power at the top."
+    },
+    "setupWizardMotorThrottle_bidirectional": {
+        "message": "Bidirectional (4D)"
+    },
+    "setupWizardMotorThrottleHelp_bidirectional": {
+        "message": "Motor off at mid stick, forward above, reverse below. For a reversible motor on a gimbal. Sets the motor to bidirectional and needs an ARM switch."
+    },
+    "setupWizardMotorBidirectionalDshot": {
+        "message": "Set the ESC's motor direction to bidirectional (3D) in BLHeliSuite or your ESC's tool. The deadband, reverse limit and timing are on the Receiver tab."
+    },
+    "setupWizardMotorBidirectionalPwm": {
+        "message": "Set the ESC's motor direction to bidirectional (3D). The FC sends $1 µs for zero thrust: set the ESC's PPM center throttle to it, or move the ESC neutral below to where your ESC initialises. The deadband, reverse limit and timing are on the Receiver tab."
+    },
+    "setupWizardMotorTestDirection": {
+        "message": "Direction"
+    },
+    "setupWizardMotorTestForward": {
+        "message": "Forward"
+    },
+    "setupWizardMotorTestReverse": {
+        "message": "Reverse"
+    },
+    "setupWizardMotorTestCheckBidirectional": {
+        "message": "Forward must blow air back over the plane, as if pulling it forward. If it runs the wrong way, reverse the direction in the ESC's settings or swap two motor wires. Reverse must run the other way."
+    },
+    "setupWizardMotorNeutralTitle": {
+        "message": "ESC neutral (arming point)"
+    },
+    "setupWizardMotorNeutralHelp": {
+        "message": "The pulse the FC sends for zero thrust, and all the time while disarmed. A 3D ESC initialises only when it sees its own neutral at power-up. If yours doesn't, move this to the ESC's neutral instead of reprogramming the ESC (BLHeli, AM32). Forward thrust runs from here to max throttle, reverse from here to min throttle."
+    },
+    "setupWizardMotorNeutralAuto": {
+        "message": "Auto ($1 µs)"
+    },
+    "setupWizardMotorNeutralLive": {
+        "message": "Send to the ESC as I change it (the propeller is removed)"
+    },
+    "setupWizardMotorNeutralLiveHelp": {
+        "message": "To find the point: propeller off, FC on USB, ESC battery unplugged. Plug the battery in. If the ESC plays its ready tones, it initialised at this value. If not, unplug it, move the value a few µs and try again. Save once it arms. The ESC may spin the motor when the value moves while it is armed."
+    },
+    "setupWizardMotorNeutralAfterReboot": {
+        "message": "The ESC gets the new value once the board runs bidirectional throttle: save and reboot, then come back to this step to try it live."
+    },
+    "setupWizardMotorMidStick": {
+        "message": "Throttle stick at $1 µs ($2 µs from the middle)."
+    },
+    "setupWizardMotorMidStickOk": {
+        "message": "In the deadband: the motor is stopped and you can arm here."
+    },
+    "setupWizardMotorMidStickOff": {
+        "message": "Outside the ±$1 µs deadband. Put the stick in the middle; if it can't get there, centre the radio's throttle or widen the deadband on the Receiver tab."
+    },
+    "setupWizardGimbalIntro": {
+        "message": "The servos that tilt the motor. Check their centre, direction and how far they may travel, with the propeller off."
+    },
+    "setupWizardGimbalLinkedTitle": {
+        "message": "Surfaces linked to the gimbal"
+    },
+    "setupWizardGimbalLinkedHelp": {
+        "message": "Turn on when one servo moves both the surface and the motor gimbal. That servo stays on the surface's rule; Wingflight follows the gimbal while there is thrust and the surface when the motor is stopped. The linkage must agree: right rudder moves the rudder right and tilts the thrust right, stick back moves the elevator up and tilts the thrust up. Check it in the Direction step; if the surface is right and the gimbal is not, fix the linkage, not the servo."
+    },
+    "setupWizardGimbalLinked_yaw": {
+        "message": "Rudder moves the gimbal (yaw)"
+    },
+    "setupWizardGimbalLinked_pitch": {
+        "message": "Elevator moves the gimbal (pitch)"
+    },
+    "setupWizardGimbalLinkedRule_yaw": {
+        "message": "The mix also has a separate Thrust Vector Yaw rule. With the rudder linked, the rudder rule drives that servo: remove the gimbal yaw rule."
+    },
+    "setupWizardGimbalLinkedRule_pitch": {
+        "message": "The mix also has a separate Thrust Vector Pitch rule. With the elevator linked, the elevator rule drives that servo: remove the gimbal pitch rule."
+    },
+    "setupWizardGimbalRemoveRule": {
+        "message": "Remove the rule"
+    },
+    "setupWizardGimbalNone": {
+        "message": "No gimbal servo in the mix. If your model has a motor gimbal, add Thrust vectoring in the Airframe step. Otherwise press Next."
+    },
+    "setupWizardGimbalModeHint": {
+        "message": "In flight the gimbal only moves while the THRUST VECTOR mode is on (Mode switches step). Here the wizard moves it directly."
+    },
+    "setupWizardGimbalServo": {
+        "message": "Servo $1 · $2"
+    },
+    "setupWizardGimbalAxis_roll": {
+        "message": "Gimbal roll"
+    },
+    "setupWizardGimbalAxis_pitch": {
+        "message": "Gimbal pitch"
+    },
+    "setupWizardGimbalAxis_yaw": {
+        "message": "Gimbal yaw"
+    },
+    "setupWizardGimbalIdentify": {
+        "message": "Identify"
+    },
+    "setupWizardGimbalCentre": {
+        "message": "Centre"
+    },
+    "setupWizardGimbalHoldCentre": {
+        "message": "Hold at centre"
+    },
+    "setupWizardGimbalCentreHelp": {
+        "message": "The motor should point straight along the fuselage."
+    },
+    "setupWizardGimbalDirection": {
+        "message": "Direction"
+    },
+    "setupWizardGimbalHold_pitch": {
+        "message": "Hold: stick back"
+    },
+    "setupWizardGimbalHold_yaw": {
+        "message": "Hold: right rudder"
+    },
+    "setupWizardGimbalHold_roll": {
+        "message": "Hold: right roll"
+    },
+    "setupWizardGimbalQuestion_pitch": {
+        "message": "Does the thrust tilt up (prop moves up)?"
+    },
+    "setupWizardGimbalQuestion_yaw": {
+        "message": "Does the thrust tilt to the right?"
+    },
+    "setupWizardGimbalQuestion_rollTwin": {
+        "message": "Left motor: does its thrust tilt up? Right motor: down?"
+    },
+    "setupWizardGimbalRollDirection": {
+        "message": "Roll direction (two motors)"
+    },
+    "setupWizardGimbalRollAfterPitch": {
+        "message": "Check pitch first: a pitch fix reverses the servo, which turns roll round as well."
+    },
+    "setupWizardGimbalQuestion_roll": {
+        "message": "Does the gimbal roll right?"
+    },
+    "setupWizardGimbalYes": {
+        "message": "Yes"
+    },
+    "setupWizardGimbalNo": {
+        "message": "No, reverse it"
+    },
+    "setupWizardGimbalOk": {
+        "message": "Correct"
+    },
+    "setupWizardGimbalReversed": {
+        "message": "Reversed"
+    },
+    "setupWizardGimbalLimits": {
+        "message": "Travel limits"
+    },
+    "setupWizardGimbalFullTilt": {
+        "message": "Hold full tilt $1"
+    },
+    "setupWizardGimbalMin": {
+        "message": "Min (µs)"
+    },
+    "setupWizardGimbalMax": {
+        "message": "Max (µs)"
+    },
+    "setupWizardGimbalLimitsHelp": {
+        "message": "Hold full tilt each way and bring the limit in until the mount stops just short of binding, about ±20° on most 4D gimbals."
+    },
+    "setupWizardModes_thrustVector": {
+        "message": "Thrust vector gimbal"
+    },
+    "setupWizardModesHelp_thrustVector": {
+        "message": "The gimbal only moves while this is on. Use Always on unless you want to switch it off in flight."
+    },
+    "setupWizardModesAlwaysOn": {
+        "message": "Always on"
+    },
+    "setupWizardModesAlwaysOnSet": {
+        "message": "Always on"
+    },
+    "setupWizardModesArmBidirectional": {
+        "message": "With bidirectional (4D) throttle the sticks can't arm or disarm: the ARM switch is the only way. Arm with the throttle stick at mid stick, in the deadband."
+    },
+    "setupWizardModesRateBidirectional": {
+        "message": "RATE is not assigned. Without it a 4D model flies DAMPED: the gyro only damps, and nothing holds the attitude while the model flies backwards. Press Always on, or put RATE on a switch. MANUAL still takes over while its switch is on."
+    },
+    "setupWizardGyroGimbal": {
+        "message": "The gimbal corrects too, while the THRUST VECTOR mode is on: lift the nose and the thrust should tilt down; yaw the nose right and it should tilt left."
     },
     "setupWizardOpenMotors": {
         "message": "Open the Motors tab"
@@ -10190,13 +10540,22 @@
         "message": "Live servo outputs"
     },
     "setupWizardModesIntro": {
-        "message": "Put modes on switches on your radio: press Assign, then flick the switch to the position that should turn the mode on. Only ARM is required. Everything else is optional, and you can add or change modes later on the Modes tab."
+        "message": "Put modes on switches on your radio: press Assign, then flick the switch to the position that should turn the mode on. Only the modes under Required have to be set up. Everything else is optional, and you can add or change modes later on the Modes tab."
     },
     "setupWizardModesGroupRequired": {
         "message": "Required"
     },
     "setupWizardModesGroupOptional": {
         "message": "Optional"
+    },
+    "setupWizardModesGroupRate": {
+        "message": "RATE + TRIM CAPTURE"
+    },
+    "setupWizardModesRateHint": {
+        "message": "Flying RATE? Assign both switches. Capture the radio trim in MANUAL or DAMPED first; RATE then applies the captured trim as a surface offset instead of reading it as a rotation command."
+    },
+    "setupWizardModesRateNoTrim": {
+        "message": "RATE is assigned but TRIM CAPTURE is not. Without TRIM CAPTURE, RATE reads the radio trim as a command to keep rotating."
     },
     "setupWizardModesRequired": {
         "message": "Required"
@@ -10228,6 +10587,12 @@
     "setupWizardModesHelp_manual": {
         "message": "Stabilization off, with your rates kept. A good bail-out if the stabilizer misbehaves."
     },
+    "setupWizardModes_rate": {
+        "message": "RATE"
+    },
+    "setupWizardModesHelp_rate": {
+        "message": "Rate command base mode. When RATE is off the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
+    },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"
     },
@@ -10240,11 +10605,11 @@
     "setupWizardModesHelp_trainer": {
         "message": "Normal rate flying inside bank and pitch limits: the stabilizer stops the model rolling or pitching past them. It doesn't level the wings for you."
     },
-    "setupWizardModes_autoTrim": {
-        "message": "AUTO TRIM"
+    "setupWizardModes_trimCapture": {
+        "message": "TRIM CAPTURE"
     },
-    "setupWizardModesHelp_autoTrim": {
-        "message": "Fly straight and level with it on for a few seconds, then land and disarm: the trim is saved as the servo trim (see the Servos tab). The servo centers don't change. Switch it off before disarming to cancel."
+    "setupWizardModesHelp_trimCapture": {
+        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
     },
     "setupWizardModesAssigned": {
         "message": "On a switch"
@@ -10309,6 +10674,12 @@
     "setupWizardStyleHelp_xa": {
         "message": "Extreme aerobatics: tumbles, pop tops and full-throw snaps."
     },
+    "setupWizardStyle_4d": {
+        "message": "4D"
+    },
+    "setupWizardStyleHelp_4d": {
+        "message": "Light indoor models with a reversible motor: hovering and flying backwards."
+    },
     "setupWizardStyleRates": {
         "message": "$1 °/s, $2% expo"
     },
@@ -10326,6 +10697,9 @@
     },
     "setupWizardStyleRelax_xa": {
         "message": "As 3D; full stick gives full surface throw"
+    },
+    "setupWizardStyleRelax_4d": {
+        "message": "As 3D; also sets the throws to 80%, 65% and 50%"
     },
     "setupWizardStyleNow": {
         "message": "What the model has now"
