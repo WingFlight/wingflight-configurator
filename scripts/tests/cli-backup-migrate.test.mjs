@@ -215,6 +215,101 @@ test('4D throws follow the F gain of the active profile, 30% at least', () => {
     assert.ok(lines.indexOf('aux 0 66 0 875 2125 0 0') < lines.indexOf('profile 0'));
 });
 
+// Rate and PID profiles as two 4D models had them on one switch. Active: rate profile 0.
+function switchedProfiles(adjustments, { pid, rates, activeProfile }) {
+    const axes = ['roll', 'pitch', 'yaw'];
+    const result = migrateBackupForDampedBaseMode(oldBackup([
+        ...adjustments,
+        'set throttle_mode = BIDIRECTIONAL',
+        ...pid.flatMap((gains, i) => [`profile ${i}`, ...axes.map((axis, a) => `set ${axis}_f_gain = ${gains[a]}`)]),
+        '# restore original profile selection',
+        `profile ${activeProfile}`,
+        ...rates.flatMap((rate, i) => [`rateprofile ${i}`, ...axes.map((axis, a) => `set ${axis}_rc_rate = ${rate[a]}`)]),
+        '# restore original rateprofile selection',
+        'rateprofile 0',
+    ]));
+    const lines = outputLines(result);
+    const gains = axes.map((axis) => lines.filter((l) => l.startsWith(`set ${axis}_f_gain`)).map((l) => Number(l.split('= ')[1])));
+    return {
+        throws: lines.filter((l) => l.startsWith('set throw =')).map((l) => l.split('= ')[1]),
+        fGains: pid.map((_, i) => gains.map((axis) => axis[i])),
+    };
+}
+
+test('4D profiles selected together on one switch are translated as a pair', () => {
+    const setup = { pid: [[40, 50, 50], [50, 50, 50]], rates: [[100, 100, 100], [144, 144, 144]], activeProfile: 0 };
+    const pidSwitch = 'adjfunc 4 2 255 1500 1500 0 970 2095 1450 1550 0 1 2';
+    const rateSwitch = 'adjfunc 5 1 255 1500 1500 0 1000 2015 1450 1550 0 1 2';
+
+    // Old MANUAL travel and F-term at full stick with the second pair: 90 % on all axes.
+    assert.deepEqual(switchedProfiles([pidSwitch, rateSwitch], setup),
+        { throws: ['50,63,63', '90,90,90'], fGains: [[100, 99, 99], [100, 100, 100]] });
+
+    // Not known to be flown together: the active profile's F gain for both.
+    const unpaired = { throws: ['50,63,63', '72,90,90'], fGains: [[100, 99, 99], [125, 99, 99]] };
+    assert.deepEqual(switchedProfiles([rateSwitch], setup), unpaired);
+    assert.deepEqual(switchedProfiles([pidSwitch.replace(' 0 970', ' 3 970'), rateSwitch], setup), unpaired);
+    assert.deepEqual(switchedProfiles([pidSwitch.replace(' 255 ', ' 2 '), rateSwitch], setup), unpaired);
+});
+
+test('4D profiles are translated as before unless one switch clearly pairs them', () => {
+    const pid = [[50, 50, 50], [100, 100, 100]];
+    const rate = 'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 2';
+    const pidSelector = 'adjfunc 1 2 255 1500 1500 0 1000 2000 1450 1550 0 1 2';
+    const translate = (...adjustments) => switchedProfiles(adjustments, { pid, rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 });
+    const asBefore = { throws: ['50,50,50', '50,50,50'], fGains: [[100, 100, 100], [200, 200, 200]] };
+
+    assert.deepEqual(translate(rate, pidSelector),
+        { throws: ['50,50,50', '100,100,100'], fGains: [[100, 100, 100], [100, 100, 100]] });
+    // rate profile 1 with PID profile 0 at 1200 and 1400 (6 positions), with 1 at 1500 (3 positions)
+    assert.deepEqual(translate(rate.replace('1000 2000', '1000 1400'), pidSelector.replace('1000 2000', '1300 1700')), asBefore);
+    // PID profile left alone at the high end, with rate profile 1 selected
+    assert.deepEqual(translate(rate, pidSelector.replace('1000 2000', '1450 1550')), asBefore);
+    // a second PID selector: conditional, on another channel, stepped
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 1 1700 2125 0 1000 2000 1450 1550 0 1 2'), asBefore);
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 255 1500 1500 4 1000 2000 1450 1550 0 1 2'), asBefore);
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 255 1500 1500 4 900 1200 1800 2100 1 1 2'), asBefore);
+    // PID profile 1 at every position
+    assert.deepEqual(translate(rate, pidSelector.replace('0 1 2', '0 2 2')), asBefore);
+});
+
+test('a PID profile shared by rate profiles that convert differently keeps the conversion it had', () => {
+    // Rate profiles 1 and 2 with PID profile 1. Rate profile 1 alone would raise its throw to
+    // the 30 % minimum and lower the F gain rate profile 2 needs.
+    assert.deepEqual(switchedProfiles([
+        'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 3',
+        'adjfunc 1 2 255 1500 1500 0 875 1700 1450 1550 0 1 2',
+    ], { pid: [[50, 50, 50], [50, 50, 50]], rates: [[80, 80, 80], [20, 20, 20], [80, 80, 80]], activeProfile: 0 }),
+    { throws: ['50,50,50', '30,30,30', '50,50,50'], fGains: [[100, 100, 100], [100, 100, 100]] });
+});
+
+test('an axis whose F gain is adjusted in flight has one conversion for all profiles', () => {
+    const switches = [
+        'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 2',
+        'adjfunc 1 2 255 1500 1500 0 1000 2000 1450 1550 0 1 2',
+    ];
+    const setup = { pid: [[50, 50, 50], [100, 100, 100]], rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 };
+    const adjustment = 'adjfunc 6 21 0 1700 2125 1 1000 2000 1450 1550 0 50 60';
+    // Roll: the range below fits both profiles. Pitch and yaw are translated as pairs.
+    assert.deepEqual(switchedProfiles([...switches, adjustment], setup),
+        { throws: ['50,50,50', '50,100,100'], fGains: [[100, 100, 100], [200, 100, 100]] });
+    assert.ok(outputLines(migrateBackupForDampedBaseMode(oldBackup([
+        ...switches, adjustment, 'set throttle_mode = BIDIRECTIONAL', 'profile 0', 'set roll_f_gain = 50',
+        'profile 1', 'set roll_f_gain = 100', '# restore original profile selection', 'profile 0',
+        'rateprofile 0', 'set roll_rc_rate = 80', 'rateprofile 1', 'set roll_rc_rate = 80',
+        '# restore original rateprofile selection', 'rateprofile 0',
+    ]))).includes('adjfunc 6 21 0 1700 2125 1 1000 2000 1450 1550 0 100 120'));
+});
+
+test('a PID profile flown with two rate profiles keeps the feedforward of the active one', () => {
+    // The low position changes the rate profile only, the middle one selects PID profile 1 again.
+    assert.deepEqual(switchedProfiles([
+        'adjfunc 0 1 255 1500 1500 5 875 1500 1450 1550 0 1 2',
+        'adjfunc 1 2 255 1500 1500 5 1450 1550 1450 1550 0 1 2',
+    ], { pid: [[50, 60, 160], [50, 85, 80]], rates: [[80, 80, 60], [84, 120, 120]], activeProfile: 1 }),
+    { throws: ['50,85,60', '53,100,100'], fGains: [[100, 71, 200], [100, 100, 100]] });
+});
+
 test('a 4D dump reuses an empty mode slot, and an assigned RATE is kept', () => {
     const dump = migrateBackupForDampedBaseMode(oldBackup([
         'aux 0 0 0 1700 2100 0 0',
