@@ -1,6 +1,6 @@
 {
   "branch": "feature/clean-restore",
-  "date": "2026-12-25T18:39:02Z",
+  "date": "2026-12-25T19:13:57Z",
   "number": 270,
   "title": "Restore CLI backups from before MSP API 22.16 without rejected lines",
   "url": "https://github.com/WingFlight/wingflight-configurator/pull/270",
