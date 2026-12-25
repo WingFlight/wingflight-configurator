@@ -22,7 +22,7 @@
 //  - RATE is put on a mode slot that is always on: in DAMPED nothing would hold the
 //    attitude while the thrust is reversed;
 //  - throws come from the F gain of the PID profile flown with each rate profile instead
-//    of the default one: the active pair, and the pairs one switch selects together;
+//    of the default one: the active pair, and the pairs one switch clearly selects together;
 //  - an always-on THRUST VECTOR range is widened so 125 % endpoints stay inside it;
 //  - the servos' own update rates become the one `servo_pwm_rate`: a 4D model's servos
 //    at 50 Hz instead of 333 Hz would follow the gimbal and the reversal later;
@@ -103,8 +103,8 @@ const RATE_PROFILE_ADJUSTMENT = 1;
 const PID_PROFILE_ADJUSTMENT = 2;
 const ADJUSTMENT_ALWAYS_ENABLED = 255;
 const ADJUSTMENT_RANGE_MARGIN = 25; // CONTINUOUS_RANGE_MARGIN
-// Channel values of a 2 or 3 position switch, then the other ones of a 6 position switch.
-const SWITCH_POSITIONS = [1000, 1500, 2000, 1200, 1400, 1600, 1800];
+// Channel values of switches with 2, 3 and 6 positions.
+const SWITCH_POSITIONS = [1000, 1200, 1400, 1500, 1600, 1800, 2000];
 
 function parseBackupApiVersion(text) {
   const match = text ? BACKUP_API_VERSION.exec(text) : null;
@@ -247,28 +247,52 @@ function adjustedProfile(adjustment, channelValue) {
   const { lower, upper, min, max } = adjustment;
   const width = upper - lower;
   const span = max - min;
-  if (width <= 0 || span <= 0) {
-    return null;
+  let value = min; // the firmware holds a selector with a single value wherever the channel is
+  if (span !== 0) {
+    if (width <= 0 || span < 0) {
+      return null;
+    }
+    const margin = Math.max(ADJUSTMENT_RANGE_MARGIN, Math.trunc(width / (span * 2)));
+    if (channelValue <= lower - margin || channelValue >= upper + margin) {
+      return null;
+    }
+    value += Math.trunc(((channelValue - lower) * span + Math.trunc(width / 2)) / width);
   }
-  const margin = Math.max(ADJUSTMENT_RANGE_MARGIN, Math.trunc(width / (span * 2)));
-  if (channelValue <= lower - margin || channelValue >= upper + margin) {
-    return null;
-  }
-  const value =
-    min +
-    Math.trunc(((channelValue - lower) * span + Math.trunc(width / 2)) / width);
   return clamp(clamp(value, min, max), 1, PROFILE_COUNT) - 1;
 }
 
-// Which PID profile is flown with which rate profile, both ways: the active two, and those
-// that adjustments on the same channel select together. Profiles without a partner are left
-// out. The active pair comes first, so it keeps its exact travel and feedforward.
-function pairProfiles(records, activeProfile, activeRateProfile) {
-  const pidOfRate = new Map([[activeRateProfile, activeProfile]]);
-  const rateOfPid = new Map([[activeProfile, activeRateProfile]]);
+// The PID profile flown with each rate profile, as far as the backup tells: the active two,
+// and those that adjustments on the same channel select together. The backup doesn't say
+// which positions the switch has, so a rate profile that meets more than one PID profile
+// over all of them is left out, like one that meets none.
+function pairProfiles(adjustments, activeProfile, activeRateProfile) {
+  const partners = new Map();
+  for (const rate of adjustments.filter((a) => a.func === RATE_PROFILE_ADJUSTMENT)) {
+    for (const pid of adjustments.filter(
+      (a) => a.func === PID_PROFILE_ADJUSTMENT && a.channel === rate.channel,
+    )) {
+      for (const position of SWITCH_POSITIONS) {
+        const rateProfile = adjustedProfile(rate, position);
+        const pidProfile = adjustedProfile(pid, position);
+        if (rateProfile !== null && pidProfile !== null) {
+          partners.set(
+            rateProfile,
+            (partners.get(rateProfile) ?? new Set()).add(pidProfile),
+          );
+        }
+      }
+    }
+  }
+  const pairs = [...partners]
+    .filter(([, pidProfiles]) => pidProfiles.size === 1)
+    .map(([rateProfile, [pidProfile]]) => [rateProfile, pidProfile]);
+  return new Map([...pairs, [activeRateProfile, activeProfile]]);
+}
 
-  // adjfunc <index> <func> <enable ch> <start> <end> <ch> <start> <end> <start> <end> <step> <min> <max>
-  const adjustments = records
+// adjfunc <index> <func> <enable ch> <start> <end> <ch> <start> <end> <start> <end> <step> <min> <max>
+// The always enabled, continuous ones.
+function continuousAdjustments(records) {
+  return records
     .filter((record) => record.type === "adjfunc" && record.tokens.length >= 14)
     .map((record) => record.tokens.slice(2).map((token) => parseIntValue(token, 0)))
     .filter((t) => t[1] === ADJUSTMENT_ALWAYS_ENABLED && t[9] === 0)
@@ -280,23 +304,6 @@ function pairProfiles(records, activeProfile, activeRateProfile) {
       min: t[10],
       max: t[11],
     }));
-
-  for (const rate of adjustments.filter((a) => a.func === RATE_PROFILE_ADJUSTMENT)) {
-    for (const pid of adjustments.filter(
-      (a) => a.func === PID_PROFILE_ADJUSTMENT && a.channel === rate.channel,
-    )) {
-      for (const position of SWITCH_POSITIONS) {
-        const rateProfile = adjustedProfile(rate, position);
-        const pidProfile = adjustedProfile(pid, position);
-        if (rateProfile === null || pidProfile === null) {
-          continue;
-        }
-        if (!pidOfRate.has(rateProfile)) pidOfRate.set(rateProfile, pidProfile);
-        if (!rateOfPid.has(pidProfile)) rateOfPid.set(pidProfile, rateProfile);
-      }
-    }
-  }
-  return { pidOfRate, rateOfPid };
 }
 
 // Puts RATE on a slot that is on over the whole channel, and widens a THRUST VECTOR
@@ -522,15 +529,37 @@ export function migrateBackupForDampedBaseMode(text) {
   const dropped = [];
 
   const activeProfile = clamp(restoredProfile ?? lastProfile, 0, PROFILE_COUNT - 1);
-  const { pidOfRate, rateOfPid } = bidirectional
-    ? pairProfiles(records, activeProfile, activeRateProfile)
-    : { pidOfRate: new Map(), rateOfPid: new Map() };
-  const throws = rateProfiles.map((profile, index) => {
-    const pidProfile = pidProfiles[pidOfRate.get(index) ?? activeProfile];
-    return profile.rcRate.map((rcRate, axis) =>
-      translateThrow(rcRate, bidirectional ? pidProfile.fGain[axis] : undefined),
-    );
-  });
+  const pidOfRate = bidirectional
+    ? pairProfiles(continuousAdjustments(records), activeProfile, activeRateProfile)
+    : new Map();
+  // An F gain adjusted in flight has one range for all profiles, so the axis needs one
+  // conversion for all of them: no pairs.
+  const adjustedAxes = new Set(
+    records
+      .filter((record) => record.type === "adjfunc")
+      .map((record) => F_GAIN_ADJUSTMENT_AXIS.get(parseIntValue(record.tokens[2], -1))),
+  );
+  const pidProfileFor = (rateProfile, axis) =>
+    adjustedAxes.has(axis)
+      ? activeProfile
+      : (pidOfRate.get(rateProfile) ?? activeProfile);
+  // The rate profile whose throw came from this PID profile's own F gain: the active one
+  // if it did, else the first.
+  const rateProfileFor = (pidProfile, axis) =>
+    [activeRateProfile, ...rateProfiles.keys()].find(
+      (index) =>
+        pidOfRate.has(index) && pidProfileFor(index, axis) === pidProfile,
+    ) ?? activeRateProfile;
+  const throws = rateProfiles.map((profile, index) =>
+    profile.rcRate.map((rcRate, axis) =>
+      translateThrow(
+        rcRate,
+        bidirectional
+          ? pidProfiles[pidProfileFor(index, axis)].fGain[axis]
+          : undefined,
+      ),
+    ),
+  );
   const expos = rateProfiles.map((profile) =>
     profile.expo.map((expo, axis) =>
       translateExpo(expo, profile.srate[axis]),
@@ -545,7 +574,7 @@ export function migrateBackupForDampedBaseMode(text) {
   };
   const fGains = pidProfiles.map((profile, index) =>
     profile.fGain.map((oldGain, axis) =>
-      convertFGain(axis, oldGain, rateOfPid.get(index)),
+      convertFGain(axis, oldGain, rateProfileFor(index, axis)),
     ),
   );
 

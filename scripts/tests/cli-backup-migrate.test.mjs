@@ -252,6 +252,42 @@ test('4D profiles selected together on one switch are translated as a pair', () 
     assert.deepEqual(switchedProfiles([pidSwitch.replace(' 255 ', ' 2 '), rateSwitch], setup), unpaired);
 });
 
+test('a rate profile that may meet two PID profiles on its switch is not paired', () => {
+    // 1200 and 1400 (a 6 position switch) select rate profile 1 with PID profile 0, 1500 with 1.
+    assert.deepEqual(switchedProfiles([
+        'adjfunc 0 1 255 1500 1500 0 1000 1400 1450 1550 0 1 2',
+        'adjfunc 1 2 255 1500 1500 0 1300 1700 1450 1550 0 1 2',
+    ], { pid: [[50, 50, 50], [100, 100, 100]], rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 }),
+    { throws: ['50,50,50', '50,50,50'], fGains: [[100, 100, 100], [200, 200, 200]] });
+});
+
+test('a selector with a single value counts at every switch position', () => {
+    // Rate profile 1 at the high end, always with PID profile 1; the PID range is far off.
+    assert.deepEqual(switchedProfiles([
+        'adjfunc 0 1 255 1500 1500 0 1000 2015 1450 1550 0 1 2',
+        'adjfunc 1 2 255 1500 1500 0 900 950 1450 1550 0 2 2',
+    ], { pid: [[40, 50, 50], [50, 50, 50]], rates: [[100, 100, 100], [144, 144, 144]], activeProfile: 0 }),
+    { throws: ['50,63,63', '90,90,90'], fGains: [[100, 99, 99], [100, 100, 100]] });
+});
+
+test('an axis whose F gain is adjusted in flight has one conversion for all profiles', () => {
+    const switches = [
+        'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 2',
+        'adjfunc 1 2 255 1500 1500 0 1000 2000 1450 1550 0 1 2',
+    ];
+    const setup = { pid: [[50, 50, 50], [100, 100, 100]], rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 };
+    const adjustment = 'adjfunc 6 21 0 1700 2125 1 1000 2000 1450 1550 0 50 60';
+    // Roll: the range below fits both profiles. Pitch and yaw are translated as pairs.
+    assert.deepEqual(switchedProfiles([...switches, adjustment], setup),
+        { throws: ['50,50,50', '50,100,100'], fGains: [[100, 100, 100], [200, 100, 100]] });
+    assert.ok(outputLines(migrateBackupForDampedBaseMode(oldBackup([
+        ...switches, adjustment, 'set throttle_mode = BIDIRECTIONAL', 'profile 0', 'set roll_f_gain = 50',
+        'profile 1', 'set roll_f_gain = 100', '# restore original profile selection', 'profile 0',
+        'rateprofile 0', 'set roll_rc_rate = 80', 'rateprofile 1', 'set roll_rc_rate = 80',
+        '# restore original rateprofile selection', 'rateprofile 0',
+    ]))).includes('adjfunc 6 21 0 1700 2125 1 1000 2000 1450 1550 0 100 120'));
+});
+
 test('a PID profile flown with two rate profiles keeps the feedforward of the active one', () => {
     // The low position changes the rate profile only, the middle one selects PID profile 1 again.
     assert.deepEqual(switchedProfiles([
