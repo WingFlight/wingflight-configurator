@@ -62,6 +62,14 @@ const OLD_BUS_SERVO_LINES = [
   /^mixer\s+rule\s+\d+\s+\S+\s+\S+\s+S(9|[12]\d|3[0-2])\b/i,
   /^set\s+bus_servo_clone_pwm\b/i,
 ];
+// Lines that go as well, but with nothing to set up again by hand: servos 9
+// and above never had a pin, yet a `dump` lists `resource SERVO 9 NONE` to 32,
+// which 22.16 rejects (and a rejected line blocks the save). And copying the
+// PWM servos onto the bus is what 22.16 always does.
+const OLD_SERVO_LINES_WITHOUT_EFFECT = [
+  /^resource\s+SERVO\s+(9|[12]\d|3[0-2])\s+NONE$/i,
+  /^set\s+bus_servo_clone_pwm\s*=\s*ON$/i,
+];
 
 function backupApiVersion(text) {
   const match = text ? BACKUP_API_VERSION.exec(text) : null;
@@ -125,7 +133,8 @@ export function backupPredatesFirmware(text, apiVersion) {
   return apiVersionPredates(backupApiVersion(text), parseApiVersion(apiVersion));
 }
 
-// Returns the text to replay and the lines that were left out of it.
+// Returns the text to replay and the lines that were left out of it and need
+// setting up again by hand.
 export function adaptBackupForServoList(text) {
   if (!backupPredatesServoList(text)) {
     return { text, skipped: [] };
@@ -133,6 +142,9 @@ export function adaptBackupForServoList(text) {
   const skipped = [];
   const lines = text.split("\n").map((line) => {
     const command = line.trim();
+    if (OLD_SERVO_LINES_WITHOUT_EFFECT.some((pattern) => pattern.test(command))) {
+      return `# skipped, no longer needed from MSP API 22.16: ${command}`;
+    }
     if (OLD_BUS_SERVO_LINES.some((pattern) => pattern.test(command))) {
       skipped.push(command);
       return `# skipped, bus servos are numbered differently from MSP API 22.16: ${command}`;
