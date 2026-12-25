@@ -252,22 +252,35 @@ test('4D profiles selected together on one switch are translated as a pair', () 
     assert.deepEqual(switchedProfiles([pidSwitch.replace(' 255 ', ' 2 '), rateSwitch], setup), unpaired);
 });
 
-test('a rate profile that may meet two PID profiles on its switch is not paired', () => {
-    // 1200 and 1400 (a 6 position switch) select rate profile 1 with PID profile 0, 1500 with 1.
-    assert.deepEqual(switchedProfiles([
-        'adjfunc 0 1 255 1500 1500 0 1000 1400 1450 1550 0 1 2',
-        'adjfunc 1 2 255 1500 1500 0 1300 1700 1450 1550 0 1 2',
-    ], { pid: [[50, 50, 50], [100, 100, 100]], rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 }),
-    { throws: ['50,50,50', '50,50,50'], fGains: [[100, 100, 100], [200, 200, 200]] });
+test('4D profiles are translated as before unless one switch clearly pairs them', () => {
+    const pid = [[50, 50, 50], [100, 100, 100]];
+    const rate = 'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 2';
+    const pidSelector = 'adjfunc 1 2 255 1500 1500 0 1000 2000 1450 1550 0 1 2';
+    const translate = (...adjustments) => switchedProfiles(adjustments, { pid, rates: [[80, 80, 80], [80, 80, 80]], activeProfile: 0 });
+    const asBefore = { throws: ['50,50,50', '50,50,50'], fGains: [[100, 100, 100], [200, 200, 200]] };
+
+    assert.deepEqual(translate(rate, pidSelector),
+        { throws: ['50,50,50', '100,100,100'], fGains: [[100, 100, 100], [100, 100, 100]] });
+    // rate profile 1 with PID profile 0 at 1200 and 1400 (6 positions), with 1 at 1500 (3 positions)
+    assert.deepEqual(translate(rate.replace('1000 2000', '1000 1400'), pidSelector.replace('1000 2000', '1300 1700')), asBefore);
+    // PID profile left alone at the high end, with rate profile 1 selected
+    assert.deepEqual(translate(rate, pidSelector.replace('1000 2000', '1450 1550')), asBefore);
+    // a second PID selector: conditional, on another channel, stepped
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 1 1700 2125 0 1000 2000 1450 1550 0 1 2'), asBefore);
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 255 1500 1500 4 1000 2000 1450 1550 0 1 2'), asBefore);
+    assert.deepEqual(translate(rate, pidSelector, 'adjfunc 2 2 255 1500 1500 4 900 1200 1800 2100 1 1 2'), asBefore);
+    // PID profile 1 at every position
+    assert.deepEqual(translate(rate, pidSelector.replace('0 1 2', '0 2 2')), asBefore);
 });
 
-test('a selector with a single value counts at every switch position', () => {
-    // Rate profile 1 at the high end, always with PID profile 1; the PID range is far off.
+test('a PID profile shared by rate profiles that convert differently keeps the conversion it had', () => {
+    // Rate profiles 1 and 2 with PID profile 1. Rate profile 1 alone would raise its throw to
+    // the 30 % minimum and lower the F gain rate profile 2 needs.
     assert.deepEqual(switchedProfiles([
-        'adjfunc 0 1 255 1500 1500 0 1000 2015 1450 1550 0 1 2',
-        'adjfunc 1 2 255 1500 1500 0 900 950 1450 1550 0 2 2',
-    ], { pid: [[40, 50, 50], [50, 50, 50]], rates: [[100, 100, 100], [144, 144, 144]], activeProfile: 0 }),
-    { throws: ['50,63,63', '90,90,90'], fGains: [[100, 99, 99], [100, 100, 100]] });
+        'adjfunc 0 1 255 1500 1500 0 1000 2000 1450 1550 0 1 3',
+        'adjfunc 1 2 255 1500 1500 0 875 1700 1450 1550 0 1 2',
+    ], { pid: [[50, 50, 50], [50, 50, 50]], rates: [[80, 80, 80], [20, 20, 20], [80, 80, 80]], activeProfile: 0 }),
+    { throws: ['50,50,50', '30,30,30', '50,50,50'], fGains: [[100, 100, 100], [100, 100, 100]] });
 });
 
 test('an axis whose F gain is adjusted in flight has one conversion for all profiles', () => {
