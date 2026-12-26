@@ -1,4 +1,4 @@
-// Pure helpers for the Setup Wizard's Gain step: the adjustment ranges it
+// Pure helpers for the Setup Wizard's Gain and lock step: the adjustment ranges it
 // writes (firmware fc/rc_adjustments.c) and reading them back.
 
 // Enable channel meaning "always on" (ALWAYS_ON_CH in
@@ -43,6 +43,52 @@ export function mappedRange(adjFunction, aux, min, max) {
 
 export function gainRange(axis, aux) {
   return mappedRange(MASTER_GAIN[axis], aux, GAIN_MIN, GAIN_MAX);
+}
+
+// DAMPED lock strength (flight/damped_lock.c). The firmware reads a mapped lock
+// knob over the full receiver span, whatever the range says: fully down is
+// off, center is the strength saved in the PID profile, fully up is 100%.
+export const DAMPED_LOCK = 126;
+
+// The strength the wizard saves for center, so the knob sweeps evenly 0-100%.
+export const LOCK_CENTRE = 50;
+
+export function lockRange(aux) {
+  return mappedRange(DAMPED_LOCK, aux, 0, 100);
+}
+
+// The strength to save when a lock knob is found. A knob that is only being
+// moved to another channel keeps the center its pilot tuned.
+export function lockCentreFor(ranges, strength) {
+  const hasKnob = channelOf(ranges, DAMPED_LOCK) !== null;
+  return hasKnob && strength > 0 ? strength : LOCK_CENTRE;
+}
+
+// Lock strength (percent) for a knob position (us), as dampedLockSetKnob()
+// computes it.
+export function lockValue(strength, position) {
+  const centre = Math.max(1490, Math.min(1510, position));
+  const knob = Math.max(-1, Math.min(1, (position - centre) / 502));
+  return Math.round(strength + knob * (knob < 0 ? strength : 100 - strength));
+}
+
+// Adjustments that switch the rate, PID or thrust vector profile.
+const PROFILE_SWITCHES = [1, 2, 111];
+
+// What keeps the lock knob off AUX channel `aux`. The firmware ignores a lock
+// knob on a channel that also switches a mode or a profile
+// (dampedLockChannelAvailable() in fc/rc_adjustments.c). Returns the mode
+// range, "profile", or null when the channel is free for it.
+export function lockBlocker(ranges, modeRanges, aux) {
+  const mode = modeRanges.find(
+    (r) => r.auxChannelIndex === aux && r.range.start < r.range.end,
+  );
+  if (mode) return mode;
+  return ranges.some(
+    (r) => r?.adjChannel === aux && PROFILE_SWITCHES.includes(r.adjFunction),
+  )
+    ? "profile"
+    : null;
 }
 
 // The slot already holding `adjFunction`, else the first free one, else -1.

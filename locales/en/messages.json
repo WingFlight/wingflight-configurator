@@ -9483,6 +9483,45 @@
     "setupWizardGainCentre": {
         "message": "Fly the first flight with the knob at center (90%)."
     },
+    "setupWizardLockTitle": {
+        "message": "DAMPED lock"
+    },
+    "setupWizardLockText": {
+        "message": "Optional. A knob or slider for how firmly DAMPED holds the model's attitude against gusts: up for more hold, down if the model feels stiff or wobbles. It does nothing in RATE."
+    },
+    "setupWizardLockMode_knob": {
+        "message": "Lock knob"
+    },
+    "setupWizardLockModeHelp_knob": {
+        "message": "Fully down is off, center is 50% and fully up is 100%."
+    },
+    "setupWizardLockMode_none": {
+        "message": "None"
+    },
+    "setupWizardLockModeHelp_none": {
+        "message": "No in-flight lock adjustment."
+    },
+    "setupWizardLockCentre": {
+        "message": "Center is $1%, saved in the current PID profile. Start with the knob fully down (off) and turn it up in flight."
+    },
+    "setupWizardLockFixed": {
+        "message": "The current PID profile has a fixed lock of $1%, set on the Profiles tab."
+    },
+    "setupWizardLockUse": {
+        "message": "the lock knob"
+    },
+    "setupWizardLockProfileUse": {
+        "message": "a profile switch"
+    },
+    "setupWizardLockBlocked": {
+        "message": "CH $1 is also used by $2, and the lock knob does not work on a shared switch channel. Put it on its own channel."
+    },
+    "setupWizardLockRefused": {
+        "message": "The flight controller refused the lock setting. Disarm and try again."
+    },
+    "setupWizardModesLockChannel": {
+        "message": "CH $1 is the lock knob. A mode on it would stop the lock working. Use another channel."
+    },
     "setupWizardOpenAdjustments": {
         "message": "Open the Adjustments tab"
     },
@@ -9601,7 +9640,7 @@
         "message": "Gyro direction"
     },
     "setupWizardStep_trimGain": {
-        "message": "Gain"
+        "message": "Gain and lock"
     },
     "setupWizardStep_modes": {
         "message": "Mode switches"

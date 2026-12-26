@@ -145,8 +145,9 @@
       // Sent live by the Mode switches step.
       MODE_RANGES: FC.MODE_RANGES,
       MODE_RANGES_EXTRA: FC.MODE_RANGES_EXTRA,
-      // Sent live by the Gain step.
+      // Sent live by the Gain and lock step.
       ADJUSTMENT_RANGES: FC.ADJUSTMENT_RANGES,
+      BASE_MODE_CONFIG: FC.BASE_MODE_CONFIG,
       // Bidirectional (4D) throttle, sent by the Motor and Gimbal steps.
       REVERSE_FLIGHT_CONFIG: FC.REVERSE_FLIGHT_CONFIG,
     });
@@ -500,6 +501,13 @@
     await new Promise((resolve) => mspHelper.sendModeRanges(resolve));
     FC.ADJUSTMENT_RANGES = snapshot.ADJUSTMENT_RANGES;
     await new Promise((resolve) => mspHelper.sendAdjustmentRanges(resolve));
+    FC.BASE_MODE_CONFIG = snapshot.BASE_MODE_CONFIG;
+    if (FC.BASE_MODE_CONFIG.hasBaseMode) {
+      await MSP.promise(
+        MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
+        mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
+      );
+    }
     FC.SERVO_CONFIG = snapshot.SERVO_CONFIG;
     FC.MIXER_INPUTS = snapshot.MIXER_INPUTS;
     FC.MIXER_RULES = snapshot.MIXER_RULES;

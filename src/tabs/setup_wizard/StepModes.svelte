@@ -16,6 +16,7 @@
   import ModeRangeBar from "./ModeRangeBar.svelte";
   import RadioMixGuide from "./RadioMixGuide.svelte";
   import SwitchFlick from "./SwitchFlick.svelte";
+  import { DAMPED_LOCK, channelOf } from "./trimGain.js";
 
   // Click Assign, flick the switch: the wizard sees which AUX channel moved
   // and where it went, and writes a mode range for that position.
@@ -120,12 +121,17 @@
   // with a radio sending 2100 us or more at 125 % endpoints.
   const ALWAYS_ON = { start: 875, end: 2125 };
 
+  // The lock knob's channel. The firmware ignores the knob while a mode is on
+  // the same channel, so no mode may take it.
+  let lockAux = $derived(channelOf(FC.ADJUSTMENT_RANGES ?? [], DAMPED_LOCK));
+  let lockRefused = $state(null); // id of the mode it was refused for
+
   // A range over the whole channel: on in every switch position.
   async function alwaysOn(mode) {
     let index = rangeIndex(mode);
     if (index < 0) index = freeSlot();
     if (index < 0) return;
-    await writeSlot(index, mode.id, 0, { ...ALWAYS_ON });
+    await writeSlot(index, mode.id, lockAux === 0 ? 1 : 0, { ...ALWAYS_ON });
   }
 
   function isAlwaysOn(range) {
@@ -218,6 +224,7 @@
     clearTimeout(settleTimer);
     settleTimer = null;
     baseline = auxValues();
+    lockRefused = null;
     listening = mode.id;
     detectTimer = setTimeout(() => (listening = null), LISTEN_MS);
   }
@@ -275,6 +282,10 @@
   }
 
   async function save(mode, aux, from, to) {
+    if (aux === lockAux) {
+      lockRefused = mode.id;
+      return;
+    }
     let index = rangeIndex(mode);
     if (index < 0) index = freeSlot();
     if (index < 0) return;
@@ -311,6 +322,12 @@
         </span>
       </span>
       <span class="muted">{$i18n.t(`setupWizardModesHelp_${mode.key}`)}</span>
+      {#if lockRefused === mode.id}
+        <span class="refused">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+          {$i18n.t("setupWizardModesLockChannel", { 1: lockAux + 5 })}
+        </span>
+      {/if}
     </div>
     <div class="state">
       {#if listening === mode.id}
@@ -427,6 +444,12 @@
 </ul>
 
 <style lang="scss">
+  .refused {
+    color: var(--color-yellow-500);
+    font-size: 0.85em;
+    font-weight: 600;
+  }
+
   .btn {
     @extend %button;
   }
