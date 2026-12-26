@@ -289,6 +289,17 @@
       "title": "Add a DAMPED lock knob to the Setup Wizard",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/271",
       "draft": false
+    },
+    {
+      "type": "pr",
+      "name": "271",
+      "path": "./pr/271/",
+      "branch": "feature/wizard-lock-knob",
+      "date": "2026-12-26T09:32:51Z",
+      "number": 271,
+      "title": "Add a DAMPED lock knob to the Setup Wizard",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/271",
+      "draft": false
     }
   ]
 }
