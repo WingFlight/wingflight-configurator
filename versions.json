@@ -278,6 +278,17 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
+    },
+    {
+      "type": "branch",
+      "name": "feature-wizard-lock-knob",
+      "path": "./feature-wizard-lock-knob/",
+      "branch": "feature/wizard-lock-knob",
+      "date": "2026-12-26T09:31:49Z",
+      "number": 271,
+      "title": "Add a DAMPED lock knob to the Setup Wizard",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/271",
+      "draft": false
     }
   ]
 }
