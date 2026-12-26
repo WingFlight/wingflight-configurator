@@ -1,6 +1,7 @@
 <script>
   import { getContext, onDestroy, onMount } from "svelte";
 
+  import { baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
@@ -12,12 +13,17 @@
   import RadioMixGuide from "./RadioMixGuide.svelte";
   import { movedChannel } from "./receiver.js";
   import {
+    DAMPED_LOCK,
     GAIN_MAX,
     GAIN_MIN,
     MASTER_GAIN,
     channelOf,
     gainMode,
     gainRange,
+    lockBlocker,
+    lockCentreFor,
+    lockRange,
+    lockValue,
     mappedValue,
     slotFor,
   } from "./trimGain.js";
@@ -36,7 +42,7 @@
 
   let poller;
   let polling = false;
-  let listening = $state(null); // { axis: "roll" | "pitch" | "yaw" | null }
+  let listening = $state(null); // { axis: "roll" | "pitch" | "yaw" | "lock" | null }
   let start = [];
   let peaks = [];
   let listenTimer;
@@ -68,6 +74,7 @@
     clearTimeout(listenTimer);
     start = auxValues();
     peaks = start.map(() => 0);
+    lockRefused = null;
     listening = { axis };
     listenTimer = setTimeout(() => (listening = null), LISTEN_MS);
   }
@@ -90,7 +97,9 @@
     if (aux < 0) return;
     const { axis } = listening;
     cancel();
-    if (axis) {
+    if (axis === "lock") {
+      await assignLock(aux);
+    } else if (axis) {
       await writeRange(gainRange(axis, aux));
     } else {
       for (const a of AXES) await writeRange(gainRange(a, aux));
@@ -168,6 +177,96 @@
       : AXES.every((axis) => channelOf(ranges, MASTER_GAIN[axis]) !== null),
   );
 
+  //// DAMPED lock knob. Center is the strength saved in the PID profile, so
+  //// assigning the knob sets that too, and removing it turns the lock off.
+
+  let hasLock = $derived(FC.BASE_MODE_CONFIG.hasDampedLock);
+  let lockChannel = $derived(channelOf(ranges, DAMPED_LOCK));
+  let lockMode = $state(
+    channelOf(FC.ADJUSTMENT_RANGES ?? [], DAMPED_LOCK) === null
+      ? "none"
+      : "knob",
+  );
+  let lockRefused = $state(null); // { aux, blocker } of the last Detect
+  let lockWriteFailed = $state(false);
+  let lockLive = $derived.by(() => {
+    const position = auxValue(lockChannel);
+    if (!position || rangeOf(DAMPED_LOCK)?.adjStep) return null;
+    return lockValue(FC.BASE_MODE_CONFIG.damped_lock, position);
+  });
+  // Set up elsewhere on a channel the firmware ignores it on.
+  let lockProblem = $derived.by(() => {
+    if (lockRefused) return lockRefused;
+    if (lockChannel === null) return null;
+    const blocker = lockBlocker(ranges, FC.MODE_RANGES ?? [], lockChannel);
+    return blocker && { aux: lockChannel, blocker };
+  });
+
+  // False when the FC refused it (armed).
+  async function writeLockStrength(strength) {
+    const before = FC.BASE_MODE_CONFIG.damped_lock;
+    if (before === strength) return true;
+    FC.BASE_MODE_CONFIG.damped_lock = strength;
+    const response = await MSP.promise(
+      MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
+      mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
+    );
+    lockWriteFailed = baseModeWriteRefused(response);
+    if (lockWriteFailed) {
+      FC.BASE_MODE_CONFIG.damped_lock = before;
+      return false;
+    }
+    wiz.markChanged();
+    return true;
+  }
+
+  async function assignLock(aux) {
+    const blocker = lockBlocker(
+      FC.ADJUSTMENT_RANGES,
+      FC.MODE_RANGES ?? [],
+      aux,
+    );
+    if (blocker) {
+      lockRefused = { aux, blocker };
+      return;
+    }
+    if (slotFor(FC.ADJUSTMENT_RANGES, DAMPED_LOCK) < 0) {
+      full = true;
+      return;
+    }
+    const strength = lockCentreFor(
+      FC.ADJUSTMENT_RANGES,
+      FC.BASE_MODE_CONFIG.damped_lock,
+    );
+    if (await writeLockStrength(strength)) await writeRange(lockRange(aux));
+  }
+
+  async function chooseLock(value) {
+    if (lockMode === value) return;
+    cancel();
+    lockRefused = null;
+    // Nothing to undo when the knob was never found: a strength set on the
+    // Profiles tab stays.
+    if (value === "none" && lockChannel !== null) {
+      if (!(await writeLockStrength(0))) return;
+      await removeFunction(DAMPED_LOCK);
+    }
+    lockMode = value;
+  }
+
+  function modeUse(id) {
+    const box = FC.AUX_CONFIG_IDS?.indexOf(id) ?? -1;
+    return $i18n.t("setupWizardModeUse", {
+      1: box >= 0 ? FC.AUX_CONFIG[box] : id,
+    });
+  }
+
+  function blockerName(blocker) {
+    return blocker === "profile"
+      ? $i18n.t("setupWizardLockProfileUse")
+      : modeUse(blocker.id);
+  }
+
   //// Shared channels. Allowed (it is the user's radio), but flagged: two
   //// gains on one channel move together, and a knob on a switch channel
   //// changes whenever that switch is flicked.
@@ -193,14 +292,18 @@
         });
       }
     }
+    if (hasLock) {
+      list.push({
+        key: "lock",
+        label: $i18n.t("setupWizardLockUse"),
+        aux: lockChannel,
+      });
+    }
     (FC.MODE_RANGES ?? []).forEach((r, i) => {
       if (!(r.range.start < r.range.end)) return;
-      const box = FC.AUX_CONFIG_IDS?.indexOf(r.id) ?? -1;
       list.push({
         key: `mode-${i}`,
-        label: $i18n.t("setupWizardModeUse", {
-          1: box >= 0 ? FC.AUX_CONFIG[box] : r.id,
-        }),
+        label: modeUse(r.id),
         aux: r.auxChannelIndex,
       });
     });
@@ -332,6 +435,121 @@
     <p class="muted">{$i18n.t("setupWizardGainCentre")}</p>
   {/if}
 </section>
+
+<!-- DAMPED lock -->
+{#if hasLock}
+  {@const lockShared =
+    lockChannel === null || lockProblem ? [] : sharedWith("lock")}
+  <section class="card">
+    <div class="card-head">
+      <KnobArt
+        value={lockLive ?? FC.BASE_MODE_CONFIG.damped_lock}
+        min={0}
+        max={100}
+      />
+      <div class="card-text">
+        <h3>{$i18n.t("setupWizardLockTitle")}</h3>
+        <span class="muted">{$i18n.t("setupWizardLockText")}</span>
+      </div>
+    </div>
+
+    <div class="tiles three" role="radiogroup">
+      {#each ["knob", "none"] as value (value)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={lockMode === value}
+          class={["tile", lockMode === value && "selected"]}
+          onclick={() => chooseLock(value)}
+        >
+          <span class="tile-name">
+            {$i18n.t(`setupWizardLockMode_${value}`)}
+            {#if lockMode === value}
+              <i class="fas fa-check-circle" aria-hidden="true"></i>
+            {/if}
+          </span>
+          <span class="muted">
+            {$i18n.t(`setupWizardLockModeHelp_${value}`)}
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    {#if lockWriteFailed}
+      <div class="note">{$i18n.t("setupWizardLockRefused")}</div>
+    {/if}
+
+    {#if lockMode === "knob"}
+      {#if mode === "none"}
+        <RadioMixGuide kind="knob" done={lockChannel !== null} />
+      {/if}
+      <ul class="rows">
+        <li
+          class={[
+            "row",
+            isListening("lock") && "listening",
+            (lockProblem || lockShared.length > 0) && "shared",
+          ]}
+        >
+          <span class="row-name">{$i18n.t("setupWizardLockTitle")}</span>
+          <span class="row-state">
+            {#if isListening("lock")}
+              <span class="prompt">{$i18n.t("setupWizardGainTurn")}</span>
+              <button class="btn" onclick={cancel}>
+                {$i18n.t("cancel")}
+              </button>
+            {:else}
+              {#if lockChannel !== null}
+                <span class="assigned">
+                  {$i18n.t("setupWizardGainChannel", { 1: lockChannel + 5 })}
+                  {#if lockLive !== null}
+                    <span class="value">{lockLive}%</span>
+                  {/if}
+                </span>
+              {:else}
+                <span class="muted">
+                  {$i18n.t("setupWizardModesNotAssigned")}
+                </span>
+              {/if}
+              <button class="btn" onclick={() => listen("lock")}>
+                {lockChannel !== null
+                  ? $i18n.t("setupWizardModesChange")
+                  : $i18n.t("setupWizardGainDetect")}
+              </button>
+            {/if}
+          </span>
+          {#if !isListening("lock") && (lockProblem || lockShared.length > 0)}
+            <span class="shared-text">
+              <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+              {lockProblem
+                ? $i18n.t("setupWizardLockBlocked", {
+                    1: lockProblem.aux + 5,
+                    2: blockerName(lockProblem.blocker),
+                  })
+                : $i18n.t("setupWizardGainShared", {
+                    1: lockChannel + 5,
+                    2: lockShared.join(", "),
+                  })}
+            </span>
+          {/if}
+        </li>
+      </ul>
+      {#if lockChannel !== null}
+        <p class="muted">
+          {$i18n.t("setupWizardLockCentre", {
+            1: FC.BASE_MODE_CONFIG.damped_lock,
+          })}
+        </p>
+      {/if}
+    {:else if FC.BASE_MODE_CONFIG.damped_lock > 0}
+      <p class="muted">
+        {$i18n.t("setupWizardLockFixed", {
+          1: FC.BASE_MODE_CONFIG.damped_lock,
+        })}
+      </p>
+    {/if}
+  </section>
+{/if}
 
 <div>
   <button class="btn" onclick={() => wiz.openTab("adjustments")}>
