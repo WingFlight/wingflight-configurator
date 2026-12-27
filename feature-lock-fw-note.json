@@ -1,0 +1,8 @@
+{
+  "branch": "feature/lock-fw-note",
+  "date": "2026-12-27T17:35:00Z",
+  "number": 273,
+  "title": "Warn that firmware 0.0.47 maps the lock knob differently",
+  "url": "https://github.com/WingFlight/wingflight-configurator/pull/273",
+  "draft": false
+}
