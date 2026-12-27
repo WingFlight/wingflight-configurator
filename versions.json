@@ -261,7 +261,11 @@
       "name": "feature-lock-knob-text",
       "path": "./feature-lock-knob-text/",
       "branch": "feature/lock-knob-text",
-      "date": "2026-12-27T17:10:57Z"
+      "date": "2026-12-27T17:10:57Z",
+      "number": 272,
+      "title": "Match the DAMPED lock knob to the new firmware mapping",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/272",
+      "draft": false
     },
     {
       "type": "branch",
