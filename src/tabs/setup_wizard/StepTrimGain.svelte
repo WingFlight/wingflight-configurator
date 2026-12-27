@@ -21,7 +21,7 @@
     gainMode,
     gainRange,
     lockBlocker,
-    lockCentreFor,
+    lockTopFor,
     lockRange,
     lockValue,
     mappedValue,
@@ -177,7 +177,7 @@
       : AXES.every((axis) => channelOf(ranges, MASTER_GAIN[axis]) !== null),
   );
 
-  //// DAMPED lock knob. Center is the strength saved in the PID profile, so
+  //// DAMPED lock knob. Fully up is the strength saved in the PID profile, so
   //// assigning the knob sets that too, and removing it turns the lock off.
 
   let hasLock = $derived(FC.BASE_MODE_CONFIG.hasDampedLock);
@@ -234,7 +234,7 @@
       full = true;
       return;
     }
-    const strength = lockCentreFor(
+    const strength = lockTopFor(
       FC.ADJUSTMENT_RANGES,
       FC.BASE_MODE_CONFIG.damped_lock,
     );
@@ -536,7 +536,7 @@
       </ul>
       {#if lockChannel !== null}
         <p class="muted">
-          {$i18n.t("setupWizardLockCentre", {
+          {$i18n.t("setupWizardLockTop", {
             1: FC.BASE_MODE_CONFIG.damped_lock,
           })}
         </p>

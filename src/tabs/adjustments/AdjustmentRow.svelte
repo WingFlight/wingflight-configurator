@@ -289,7 +289,7 @@
       </div>
     </div>
     {#if lockKnob}
-      <div class="cell ch-slider">988 / 1500 / 2012 &micro;s</div>
+      <div class="cell ch-slider">988 / 2012 &micro;s</div>
       <div class="cell ch-range"></div>
     {:else}
       <div class="cell ch-slider">
@@ -371,7 +371,7 @@
     </div>
     {#if lockKnob}
       <div class="cell func-slider">
-        0% / {$i18n.t("profilesDampedLock")} / 100%
+        0% / {$i18n.t("profilesDampedLock")}
       </div>
       <div class="cell func-range"></div>
     {:else}
