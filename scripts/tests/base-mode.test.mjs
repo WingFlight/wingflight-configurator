@@ -13,6 +13,7 @@ function decode(bytes, config = createBaseModeConfig()) {
     readBaseModeConfig({
         remaining: () => bytes.length - offset,
         readU8: next,
+        readU16: () => next() | (next() << 8),
     }, config);
     return config;
 }
@@ -21,6 +22,7 @@ function encode(config) {
     const bytes = [];
     const buffer = {
         push8(value) { bytes.push(value & 0xff); return buffer; },
+        push16(value) { return buffer.push8(value).push8(value >> 8); },
     };
     writeBaseModeConfig(buffer, config);
     return bytes;
@@ -107,6 +109,23 @@ test('the rate mode per axis round-trips after the DAMPED lock', () => {
     assert.deepEqual(encode(config), [...reply.slice(1, 10), 40, 25, 8, 15, 0b101]);
     config.rate_mode = [false, true, true];
     assert.equal(encode(config).at(-1), 0b110);
+});
+
+test('the stick rate per axis round-trips after the rate mode as 20 bytes', () => {
+    const base = [5, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 40, 25, 8, 15, 0b101];
+    const reply = [...base, 800 & 0xff, 800 >> 8, 260 & 0xff, 260 >> 8, 0, 0];
+    const config = decode(reply);
+    assert.equal(config.hasStickRate, true);
+    assert.deepEqual(config.damped_stick_rate, [800, 260, 0]);
+    assert.deepEqual(encode(config), [...reply.slice(1, 10), ...reply.slice(11)]);
+    assert.equal(encode(config).length, 20);
+    // Firmware without it, also with a cut-off reply, gets the 14 bytes it knows
+    for (const older of [base, reply.slice(0, -1)]) {
+        decode(older, config);
+        assert.equal(config.hasStickRate, false);
+        assert.deepEqual(config.damped_stick_rate, [0, 0, 0]);
+        assert.equal(encode(config).length, 14);
+    }
 });
 
 test('firmware without the rate mode reads as RATE on every axis and gets 9 bytes', () => {

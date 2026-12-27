@@ -17,6 +17,10 @@
 // Newer firmware appends the per-axis rate mode (bit 0 roll, 1 pitch, 2 yaw:
 // the RATE switch applies to the axis, else it stays DAMPED) to the version 5
 // reply after the lock, and takes it as a 14th byte of the write.
+//
+// Firmware newer still appends damped_stick_rate (U16 x3, deg/s: how fast the
+// aircraft turns at full stick in DAMPED, 0 = off) after the rate mode, and
+// takes it at the end of the write, 20 bytes in all.
 
 export const STICK_THROW_MIN = 10;
 export const STICK_THROW_MAX = 100;
@@ -24,6 +28,7 @@ export const GYRO_AUTHORITY_MIN = 5;
 export const DAMPED_LOCK_MAX = 100;
 export const DAMPED_LOCK_LEAK_TIME_MIN = 5;
 export const DAMPED_LOCK_RELAX_TIME_MIN = 1;
+export const DAMPED_STICK_RATE_MAX = 2000;
 
 export const BASE_MODE_DEFAULTS = {
     stick_throw: [41, 33, 30],
@@ -36,6 +41,7 @@ export const BASE_MODE_DEFAULTS = {
     damped_lock_deadband: 5,
     damped_lock_relax_time: 20,
     rate_mode: [true, true, true],
+    damped_stick_rate: [0, 0, 0],
 };
 
 export function createBaseModeConfig() {
@@ -45,6 +51,9 @@ export function createBaseModeConfig() {
         gyro_authority: [...BASE_MODE_DEFAULTS.gyro_authority],
         iterm_stick_limit: [...BASE_MODE_DEFAULTS.iterm_stick_limit],
         rate_mode: [...BASE_MODE_DEFAULTS.rate_mode],
+        damped_stick_rate: [...BASE_MODE_DEFAULTS.damped_stick_rate],
+        // The firmware has damped_stick_rate
+        hasStickRate: false,
         // The firmware has rate_mode; without it every axis follows the switch
         hasRateMode: false,
         // false until firmware that has MSP2_WING_BASE_MODE_CONFIG replies
@@ -63,6 +72,7 @@ export function readBaseModeConfig(data, config) {
     config.hasBaseMode = false;
     config.hasDampedLock = false;
     config.hasRateMode = false;
+    config.hasStickRate = false;
     config.payloadVersion = 4;
     const version = data.readU8();
     if (version === 3) {
@@ -100,6 +110,8 @@ export function readBaseModeConfig(data, config) {
     config.hasRateMode = version === 5 && data.remaining() >= 1;
     const rateMode = config.hasRateMode ? data.readU8() : 7;
     config.rate_mode = [0, 1, 2].map((i) => Boolean(rateMode & (1 << i)));
+    config.hasStickRate = config.hasRateMode && data.remaining() >= 6;
+    config.damped_stick_rate = [0, 1, 2].map(() => (config.hasStickRate ? data.readU16() : 0));
     config.hasBaseMode = true;
 }
 
@@ -117,6 +129,9 @@ export function writeBaseModeConfig(buffer, config) {
             .push8(config.damped_lock_relax_time);
         if (config.hasRateMode) {
             buffer.push8(config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0));
+            if (config.hasStickRate) {
+                for (let i = 0; i < 3; i++) buffer.push16(config.damped_stick_rate[i]);
+            }
         }
     }
 }
