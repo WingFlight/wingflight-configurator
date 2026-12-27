@@ -74,7 +74,6 @@
                 id="damped-stick-rate-{axis.key}"
                 min="0"
                 max={DAMPED_STICK_RATE_MAX}
-                step="10"
                 bind:value={FC.BASE_MODE_CONFIG.damped_stick_rate[axis.index]}
               />
             </td>
