@@ -278,6 +278,17 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
+    },
+    {
+      "type": "branch",
+      "name": "feature-stick-follow",
+      "path": "./feature-stick-follow/",
+      "branch": "feature/stick-follow",
+      "date": "2026-12-27T18:28:53Z",
+      "number": 274,
+      "title": "Add the DAMPED stick rate to the Profiles tab",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/274",
+      "draft": false
     }
   ]
 }
