@@ -3552,7 +3552,7 @@
         "message": "How strongly Attitude Hold returns the model to its held attitude once the sticks are centred."
     },
     "adjustmentsFunctionHelpDampedLock": {
-        "message": "Use one dedicated AUX knob. In continuous mode the full receiver span is fixed. Fully down turns the lock off and fully up gives the DAMPED Lock strength saved in the PID profile, so set that first: at 0% the knob does nothing. Firmware 0.0.47 is different: there centre is the saved strength and fully up is always 100%, even with 0% saved. The knob can share a gain channel. Keep it separate from mode and profile switches."
+        "message": "The knob controls DAMPED lock directly from 0% (off) to 100%. Centre is 50%. It can share a gain channel. Keep it separate from mode and profile switches."
     },
     "adjustmentsFunctionHelpTVHoldGain": {
         "message": "How strongly TV Attitude Hold returns the thrust vector loop to its held attitude once the sticks are centred."
@@ -7113,7 +7113,7 @@
         "message": "DAMPED Lock"
     },
     "profilesDampedLockHelp": {
-        "message": "Holds bank and nose angle against gusts. Independent of Master Gain. With a lock knob this is the strength at the top of its travel, and at 0% the knob does nothing. Firmware 0.0.47 is different: there centre is the saved strength and fully up is always 100%, even with 0% saved. Live shows the knob setting before ground scaling."
+        "message": "Helps hold bank and nose angle against gusts in DAMPED. 0% turns lock off. A mapped knob overrides this setting, even at 0%. Live shows the selected strength before ground scaling."
     },
     "profilesFlightFeelGuideDampedLock": {
         "message": "Resists brief changes in bank and nose angle. An out-of-trim model can still roll slowly. Reduce strength if the model oscillates. Master Gain does not scale this correction."
@@ -9499,7 +9499,7 @@
         "message": "Lock knob"
     },
     "setupWizardLockModeHelp_knob": {
-        "message": "Fully down is off and fully up is the strength saved in the PID profile, 50% for a new knob."
+        "message": "Fully down is off, centre is 50% and fully up is 100%."
     },
     "setupWizardLockMode_none": {
         "message": "None"
@@ -9508,7 +9508,7 @@
         "message": "No in-flight lock adjustment."
     },
     "setupWizardLockTop": {
-        "message": "Fully up is $1%, saved in the current PID profile. Start with the knob fully down (off) and turn it up in flight. Firmware 0.0.47 is different: there centre is the saved strength and fully up is always 100%, even with 0% saved."
+        "message": "The knob controls lock strength across all PID profiles. Remove it to use the saved profile setting."
     },
     "setupWizardLockFixed": {
         "message": "The current PID profile has a fixed lock of $1%, set on the Profiles tab."
