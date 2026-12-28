@@ -1178,6 +1178,36 @@
     "rxInputBackupStatusActiveBackup": {
         "message": "Active Source: Backup $1"
     },
+    "rxInputBackupStatusVotedOut": {
+        "message": "Voted Out"
+    },
+    "receiverVotingTitle": {
+        "message": "Receiver Voting"
+    },
+    "receiverVotingMode": {
+        "message": "Receiver Selection"
+    },
+    "receiverVotingModeHelp": {
+        "message": "Priority flies on the first receiver with a live link: primary, then Backup 1, then Backup 2. Vote also compares the four stick channels of all three receivers and drops one that disagrees with the other two. All three must be up and agree before the first arm."
+    },
+    "receiverVotingModePriority": {
+        "message": "Priority"
+    },
+    "receiverVotingModeVote": {
+        "message": "Vote (2 of 3)"
+    },
+    "receiverVotingStatus": {
+        "message": "Receivers"
+    },
+    "receiverVotingAgree": {
+        "message": "All agree"
+    },
+    "receiverVotingDisagree": {
+        "message": "Not all agree"
+    },
+    "receiverVotingWarning": {
+        "message": "Bind all three receivers to the same transmitter with the same channel order, and set each one to send no pulses on failsafe. Two receivers that silently hold their last position can look like a majority. If a receiver is voted out on the bench, move the sticks to let it back in."
+    },
     "receiverBackupRxProvider": {
         "message": "Protocol"
     },
@@ -1727,7 +1757,7 @@
         "message": "A setup tool is holding the model: a forced mode, servo probe, or servo, mixer or motor override (for example the Setup Wizard). Arming works again once it lets go."
     },
     "statusArmingDisableFlagsTooltipBACKUP_RX": {
-        "message": "A backup receiver is configured but has not linked yet. Every configured backup must link before the first arm. Power-cycle the backup receiver, or check its wiring and binding, before arming.",
+        "message": "A backup receiver is configured but has not linked yet. Every configured backup must link before the first arm. Power-cycle the backup receiver, or check its wiring and binding, before arming. With receiver voting on, all receivers must also agree: move the sticks and check the Receiver tab.",
         "description": "Message that pops up to describe the BACKUP_RX arming disable flag"
     },
     "statusArmingDisableFlagsTooltipARM_SWITCH": {

@@ -22,6 +22,7 @@
     mainLinkUp,
     hasBackupRxPort,
     backupActiveIndex,
+    votedOut,
     onSaveRequested,
     hasUnsavedChanges,
     armed,
@@ -131,6 +132,11 @@
           ? $i18n.t("rxInputBackupStatusLinkUp")
           : $i18n.t("rxInputBackupStatusLinkDown")}
       </span>
+      {#if votedOut}
+        <span class="badge down">
+          {$i18n.t("rxInputBackupStatusVotedOut")}
+        </span>
+      {/if}
       {#if hasBackupRxPort}
         <span class="badge" class:active={backupActiveIndex >= 0}>
           {backupActiveIndex >= 0

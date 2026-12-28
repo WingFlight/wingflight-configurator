@@ -20,6 +20,7 @@
   import HelpIcon from "@/components/HelpIcon.svelte";
   import ChannelRange from "./ChannelRange.svelte";
   import ThrottleMode from "./ThrottleMode.svelte";
+  import ReceiverVoting from "./ReceiverVoting.svelte";
   import ReceiverType from "./ReceiverType.svelte";
   import RxWiringDetectWizard from "./RxWiringDetectWizard.svelte";
   import TelemetrySettings from "./TelemetrySettings.svelte";
@@ -533,6 +534,7 @@
         mainLinkUp={backupRxStatus.mainLinkUp}
         {hasBackupRxPort}
         backupActiveIndex={backupRxStatus.activeIndex}
+        votedOut={(backupRxStatus.outvotedMask & 1) !== 0}
         onSaveRequested={onSave}
         hasUnsavedChanges={changes.length > 0}
         {armed}
@@ -578,6 +580,11 @@
                   ? $i18n.t("rxInputBackupStatusLinkUp")
                   : $i18n.t("rxInputBackupStatusLinkDown")}
               </span>
+              {#if backupRxStatus.outvotedMask & (2 << index)}
+                <span class="badge down">
+                  {$i18n.t("rxInputBackupStatusVotedOut")}
+                </span>
+              {/if}
               <span
                 class="badge"
                 class:active={backupRxStatus.activeIndex === index}
@@ -654,6 +661,9 @@
           </Section>
         {/if}
       {/each}
+      {#if backupPortAssigned.every(Boolean) && FC.RX_INPUT_BACKUP_CONFIG.mode !== null}
+        <ReceiverVoting />
+      {/if}
       <ChannelRange />
       <ThrottleMode />
       {#if telemetry}

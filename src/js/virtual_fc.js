@@ -18,6 +18,7 @@ import {
   DAMPED_LOCK_RELAX_TIME_MIN,
   DAMPED_STICK_RATE_MAX,
 } from "@/js/BaseMode.js";
+import { RX_INPUT_BACKUP_MODE_PRIORITY } from "@/js/RxInputBackup.js";
 
 // DAMPED lock defaults (pg/pid.c resetDampedLockConfig), one copy per PID profile slot.
 const DAMPED_LOCK_DEFAULTS = {
@@ -1052,6 +1053,9 @@ export function applyVirtualConfig() {
     sampleRateHz: 4000,
     activeSensors: 63, // activate all sensors
   });
+
+  // firmware pg/rx_input_backup.c: no backups, fixed priority
+  FC.RX_INPUT_BACKUP_CONFIG.mode = RX_INPUT_BACKUP_MODE_PRIORITY;
 
   Object.assign(FC.ADVANCED_CONFIG, {
     pid_process_denom: 2,

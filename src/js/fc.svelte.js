@@ -496,12 +496,16 @@ class FlightController {
     // One entry per backup receiver, in failover order (js/RxInputBackup.js).
     this.RX_INPUT_BACKUP_CONFIG = {
       ports: Array.from({ length: RX_INPUT_BACKUP_COUNT }, defaultRxInputBackupPortConfig),
+      mode:                       null, // null: firmware without receiver voting
     };
 
     this.RX_INPUT_BACKUP_STATUS = {
       mainLinkUp:                 null,
       activeIndex:                -1,
       ports: Array.from({ length: RX_INPUT_BACKUP_COUNT }, defaultRxInputBackupPortStatus),
+      voting:                     false,
+      outvotedMask:               0,
+      allAgree:                   false,
     };
 
     this.CRSF_SENSORS_STATUS = {

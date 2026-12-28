@@ -2,7 +2,8 @@
 //
 // The firmware supports RX_INPUT_BACKUP_COUNT independent backup RX ports.
 // Failover is a fixed priority chain: the primary RX, then backup 1, then
-// backup 2. Each backup has its own serial port function (the port
+// backup 2. In VOTE mode, with both backups configured, a receiver that
+// disagrees with the other two is also voted out. Each backup has its own serial port function (the port
 // assignment is the enablement - there is no feature bit, same as the
 // primary's RX_SERIAL) and its own protocol/wiring config.
 
@@ -27,6 +28,10 @@ export const RX_INPUT_BACKUP_PROVIDER_NAMES = [
   "Jeti EXBUS",
   "TBS CRSF",
 ];
+
+// rxInputBackupMode_e (firmware pg/rx_input_backup.h)
+export const RX_INPUT_BACKUP_MODE_PRIORITY = 0;
+export const RX_INPUT_BACKUP_MODE_VOTE = 1;
 
 // Index 4 (old FPORT2) also detects the speed; it shows only if stored.
 export const RX_INPUT_BACKUP_PROVIDER_FPORT2 = 4;
@@ -56,6 +61,8 @@ export function hasRxInputBackupPort(ports, index) {
 //   U8 channelCount, channelCount x U16 (backup 1)
 //   [v4+] U8 portCount, then for each further backup:
 //         U8 enabled, U8 provider, U8 linkUp, U8 channelCount, channelCount x U16
+//   [v5+] U8 voting, U8 outvotedMask (bit 0 = primary, bit n = backup n),
+//         U8 allAgree. activeSource can name a backup while mainLinkUp is 1.
 export function readRxInputBackupStatus(data) {
   const payloadVersion = data.readU8();
 
@@ -96,16 +103,29 @@ export function readRxInputBackupStatus(data) {
 
   const activeIndex = activeSource > 0 ? activeSource - 1 : -1;
 
+  let voting = false;
+  let outvotedMask = 0;
+  let allAgree = false;
+  if (payloadVersion >= 5) {
+    voting = data.readU8() !== 0;
+    outvotedMask = data.readU8();
+    allAgree = data.readU8() !== 0;
+  }
+
   return {
     mainLinkUp,
     activeIndex, // -1 = primary RX in control, else the backup in control
     ports,
+    voting,
+    outvotedMask,
+    allAgree,
   };
 }
 
 // Decoder for MSP2_WING_RX_INPUT_BACKUP_CONFIG:
 //   U8 payloadVersion, 4 x U8 (provider, inverted, halfDuplex, pinSwap) for
-//   backup 1, [v2+] U8 portCount then the same 4 bytes per further backup.
+//   backup 1, [v2+] U8 portCount then the same 4 bytes per further backup,
+//   [v3+] U8 mode. `mode` is null on firmware without it.
 export function readRxInputBackupConfig(data) {
   const payloadVersion = data.readU8();
 
@@ -129,14 +149,18 @@ export function readRxInputBackupConfig(data) {
     ports.push(defaultRxInputBackupPortConfig());
   }
 
-  return { ports };
+  const mode = payloadVersion >= 3 ? data.readU8() : null;
+
+  return { ports, mode };
 }
 
-// Encoder for MSP2_WING_SET_RX_INPUT_BACKUP_CONFIG (payload version 2). A
-// version-1 firmware reads the first five bytes and ignores the rest.
+// Encoder for MSP2_WING_SET_RX_INPUT_BACKUP_CONFIG (payload version 2, or 3
+// when the firmware has a mode). A version-1 firmware reads the first five
+// bytes and ignores the rest.
 export function writeRxInputBackupConfig(buffer, config) {
   const ports = config.ports;
-  buffer.push8(2);
+  const hasMode = config.mode !== null;
+  buffer.push8(hasMode ? 3 : 2);
   ports.forEach((port, index) => {
     buffer
       .push8(port.provider)
@@ -147,4 +171,7 @@ export function writeRxInputBackupConfig(buffer, config) {
       buffer.push8(ports.length);
     }
   });
+  if (hasMode) {
+    buffer.push8(config.mode);
+  }
 }
