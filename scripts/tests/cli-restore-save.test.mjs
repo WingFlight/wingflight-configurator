@@ -9,7 +9,7 @@ import { migrateBackupForDampedBaseMode } from '../../src/js/cli_backup_migrate.
 const source = readFileSync(new URL('../../src/js/cli_backup.js', import.meta.url), 'utf8');
 // replayBackup() first drops bus servo lines from backups made before MSP API
 // 22.16 (adaptBackupForServoList()), so that helper and its constants come too.
-const servoListConstants = source.match(/^const SERVO_LIST_API[^]*?\n\];/m);
+const servoListConstants = source.match(/^const SERVO_LIST_API[^]*?\n\];\n[^]*?\n\];/m);
 assert.ok(servoListConstants, 'servo list constants');
 const functions = [
     servoListConstants[0],
@@ -109,7 +109,28 @@ test('a backup from before MSP API 22.16 has its bus servo lines left out when r
     assert.ok(sent.includes('servo 1 1500 1000 2000'));
     assert.ok(!sent.includes('servo 9 1500 1000 2000'));
     assert.ok(!sent.includes('set bus_servo_clone_pwm = ON'));
-    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:2', 'backupMigratedDampedBaseMode']);
+    // Copying the PWM servos onto the bus is what 22.16 does anyway: nothing to set up again.
+    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:1', 'backupMigratedDampedBaseMode']);
+});
+
+test('a dump from before MSP API 22.16 restores without a rejected servo resource', async () => {
+    const resources = Array.from({ length: 32 }, (_, i) => `resource SERVO ${i + 1} ${i < 2 ? `B0${i + 4}` : 'NONE'}`);
+    // MSP API 22.16 has pins for servos 1-8 only and answers the others with an error.
+    const { context, sent } = setup({ erroringLines: resources.slice(8) });
+    const backup = withLines('22.15', [...resources, 'set bus_servo_clone_pwm = ON']);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.deepEqual(sent.filter((l) => l.startsWith('resource')), resources.slice(0, 8));
+    assert.deepEqual(sent.filter((l) => l === 'save'), ['save']); // taken the first time
+    // no request to set up servos by hand: none were in use
+    assert.deepEqual(context.logged, ['backupMigratedDampedBaseMode']);
+});
+
+test('bus servos that did not copy the PWM servos are still reported', async () => {
+    const { context, sent } = setup();
+    const backup = withLines('22.15', ['set bus_servo_clone_pwm = OFF']);
+    assert.equal(await context.replayBackup(context.cliEngine, backup), true);
+    assert.ok(!sent.some((l) => l.includes('bus_servo_clone_pwm') && !l.startsWith('#')));
+    assert.deepEqual(context.logged, ['backupOldBusServosSkipped:1', 'backupMigratedDampedBaseMode']);
 });
 
 test('a backup from MSP API 22.16 on keeps its bus servo lines', async () => {
