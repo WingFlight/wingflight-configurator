@@ -258,17 +258,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-lock",
-      "path": "./feature-lock/",
-      "branch": "feature/lock",
-      "date": "2026-12-28T22:52:47Z",
-      "number": 276,
-      "title": "Show direct DAMPED lock strength and preserve profile settings",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/276",
-      "draft": false
-    },
-    {
-      "type": "branch",
       "name": "feature-motor-endpoints",
       "path": "./feature-motor-endpoints/",
       "branch": "feature/motor-endpoints",
