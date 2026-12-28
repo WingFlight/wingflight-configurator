@@ -47,28 +47,18 @@ export function gainRange(axis, aux) {
 
 // DAMPED lock strength (flight/damped_lock.c). The firmware reads a mapped lock
 // knob over the full receiver span, whatever the range says: fully down is
-// off, fully up is the strength saved in the PID profile.
+// off, fully up is 100%.
 export const DAMPED_LOCK = 126;
-
-// The strength the wizard saves for a new knob, reached fully up.
-export const LOCK_TOP = 50;
 
 export function lockRange(aux) {
   return mappedRange(DAMPED_LOCK, aux, 0, 100);
 }
 
-// The strength to save when a lock knob is found. A knob that is only being
-// moved to another channel keeps the strength its pilot tuned.
-export function lockTopFor(ranges, strength) {
-  const hasKnob = channelOf(ranges, DAMPED_LOCK) !== null;
-  return hasKnob && strength > 0 ? strength : LOCK_TOP;
-}
-
 // Lock strength (percent) for a knob position (us), as dampedLockSetKnob()
 // computes it.
-export function lockValue(strength, position) {
+export function lockValue(position) {
   const knob = Math.max(0, Math.min(1, (position - 998) / 1004));
-  return Math.round(strength * knob);
+  return Math.round(100 * knob);
 }
 
 // Adjustments that switch the rate, PID or thrust vector profile.

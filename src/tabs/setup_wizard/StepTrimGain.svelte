@@ -1,7 +1,6 @@
 <script>
   import { getContext, onDestroy, onMount } from "svelte";
 
-  import { baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
@@ -21,7 +20,6 @@
     gainMode,
     gainRange,
     lockBlocker,
-    lockTopFor,
     lockRange,
     lockValue,
     mappedValue,
@@ -177,9 +175,6 @@
       : AXES.every((axis) => channelOf(ranges, MASTER_GAIN[axis]) !== null),
   );
 
-  //// DAMPED lock knob. Fully up is the strength saved in the PID profile, so
-  //// assigning the knob sets that too, and removing it turns the lock off.
-
   let hasLock = $derived(FC.BASE_MODE_CONFIG.hasDampedLock);
   let lockChannel = $derived(channelOf(ranges, DAMPED_LOCK));
   let lockMode = $state(
@@ -188,11 +183,10 @@
       : "knob",
   );
   let lockRefused = $state(null); // { aux, blocker } of the last Detect
-  let lockWriteFailed = $state(false);
   let lockLive = $derived.by(() => {
     const position = auxValue(lockChannel);
     if (!position || rangeOf(DAMPED_LOCK)?.adjStep) return null;
-    return lockValue(FC.BASE_MODE_CONFIG.damped_lock, position);
+    return lockValue(position);
   });
   // Set up elsewhere on a channel the firmware ignores it on.
   let lockProblem = $derived.by(() => {
@@ -201,24 +195,6 @@
     const blocker = lockBlocker(ranges, FC.MODE_RANGES ?? [], lockChannel);
     return blocker && { aux: lockChannel, blocker };
   });
-
-  // False when the FC refused it (armed).
-  async function writeLockStrength(strength) {
-    const before = FC.BASE_MODE_CONFIG.damped_lock;
-    if (before === strength) return true;
-    FC.BASE_MODE_CONFIG.damped_lock = strength;
-    const response = await MSP.promise(
-      MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG,
-      mspHelper.crunch(MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG),
-    );
-    lockWriteFailed = baseModeWriteRefused(response);
-    if (lockWriteFailed) {
-      FC.BASE_MODE_CONFIG.damped_lock = before;
-      return false;
-    }
-    wiz.markChanged();
-    return true;
-  }
 
   async function assignLock(aux) {
     const blocker = lockBlocker(
@@ -234,21 +210,14 @@
       full = true;
       return;
     }
-    const strength = lockTopFor(
-      FC.ADJUSTMENT_RANGES,
-      FC.BASE_MODE_CONFIG.damped_lock,
-    );
-    if (await writeLockStrength(strength)) await writeRange(lockRange(aux));
+    await writeRange(lockRange(aux));
   }
 
   async function chooseLock(value) {
     if (lockMode === value) return;
     cancel();
     lockRefused = null;
-    // Nothing to undo when the knob was never found: a strength set on the
-    // Profiles tab stays.
     if (value === "none" && lockChannel !== null) {
-      if (!(await writeLockStrength(0))) return;
       await removeFunction(DAMPED_LOCK);
     }
     lockMode = value;
@@ -475,10 +444,6 @@
       {/each}
     </div>
 
-    {#if lockWriteFailed}
-      <div class="note">{$i18n.t("setupWizardLockRefused")}</div>
-    {/if}
-
     {#if lockMode === "knob"}
       {#if mode === "none"}
         <RadioMixGuide kind="knob" done={lockChannel !== null} />
@@ -536,9 +501,7 @@
       </ul>
       {#if lockChannel !== null}
         <p class="muted">
-          {$i18n.t("setupWizardLockTop", {
-            1: FC.BASE_MODE_CONFIG.damped_lock,
-          })}
+          {$i18n.t("setupWizardLockTop")}
         </p>
       {/if}
     {:else if FC.BASE_MODE_CONFIG.damped_lock > 0}

@@ -370,9 +370,7 @@
       {/if}
     </div>
     {#if lockKnob}
-      <div class="cell func-slider">
-        0% / {$i18n.t("profilesDampedLock")}
-      </div>
+      <div class="cell func-slider">0% / 100%</div>
       <div class="cell func-range"></div>
     {:else}
       <div class="cell func-slider">

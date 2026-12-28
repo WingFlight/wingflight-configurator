@@ -5,7 +5,6 @@ import {
   gainMode,
   gainRange,
   lockBlocker,
-  lockTopFor,
   lockRange,
   lockValue,
   mappedValue,
@@ -49,22 +48,13 @@ test("gainMode tells one knob from three", () => {
   );
 });
 
-test("a lock knob is off fully down and the saved strength fully up", () => {
+test("a lock knob is off fully down and 100% fully up", () => {
   assert.equal(lockRange(3).adjFunction, 126);
   assert.equal(lockRange(3).adjStep, 0);
-  assert.equal(lockValue(50, 988), 0);
-  assert.equal(lockValue(40, 1249), 10);
-  assert.equal(lockValue(50, 1500), 25);
-  assert.equal(lockValue(50, 2012), 50);
-  assert.equal(lockValue(100, 2012), 100);
-  assert.equal(lockValue(0, 2012), 0);
-});
-
-test("a new lock knob tops out at 50%, a moved one keeps its strength", () => {
-  assert.equal(lockTopFor([off()], 0), 50);
-  assert.equal(lockTopFor([off()], 30), 50);
-  assert.equal(lockTopFor([lockRange(2)], 30), 30);
-  assert.equal(lockTopFor([lockRange(2)], 0), 50);
+  assert.equal(lockValue(988), 0);
+  assert.equal(lockValue(1249), 25);
+  assert.equal(lockValue(1500), 50);
+  assert.equal(lockValue(2012), 100);
 });
 
 test("lockBlocker finds a mode or profile switch on the channel", () => {
