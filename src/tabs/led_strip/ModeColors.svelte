@@ -4,7 +4,11 @@
 
   import Select from "@/components/Select.svelte";
 
-  import { MODE_OPTIONS, SPECIAL_COLOR_SLOTS } from "./constants.js";
+  import {
+    LED_SPECIAL,
+    MODE_OPTIONS,
+    SPECIAL_COLOR_SLOTS,
+  } from "./constants.js";
   import { hsvToColor } from "./util.js";
   import { ledState, selectModeColor } from "./state.svelte.js";
 
@@ -72,9 +76,9 @@
       {#each visibleSpecialSlots as slot (slot.direction)}
         <button
           class="mode-btn"
-          class:active={isActive(6, slot.direction)}
-          style:background={colorFor(6, slot.direction)}
-          onclick={() => selectModeColor(6, slot.direction)}
+          class:active={isActive(LED_SPECIAL, slot.direction)}
+          style:background={colorFor(LED_SPECIAL, slot.direction)}
+          onclick={() => selectModeColor(LED_SPECIAL, slot.direction)}
         >
           {$i18n.t(slot.label)}
         </button>

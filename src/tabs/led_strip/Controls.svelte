@@ -5,7 +5,12 @@
   import Select from "@/components/Select.svelte";
   import Switch from "@/components/Switch.svelte";
 
-  import { BASE_FUNCS, FUNCTION_COLORS, FUNCTION_LABELS } from "./constants.js";
+  import {
+    BASE_FUNCS,
+    FUNCTION_COLORS,
+    FUNCTION_LABELS,
+    LED_AUX_CHANNEL,
+  } from "./constants.js";
   import {
     areBlinkersActive,
     areModifiersActive,
@@ -24,7 +29,6 @@
     wiresRemaining,
   } from "./state.svelte.js";
 
-  const AUX_MODE = 7;
   const AUX_DIR = 0;
 
   const AUX_CHANNEL_OPTIONS = [
@@ -61,14 +65,14 @@
 
   let auxChannel = $derived.by(() => {
     const mc = FC.LED_MODE_COLORS.find(
-      (m) => m.mode === AUX_MODE && m.direction === AUX_DIR,
+      (m) => m.mode === LED_AUX_CHANNEL && m.direction === AUX_DIR,
     );
     return mc ? mc.color : 0;
   });
 
   function setAuxChannel(value) {
     const mc = FC.LED_MODE_COLORS.find(
-      (m) => m.mode === AUX_MODE && m.direction === AUX_DIR,
+      (m) => m.mode === LED_AUX_CHANNEL && m.direction === AUX_DIR,
     );
     if (mc) mc.color = Number(value);
   }
