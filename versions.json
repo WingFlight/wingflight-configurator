@@ -233,6 +233,17 @@
     },
     {
       "type": "branch",
+      "name": "feature-esc-save-led-modes",
+      "path": "./feature-esc-save-led-modes/",
+      "branch": "feature/esc-save-led-modes",
+      "date": "2026-12-29T23:46:57Z",
+      "number": 277,
+      "title": "Fix Scorpion ESC saves and LED mode colors",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/277",
+      "draft": false
+    },
+    {
+      "type": "branch",
       "name": "feature-expert-basic",
       "path": "./feature-expert-basic/",
       "branch": "feature/expert-basic",
