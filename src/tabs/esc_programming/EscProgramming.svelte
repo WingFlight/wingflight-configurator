@@ -3,6 +3,7 @@
 
   import { i18n } from "@/js/i18n.js";
   import Page from "@/components/Page.svelte";
+  import ErrorNote from "@/components/notes/ErrorNote.svelte";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
 
@@ -79,6 +80,12 @@
     </div>
   {/if}
 
+  {#if escState.saveFailed && escState.view === View.FORM}
+    <div class="save-failed">
+      <ErrorNote message="escProgrammingSaveFailed" />
+    </div>
+  {/if}
+
   {#if escState.view === View.PICKER}
     <ManufacturerPicker />
   {:else if escState.view === View.SELECTOR}
@@ -118,6 +125,10 @@
   .help-btn {
     padding: 4px 8px;
     min-width: 60px;
+  }
+
+  .save-failed {
+    margin-top: var(--section-gap);
   }
 
   .armed-warning {
