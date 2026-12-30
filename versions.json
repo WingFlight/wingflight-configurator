@@ -277,17 +277,6 @@
     },
     {
       "type": "branch",
-      "name": "feature-rate-row",
-      "path": "./feature-rate-row/",
-      "branch": "feature/rate-row",
-      "date": "2026-12-30T15:00:17Z",
-      "number": 279,
-      "title": "Remove RATE mode, Trim Capture and stick rates",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/279",
-      "draft": false
-    },
-    {
-      "type": "branch",
       "name": "feature-rpm-sensor-check",
       "path": "./feature-rpm-sensor-check/",
       "branch": "feature/rpm-sensor-check",
@@ -295,17 +284,6 @@
       "number": 248,
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
-      "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "279",
-      "path": "./pr/279/",
-      "branch": "feature/rate-row",
-      "date": "2026-12-30T15:01:10Z",
-      "number": 279,
-      "title": "Remove RATE mode, Trim Capture and stick rates",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/279",
       "draft": false
     }
   ]
