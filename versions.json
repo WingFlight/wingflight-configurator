@@ -277,6 +277,17 @@
     },
     {
       "type": "branch",
+      "name": "feature-rate-row",
+      "path": "./feature-rate-row/",
+      "branch": "feature/rate-row",
+      "date": "2026-12-30T13:28:21Z",
+      "number": 279,
+      "title": "Always show the Rate row and cope without a RATE mode",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/279",
+      "draft": false
+    },
+    {
+      "type": "branch",
       "name": "feature-rpm-sensor-check",
       "path": "./feature-rpm-sensor-check/",
       "branch": "feature/rpm-sensor-check",
