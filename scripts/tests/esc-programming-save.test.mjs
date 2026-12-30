@@ -25,10 +25,13 @@ test('a Scorpion save sends the whole block and changes only the edited setting'
     assert.deepEqual(payload, expected);
 });
 
-// The real onSave() with the MSP layer stubbed (state.svelte.js itself needs the Svelte
-// compiler and browser-only modules)
-const onSaveSource = read('tabs/esc_programming/state.svelte.js').match(/^ {4}async onSave\(\) \{[^]*?\n {4}\}/m);
-assert.ok(onSaveSource, 'onSave');
+// The real onSave() and onRevert() with the MSP layer stubbed (state.svelte.js itself needs
+// the Svelte compiler and browser-only modules)
+const methods = ['async onSave', 'onRevert'].map((name) => {
+    const match = read('tabs/esc_programming/state.svelte.js').match(new RegExp(`^ {4}${name}\\(\\) \\{[^]*?\\n {4}\\}`, 'm'));
+    assert.ok(match, name);
+    return match[0];
+});
 
 function setup(reply) {
     const log = [];
@@ -41,7 +44,7 @@ function setup(reply) {
         i18n: { getMessage: (key) => key },
         runPostSaveCycle: async () => log.push('post-save cycle'),
     };
-    const state = vm.runInNewContext(`({ ${onSaveSource[0]} })`, context);
+    const state = vm.runInNewContext(`({ ${methods.join(',\n')} })`, context);
     const rawBuffer = Uint8Array.from(scorpion.simResponse);
     const { display } = parseManufacturerBuffer(scorpion, rawBuffer);
     Object.assign(state, {
@@ -75,6 +78,14 @@ for (const [name, reply] of [
         assert.deepEqual(log, ['escProgrammingSaveFailed']); // and no post-save cycle
     });
 }
+
+test('reverting after a refused ESC save clears the error with the edits', async () => {
+    const { state } = setup({ unsupported: 1, crcError: false });
+    await state.onSave();
+    state.onRevert();
+    assert.equal(state.values.rotation, 'CW');
+    assert.equal(state.saveFailed, false);
+});
 
 test('saving on the way out only leaves the tab when the save was accepted', async () => {
     const save = read('js/tabs/esc_programming.js').match(/^ {2}save\(callback\) \{[^]*?\n {2}\}/m);

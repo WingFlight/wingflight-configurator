@@ -186,6 +186,7 @@ class State {
 
     onRevert() {
         this.values = { ...this.initialValues };
+        this.saveFailed = false; // the note says the edits are still in the form
     }
 
     async leaveTab() {
