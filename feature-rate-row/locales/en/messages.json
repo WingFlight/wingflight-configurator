@@ -8440,7 +8440,7 @@
         "message": "RATE"
     },
     "modeHelp RATE": {
-        "message": "Removed in newer firmware. The model flies DAMPED unless another mode is on."
+        "message": "No longer supported: the next firmware removes it and the model flies DAMPED. Remove it here and set your throws on the Rates tab."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
@@ -8449,7 +8449,7 @@
         "message": "TRIM CAPTURE"
     },
     "modeHelp TRIM CAPTURE": {
-        "message": "Removed in newer firmware, together with RATE."
+        "message": "No longer supported: the next firmware removes it, together with RATE."
     },
     "modeHelp THRUST VECTOR": {
         "message": "Enables the independent thrust-vector PID loop. Its output reaches the aircraft only when a Stabilized TV Roll/Pitch/Yaw mixer rule drives an output; when off, the loop resets and the TV inputs stay at zero."
