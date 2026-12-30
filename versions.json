@@ -265,6 +265,17 @@
     },
     {
       "type": "branch",
+      "name": "feature-hide-stick-rate",
+      "path": "./feature-hide-stick-rate/",
+      "branch": "feature/hide-stick-rate",
+      "date": "2026-12-30T15:47:03Z",
+      "number": 280,
+      "title": "Hide the DAMPED stick rate",
+      "url": "https://github.com/WingFlight/wingflight-configurator/pull/280",
+      "draft": true
+    },
+    {
+      "type": "branch",
       "name": "feature-motor-endpoints",
       "path": "./feature-motor-endpoints/",
       "branch": "feature/motor-endpoints",
