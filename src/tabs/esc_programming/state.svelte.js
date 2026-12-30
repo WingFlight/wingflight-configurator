@@ -3,6 +3,7 @@ import diff from "microdiff";
 import { FC } from "@/js/fc.svelte.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { bit_check } from "@/js/serial_backend.js";
+import { setVirtualEscManufacturer } from "@/js/virtual_fc.js";
 
 import { listManufacturers } from "./manufacturers/index.js";
 import { buildManufacturerPayload } from "./engine.js";
@@ -68,6 +69,8 @@ class State {
 
     selectManufacturer(manufacturer) {
         this.manufacturer = manufacturer;
+        // The Virtual FC simulates the ESC picked here; no effect on a real FC.
+        setVirtualEscManufacturer(manufacturer.id);
         this.error = null;
         if (manufacturer.group === "bridged") {
             this.view = View.SELECTOR;
