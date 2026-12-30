@@ -170,7 +170,7 @@
     <dd>{linkedText}</dd>
   {/if}
 
-  {#if bidirectional}
+  {#if bidirectional && FC.AUX_CONFIG_IDS.includes(RATE_MODE_ID)}
     <dt>{$i18n.t("setupWizardModes_rate")}</dt>
     <dd class={rateMissing ? "bad" : "good"}>
       {modeText(RATE_MODE_ID, !rateMissing)}

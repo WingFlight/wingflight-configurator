@@ -117,29 +117,6 @@
     yaw_rc_expo: FC.RC_TUNING.yaw_rc_expo * 100,
   });
 
-  // RATE is only flown with a RATE range (or link) on the Modes tab, or
-  // while the firmware reports RATE as the mode currently flown; otherwise
-  // the Rate settings do nothing and are hidden. Firmware without base modes
-  // always flies RATE.
-  const BOX_ID_RATE = 66;
-
-  let rateInUse = $derived.by(() => {
-    if (!FC.BASE_MODE_CONFIG.hasBaseMode) {
-      return true;
-    }
-    if (FC.BASE_MODE_CONFIG.rate_flown) {
-      return true;
-    }
-    return (FC.MODE_RANGES ?? []).some((entry, index) => {
-      if (entry.id !== BOX_ID_RATE) {
-        return false;
-      }
-      const extra = FC.MODE_RANGES_EXTRA?.[index];
-      const linked = extra?.id === entry.id && extra.linkedTo > 0;
-      return entry.range.start < entry.range.end || linked;
-    });
-  });
-
   // Live RATE_MODE from MSP_STATUS (refreshed by the status poll below).
   // Only the RATE row is highlighted while RATE is actually selected;
   // DAMPED's Throw row is implicit, so it gets no highlight.
@@ -182,8 +159,6 @@
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
     await MSP.promise(MSPCodes.MSP2_WING_BASE_MODE_CONFIG);
     await MSP.promise(MSPCodes.MSP_RC_CONFIG);
-    await MSP.promise(MSPCodes.MSP_MODE_RANGES);
-    await MSP.promise(MSPCodes.MSP_MODE_RANGES_EXTRA);
     await MSP.promise(MSPCodes.MSP_MIXER_CONFIG);
 
     mountedRateProfile = FC.CONFIG.rateProfile;
@@ -361,8 +336,8 @@
 
   <div class="content">
     <div>
-      <RatesTable {rateInUse} {rateActive} />
-      <RateCurveChart {currentRates} {rateInUse} />
+      <RatesTable {rateActive} />
+      <RateCurveChart {currentRates} />
     </div>
     <div>
       {#if CONFIGURATOR.expertMode}

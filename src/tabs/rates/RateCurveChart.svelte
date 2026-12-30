@@ -4,7 +4,7 @@
 
   import Section from "@/components/Section.svelte";
 
-  let { currentRates, rateInUse } = $props();
+  let { currentRates } = $props();
 
   const AXES = [
     { key: "roll", label: "axisROLL", index: 0 },
@@ -18,7 +18,7 @@
     return x * (1 - e) + x * x * x * e;
   }
 
-  // Two views of the same stick shape: RATE commands a rotation rate
+  // Two views of the same stick shape: RATE and thrust vector command a rotation rate
   // (Rate % x 5 = deg/s at full stick), DAMPED and MANUAL move the surface
   // (throw % of the PASSTHROUGH travel at full stick).
   const VIEWS = {
@@ -40,11 +40,7 @@
   // firmware with base modes, RATE on older firmware.
   let view = $state(FC.BASE_MODE_CONFIG.hasBaseMode ? "throw" : "rate");
   let activeView = $derived(
-    !FC.BASE_MODE_CONFIG.hasBaseMode
-      ? VIEWS.rate
-      : rateInUse
-        ? VIEWS[view]
-        : VIEWS.throw,
+    FC.BASE_MODE_CONFIG.hasBaseMode ? VIEWS[view] : VIEWS.rate,
   );
 
   // Chart geometry in viewBox units.
@@ -134,7 +130,7 @@
 <Section label="rateSetupRatesCurve" summary="rateSetupRatesCurveTip">
   <div class="rate-curve">
     <div class="toolbar">
-      {#if FC.BASE_MODE_CONFIG.hasBaseMode && rateInUse}
+      {#if FC.BASE_MODE_CONFIG.hasBaseMode}
         <div class="view-switch" role="group">
           {#each ["throw", "rate"] as key (key)}
             <button

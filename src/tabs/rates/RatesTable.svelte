@@ -1,18 +1,23 @@
 <script>
   import { i18n } from "@/js/i18n.js";
   import { FC } from "@/js/fc.svelte.js";
-  import { STICK_THROW_MIN, STICK_THROW_MAX } from "@/js/BaseMode.js";
+  import {
+    STICK_THROW_MIN,
+    STICK_THROW_MAX,
+    rateModeOffered,
+  } from "@/js/BaseMode.js";
 
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
 
-  let { rateInUse, rateActive = false } = $props();
+  let { rateActive = false } = $props();
 
   // Rate is entered and shown as full-stick deg/s; the firmware stores Rate %
   // (1-200 %, 100 % = 500 deg/s, so 1 % = 5 deg/s) and the UI converts on the
-  // wire. The one expo per axis shapes both the RATE curve and the
+  // wire. The one expo per axis shapes both the rate curve and the
   // DAMPED/MANUAL throw, so the throws sit in the same table. The Rate row is
-  // hidden when RATE cannot be flown (see rateInUse in Rates.svelte).
+  // always shown: without RATE it still caps how fast ANGLE turns the model
+  // (flight/leveling.c) and scales the stick for the thrust vector loop.
   const RC_RATE_MIN = 5;
   const RC_RATE_MAX = 1000;
   const RC_RATE_STEP = 5;
@@ -28,9 +33,12 @@
   let expoModes = $derived(
     !FC.BASE_MODE_CONFIG.hasBaseMode
       ? "rateSetupRateModes"
-      : rateInUse
-        ? "rateSetupExpoModes"
-        : "rateSetupThrowModes",
+      : "rateSetupExpoModes",
+  );
+  let rateUses = $derived(
+    rateModeOffered(FC.BASE_MODE_CONFIG, FC.AUX_CONFIG)
+      ? "rateSetupRateUses"
+      : "rateSetupRateUsesNoRate",
   );
 </script>
 
@@ -60,32 +68,30 @@
       </div>
     {/if}
 
-    {#if rateInUse}
-      <div class="row">
-        <div class="row-label">
-          <span class="label-title">
-            {$i18n.t("rateSetupRotorflightRate")}
-            {#if rateActive}
-              <span class="active-badge">
-                {$i18n.t("rateSetupRateActive")}
-              </span>
-            {/if}
-          </span>
-          <span class="modes">{$i18n.t("rateSetupRateModes")}</span>
-        </div>
-        {#each AXES as axis (axis.key)}
-          <NumberInput
-            min={RC_RATE_MIN}
-            max={RC_RATE_MAX}
-            step={RC_RATE_STEP}
-            bind:value={
-              () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
-              (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
-            }
-          />
-        {/each}
+    <div class="row">
+      <div class="row-label">
+        <span class="label-title">
+          {$i18n.t("rateSetupRotorflightRate")}
+          {#if rateActive}
+            <span class="active-badge">
+              {$i18n.t("rateSetupRateActive")}
+            </span>
+          {/if}
+        </span>
+        <span class="modes">{$i18n.t(rateUses)}</span>
       </div>
-    {/if}
+      {#each AXES as axis (axis.key)}
+        <NumberInput
+          min={RC_RATE_MIN}
+          max={RC_RATE_MAX}
+          step={RC_RATE_STEP}
+          bind:value={
+            () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
+            (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
+          }
+        />
+      {/each}
+    </div>
 
     <div class="row">
       <div class="row-label">

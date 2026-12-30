@@ -136,6 +136,12 @@ export function writeBaseModeConfig(buffer, config) {
     }
 }
 
+// True when RATE can be flown: the firmware offers the RATE mode (`boxNames` are the
+// names it reports), or is older than the base modes and always flies it.
+export function rateModeOffered(config, boxNames) {
+    return !config.hasBaseMode || Boolean(boxNames?.includes('RATE'));
+}
+
 // The firmware refuses MSP2_WING_SET_BASE_MODE_CONFIG while armed (and for a
 // wrong payload length) with an MSP error reply, which the transport reports
 // as unsupported; virtual mode resolves with no reply at all.

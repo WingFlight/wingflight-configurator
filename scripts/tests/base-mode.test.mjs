@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
     baseModeWriteRefused,
     createBaseModeConfig,
+    rateModeOffered,
     readBaseModeConfig,
     writeBaseModeConfig,
 } from '../../src/js/BaseMode.js';
@@ -141,4 +142,13 @@ test('only an error reply counts as a refused write', () => {
     assert.equal(baseModeWriteRefused({ unsupported: false, crcError: false }), false);
     assert.equal(baseModeWriteRefused({ unsupported: true }), true);
     assert.equal(baseModeWriteRefused({ crcError: true }), true);
+});
+
+test('RATE is offered by its box name, and always by firmware without base modes', () => {
+    const config = createBaseModeConfig();
+    assert.equal(rateModeOffered(config, []), true);
+    config.hasBaseMode = true;
+    assert.equal(rateModeOffered(config, ['ARM', 'RATE']), true);
+    assert.equal(rateModeOffered(config, ['ARM', 'MANUAL']), false);
+    assert.equal(rateModeOffered(config, undefined), false);
 });

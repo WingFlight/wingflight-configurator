@@ -1,7 +1,11 @@
 <script>
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { DAMPED_STICK_RATE_MAX, GYRO_AUTHORITY_MIN } from "@/js/BaseMode.js";
+  import {
+    DAMPED_STICK_RATE_MAX,
+    GYRO_AUTHORITY_MIN,
+    rateModeOffered,
+  } from "@/js/BaseMode.js";
 
   import HelpIcon from "@/components/HelpIcon.svelte";
   import NumberInput from "@/components/NumberInput.svelte";
@@ -13,6 +17,12 @@
     { key: "pitch", label: "axisPITCH", index: 1 },
     { key: "yaw", label: "axisYAW", index: 2 },
   ];
+
+  // Newer firmware keeps the byte in the message but has no RATE mode.
+  let showRateMode = $derived(
+    FC.BASE_MODE_CONFIG.hasRateMode &&
+      rateModeOffered(FC.BASE_MODE_CONFIG, FC.AUX_CONFIG),
+  );
 </script>
 
 <Section label="profilesAxisFeel">
@@ -20,7 +30,7 @@
     <thead>
       <tr>
         <th></th>
-        {#if FC.BASE_MODE_CONFIG.hasRateMode}
+        {#if showRateMode}
           <th>
             <span class="header-label">
               {$i18n.t("profilesRateMode")}
@@ -54,7 +64,7 @@
       {#each AXES as axis (axis.key)}
         <tr>
           <td class="axis {axis.key}">{$i18n.t(axis.label)}</td>
-          {#if FC.BASE_MODE_CONFIG.hasRateMode}
+          {#if showRateMode}
             <td>
               <Switch
                 bind:checked={FC.BASE_MODE_CONFIG.rate_mode[axis.index]}

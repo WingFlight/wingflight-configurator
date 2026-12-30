@@ -7365,13 +7365,19 @@
         "message": "Rates and Throws"
     },
     "rateSetupStickHelp": {
-        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, in °/s (stored as Rate % = °/s / 5, so it changes in 5 °/s steps).<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
+        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in °/s (stored as Rate % = °/s / 5, so it changes in 5 °/s steps). It is what the stick commands in RATE and from a thrust vector gimbal, and the fastest ANGLE rolls or pitches the model. It does not change DAMPED or MANUAL on the surfaces.<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
     },
     "rateSetupThrowModes": {
         "message": "DAMPED, MANUAL"
     },
     "rateSetupRateModes": {
         "message": "RATE"
+    },
+    "rateSetupRateUses": {
+        "message": "RATE, ANGLE, thrust vector"
+    },
+    "rateSetupRateUsesNoRate": {
+        "message": "ANGLE, thrust vector"
     },
     "rateSetupRateActive": {
         "message": "Active"
@@ -7383,7 +7389,7 @@
         "message": "Stick Curves"
     },
     "rateSetupRatesCurveTip": {
-        "message": "What the stick commands across its travel. <b>Throw</b> shows the surface travel in DAMPED and MANUAL, <b>Rate</b> the rotation rate in RATE; both are shaped by the same expo. The dashed lines are the same full-stick value with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
+        "message": "What the stick commands across its travel. <b>Throw</b> shows the surface travel in DAMPED and MANUAL, <b>Rate</b> the rotation rate commanded in RATE and from a thrust vector gimbal; both are shaped by the same expo. The dashed lines are the same full-stick value with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
     },
     "rateSetupCurveViewThrow": {
         "message": "Throw [%]"
