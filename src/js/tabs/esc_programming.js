@@ -35,7 +35,10 @@ const tab = {
 
   save(callback) {
     if (this.svelteComponent) {
-      this.svelteComponent.onSave().finally(callback);
+      // Not saved (the FC refused the write): stay on the tab with the edits.
+      this.svelteComponent.onSave().then((saved) => {
+        if (saved) callback?.();
+      });
     } else {
       callback?.();
     }

@@ -36,7 +36,12 @@ export const MODE_OPTIONS = [
   { value: 2, label: "ledStripModeColorsModeAngle" },
 ];
 
-// Special "mode 6" mode-color slots - which ones are relevant depends on the
+// The FC.LED_MODE_COLORS modes after the flight modes (ledModeIndex_e in the
+// firmware's io/ledstrip.h). Not the Betaflight numbers, which have six flight modes.
+export const LED_SPECIAL = 4;
+export const LED_AUX_CHANNEL = 5;
+
+// LED_SPECIAL mode-color slots - which ones are relevant depends on the
 // active function (matches setOptionalGroupsVisibility's switch). "Animation"
 // (direction 2) and "Background" (direction 3) exist in the data model but
 // are never shown by the legacy tab either - dropped here too.

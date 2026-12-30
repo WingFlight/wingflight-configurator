@@ -1,6 +1,7 @@
 import diff from "microdiff";
 
 import { FC } from "@/js/fc.svelte.js";
+import { i18n } from "@/js/localization.js";
 import { MSPCodes } from "@/js/msp/MSPCodes.js";
 import { bit_check } from "@/js/serial_backend.js";
 
@@ -23,6 +24,7 @@ class State {
     escTarget = $state(0);
     status = $state(HandshakeStatus.IDLE);
     error = $state(null);
+    saveFailed = $state(false);
     values = $state({});
 
     // initialValues must be reactive ($state): it's read inside the `changes` derived below,
@@ -60,6 +62,7 @@ class State {
         this.escTarget = 0;
         this.status = HandshakeStatus.IDLE;
         this.error = null;
+        this.saveFailed = false;
         this.rawBuffer = null;
         this.values = {};
         this.initialValues = null;
@@ -151,12 +154,21 @@ class State {
         this.view = this.manufacturer?.group === "bridged" ? View.SELECTOR : View.PICKER;
     }
 
+    // Resolves true when the FC accepted the write, false on a refusal or an invalid reply.
     async onSave() {
         const payload = buildManufacturerPayload(this.manufacturer, this.values, this.rawBuffer);
         // Firmware commits ESC EEPROM synchronously in the MSP_SET_ESC_PARAMETERS handler --
         // never call MSP_EEPROM_WRITE/reboot here, that subsystem is unrelated to ESC params
         // and would drop the bridge/serial link mid-write for no benefit.
-        await MSP.promise(MSPCodes.MSP_SET_ESC_PARAMETERS, Array.from(payload));
+        // MSP.promise() also resolves on an MSP error reply (e.g. a payload the firmware
+        // refuses), so check the reply and keep the form dirty instead of treating it as saved.
+        const response = await MSP.promise(MSPCodes.MSP_SET_ESC_PARAMETERS, Array.from(payload));
+        if (!response || response.unsupported || response.crcError) {
+            this.saveFailed = true;
+            GUI.log(i18n.getMessage("escProgrammingSaveFailed"));
+            return false;
+        }
+        this.saveFailed = false;
 
         if (this.manufacturer.group === "bridged") {
             await runPostSaveCycle(this.manufacturer, this.escTarget, {});
@@ -169,10 +181,12 @@ class State {
         // tool exactly and sidesteps the race entirely.
         this.rawBuffer = payload;
         this.initialValues = $state.snapshot(this.values);
+        return true;
     }
 
     onRevert() {
         this.values = { ...this.initialValues };
+        this.saveFailed = false; // the note says the edits are still in the form
     }
 
     async leaveTab() {
