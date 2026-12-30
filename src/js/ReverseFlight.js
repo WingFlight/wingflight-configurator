@@ -70,27 +70,6 @@ export const REVERSE_FLIGHT_DEFAULTS = {
   esc_neutral: ESC_NEUTRAL_AUTO,
 };
 
-// Permanent ID of the RATE mode (wingflight-firmware msp/msp_box.c)
-export const RATE_MODE_ID = 66;
-
-// True when a 4D model has no RATE mode set up. In the DAMPED base mode the gyro only
-// damps, so nothing holds the attitude while the thrust is reversed. A mode counts as
-// set up with a range of its own or a link to another mode (Modes tab). `boxIds` are
-// the modes the firmware offers.
-export function isRateMissing(config, boxIds, ranges, rangesExtra) {
-  if (
-    config?.throttle_mode !== THROTTLE_MODE_BIDIRECTIONAL ||
-    !boxIds?.includes(RATE_MODE_ID)
-  ) {
-    return false;
-  }
-  return !(ranges ?? []).some(
-    (r, i) =>
-      r.id === RATE_MODE_ID &&
-      (r.range.start < r.range.end || !!rangesExtra?.[i]?.linkedTo),
-  );
-}
-
 // True while the gyro of this axis follows the thrust (the surface is linked to
 // the gimbal, or sits in the prop wash)
 export function isThrustAxis(config, axis) {

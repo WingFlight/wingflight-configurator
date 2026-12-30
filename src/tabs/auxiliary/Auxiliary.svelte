@@ -11,6 +11,7 @@
   import { getTabHelpURL } from "@/js/help";
   import {
     UNUSED_MODES,
+    REMOVED_MODES,
     EXPERT_MODES,
     MODE_GROUPS,
     MODE_GROUP_OTHER,
@@ -120,6 +121,7 @@
     for (const i of modeIndices) {
       if (visibleIndices.includes(i)) continue;
       const modeName = FC.AUX_CONFIG[i];
+      if (REMOVED_MODES.includes(modeName)) continue;
       const key = MODE_GROUPS[getModeOrder(modeName).group]?.key;
       const label = $i18n.t(`auxiliaryGroup${key ?? MODE_GROUP_OTHER}`);
       if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
@@ -151,14 +153,23 @@
     { value: 1, label: $i18n.t("auxiliaryModeLogicAND") },
   ]);
 
+  function isLinkedTo(modeId) {
+    return Object.values(entries).some((items) =>
+      items.some((item) => item.type === "link" && item.linkedTo === modeId),
+    );
+  }
+
   // Every mode (including the current one, disabled) so a CLI-set self-link
   // is still visible rather than silently vanishing from the list.
   let linkOptions = $derived([
     { value: 0, label: "" },
-    ...FC.AUX_CONFIG.slice(1).map((modeName, i) => ({
-      value: FC.AUX_CONFIG_IDS[i + 1],
-      label: getModeDisplayName(modeName),
-    })),
+    ...FC.AUX_CONFIG.slice(1)
+      .map((modeName, i) => ({
+        value: FC.AUX_CONFIG_IDS[i + 1],
+        label: getModeDisplayName(modeName),
+        removed: REMOVED_MODES.includes(modeName),
+      }))
+      .filter((option) => !option.removed || isLinkedTo(option.value)),
   ]);
 
   function buildEntries() {

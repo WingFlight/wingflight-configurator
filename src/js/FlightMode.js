@@ -8,6 +8,11 @@ import { i18n } from '@/js/localization.js';
 // used on this platform, or intentionally hidden from users.
 export const UNUSED_MODES = ['RESCUE', 'GOVERNOR SUSPEND', 'GOVERNOR FALLBACK', 'GOVERNOR BYPASS', 'OSD DISABLE', 'PARALYZE', 'STICK COMMANDS DISABLE'];
 
+// Flight modes that firmware up to 0.0.47 still reports but that are no longer
+// offered: every model flies DAMPED. One that is already on a switch stays
+// listed on the Modes tab, so it can be seen and removed.
+export const REMOVED_MODES = ['RATE', 'TRIM CAPTURE', 'AUTO TRIM'];
+
 // Lower-level/diagnostic boxes that are only worth showing to users who've
 // opted into Expert Mode - kept out of the way of a normal setup.
 export const EXPERT_MODES = ['BLACKBOX', 'BLACKBOX ERASE', 'BEEPER', 'BEEPER MUTE', 'FAILSAFE', 'GPS BEEP SATELLITE COUNT', 'PREARM'];
@@ -28,9 +33,6 @@ export function getModeDescription(modeName) {
 export const MODE_GROUPS = [
     { key: 'Arming', modes: ['ARM', 'PREARM', 'FAILSAFE'] },
     { key: 'Flight', modes: ['ANGLE', 'ATT HOLD', 'GYRO OFF', 'MANUAL', 'SETUP', 'PASSTHROUGH', 'TRAINER'] },
-    // RATE and Trim Capture are paired: RATE uses the captured radio trim as
-    // a surface offset instead of reading it as a rotation command.
-    { key: 'Rate', modes: ['RATE', 'TRIM CAPTURE', 'AUTO TRIM'] },
     { key: 'ThrustVector', modes: ['THRUST VECTOR', 'THRUST VECTOR ATTITUDE HOLD'] },
     { key: 'Gps', modes: ['GPS LOITER', 'GPS RTH', 'GPS BEEP SATELLITE COUNT'] },
     { key: 'Power', modes: ['GOVERNOR'] },

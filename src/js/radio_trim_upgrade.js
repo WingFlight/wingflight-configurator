@@ -4,8 +4,7 @@
 // set up with the trims taken off the main aileron/elevator/rudder mixes and
 // sent to the flight controller on separate mixer lines (driving the Servo
 // Trim adjustments). That firmware trim is gone: in DAMPED and MANUAL the
-// radio's own trims on the main mix move the surfaces, and RATE uses TRIM
-// CAPTURE. A radio left with the old set-up has trims that do nothing (or
+// radio's own trims on the main mix move the surfaces. A radio left with the old set-up has trims that do nothing (or
 // drive an unused channel), so the restore must tell the user to change it.
 //
 // Shared by the flasher's restore step (RadioTrimChecklist.svelte) and the

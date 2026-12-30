@@ -20,7 +20,6 @@ const functions = [
         'backupApiPredates',
         'backupPredatesServoList',
         'backupPredatesDampedBaseMode',
-        'backupNeedsDampedBaseModeWarning',
         'backupPredatesFirmware',
         'adaptBackupForServoList',
         'endsWithSave',
@@ -126,9 +125,6 @@ test('a backup from before MSP API 22.17 is restored with the warning helpers fl
     assert.equal(context.backupPredatesDampedBaseMode(backup), true);
     assert.equal(context.backupPredatesDampedBaseMode(withLines('22.17', [])), false);
     assert.equal(context.backupPredatesDampedBaseMode(capture), false);
-    assert.equal(context.backupNeedsDampedBaseModeWarning(backup), true);
-    assert.equal(context.backupNeedsDampedBaseModeWarning(withLines('22.17', ['set rate_default = ON'])), true);
-    assert.equal(context.backupNeedsDampedBaseModeWarning(withLines('22.17', [])), false);
     assert.equal(context.backupPredatesFirmware(backup, '22.17.0'), true);
     assert.equal(context.backupPredatesFirmware(withLines('22.17', []), '22.17.0'), false);
     assert.equal(context.backupPredatesFirmware(capture, '22.17.0'), false);
@@ -145,5 +141,5 @@ test('a removed rate_default setting is stripped when replaying', async () => {
     assert.equal(await context.replayBackup(context.cliEngine, backup), true);
     assert.ok(!sent.includes('set rate_default = ON'));
     assert.ok(sent.includes('save'));
-    assert.deepEqual(context.logged, ['backupMigratedDampedBaseMode']);
+    assert.deepEqual(context.logged, ['backupRateModeRemoved']);
 });

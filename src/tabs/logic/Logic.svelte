@@ -10,6 +10,7 @@
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import {
     UNUSED_MODES,
+    REMOVED_MODES,
     EXPERT_MODES,
     getModeDisplayName,
   } from "@/js/FlightMode.js";
@@ -72,6 +73,7 @@
     for (let i = 0; i < FC.AUX_CONFIG.length; i++) {
       const modeName = FC.AUX_CONFIG[i];
       if (UNUSED_MODES.includes(modeName)) continue;
+      if (REMOVED_MODES.includes(modeName)) continue;
       if (EXPERT_MODES.includes(modeName) && !CONFIGURATOR.expertMode) continue;
       options.push({
         value: FC.AUX_CONFIG_IDS[i],

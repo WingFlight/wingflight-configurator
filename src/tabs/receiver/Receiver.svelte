@@ -149,12 +149,6 @@
     FC.REVERSE_FLIGHT_CONFIG = null;
     FC.REVERSE_FLIGHT_STATUS = null;
     await MSP.promise(MSPCodes.MSP2_WING_REVERSE_FLIGHT_CONFIG);
-    if (FC.REVERSE_FLIGHT_CONFIG) {
-      // for the "no RATE mode" warning
-      await MSP.promise(MSPCodes.MSP_BOXIDS);
-      await MSP.promise(MSPCodes.MSP_MODE_RANGES);
-      await MSP.promise(MSPCodes.MSP_MODE_RANGES_EXTRA);
-    }
 
     initialState = snapshotState();
     loading = false;

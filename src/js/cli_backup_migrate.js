@@ -4,9 +4,8 @@
 // throws, and saved servo trims that were removed. The translation below
 // keeps as much of the old model as the new settings can represent:
 //
-//  - base mode is forced to the new default DAMPED (RATE is only the RATE
-//    switch now); the retired TRADITIONAL switch (box 65) is dropped, and
-//    `rate_default` lines are removed from any backup;
+//  - the model flies DAMPED; the retired TRADITIONAL switch (box 65) is
+//    dropped;
 //  - old Shape + Expo curves are folded into the shared cubic Expo (matching
 //    at half stick, leaving the default 30 / Shape 5 alone);
 //  - throws are set to the old full-stick MANUAL travel at the default F;
@@ -16,20 +15,23 @@
 //    and end stops, since saved trims no longer exist;
 //  - removed Shape/servo-trim adjustments and removed settings are dropped.
 //
-// A bidirectional (4D) setup was flown in rate mode with the MANUAL travel its own F
-// gain gave, so on top of that:
+// Backups of any age can carry the removed RATE mode and Trim Capture: their switches
+// (boxes 66 and 60), modes linked to them, and the `rate_default`, `*_rate_mode` and
+// `trim_capture_*` settings. The CLI refuses those lines, which blocks the save, so
+// they are left out of every restore.
 //
-//  - RATE is put on a mode slot that is always on: in DAMPED nothing would hold the
-//    attitude while the thrust is reversed;
+// A bidirectional (4D) setup was flown with the MANUAL travel its own F gain gave, so on
+// top of that:
+//
 //  - throws come from the active PID profile's F gain instead of the default one;
 //  - an always-on THRUST VECTOR range is widened so 125 % endpoints stay inside it;
 //  - the servos' own update rates become the one `servo_pwm_rate`: a 4D model's servos
 //    at 50 Hz instead of 333 Hz would follow the gimbal and the reversal later;
 //  - `reverse_coupled_axes` becomes the per-axis `reverse_*_gyro = THRUST`.
 //
-// 4D test builds could also fly an axis damped with `p_setpoint_weight` 0. That becomes
-// `*_rate_mode = OFF`, the RATE switch leaving the axis DAMPED. A weight between 0 and 100
-// has no equivalent: the axis flies RATE and the setting is reported as dropped.
+// 4D test builds could also fly an axis damped with `p_setpoint_weight` 0, which is what
+// every axis does now. A weight between 0 and 100 has no equivalent and is reported as
+// dropped.
 //
 // The shape of the stick curve and the fact that old profiles combine
 // freely mean the result is a best fit: the user still has to double-check
@@ -59,16 +61,18 @@ const DEFAULT_MIX_SERVOS = [1, 2, 3, 4];
 const DEFAULT_SERVO_RATE = 50;
 const MAX_SERVO_RATE = 333;
 
+const TRIM_CAPTURE_BOX_ID = 60;
 const RATE_BOX_ID = 66;
+const REMOVED_BOX_IDS = [String(TRIM_CAPTURE_BOX_ID), String(RATE_BOX_ID)];
+const REMOVED_RATE_SETTING =
+  /^(rate_default|(roll|pitch|yaw)_rate_mode|trim_capture_(roll|pitch|yaw))$/;
 const THRUST_VECTOR_BOX_ID = 63;
-const MODE_SLOT_COUNT = 20; // MAX_MODE_ACTIVATION_CONDITION_COUNT
 // The widest range the firmware stores. A range's end is exclusive.
 const ALWAYS_ON_RANGE = ["875", "2125"];
 
 // Settings of 4D test builds that no longer exist, with the value that did nothing.
 const REMOVED_4D_SETTINGS = new Map([
   ["reverse_surface_gain", /^100$/],
-  // 0 becomes *_rate_mode = OFF, see emitProfile()
   ["p_setpoint_weight", /^(0|100)(\s*,\s*(0|100))*$/],
 ]);
 
@@ -225,21 +229,12 @@ function commonServoRate(records) {
   return rate > DEFAULT_SERVO_RATE ? Math.min(rate, MAX_SERVO_RATE) : null;
 }
 
-function isEmptyModeSlot(tokens) {
-  return (
-    tokens[2] === "0" &&
-    parseIntValue(tokens[4], 0) >= parseIntValue(tokens[5], 0) &&
-    parseIntValue(tokens[7], 0) === 0
-  );
-}
-
-// Puts RATE on a slot that is on over the whole channel, and widens a THRUST VECTOR
-// range meant to be always on. Changes `records`; returns whether RATE was added.
-function translate4dModes(records) {
-  const aux = records.filter((record) => record.type === "aux");
-  for (const record of aux) {
+// Widens a THRUST VECTOR range meant to be always on. Changes `records`.
+function widenThrustVectorRange(records) {
+  for (const record of records) {
     const tokens = record.tokens;
     if (
+      record.type === "aux" &&
       tokens[2] === String(THRUST_VECTOR_BOX_ID) &&
       parseIntValue(tokens[4], 1500) <= 900 &&
       parseIntValue(tokens[5], 1500) >= 2100
@@ -248,52 +243,37 @@ function translate4dModes(records) {
       record.raw = tokens.join(" ");
     }
   }
+}
 
-  if (aux.some((record) => record.tokens[2] === String(RATE_BOX_ID))) {
-    return false;
-  }
-  // A dump lists every slot, a diff only the ones in use.
-  const bySlot = new Map(
-    aux.map((record) => [parseIntValue(record.tokens[1], -1), record]),
-  );
-  for (let slot = 0; slot < MODE_SLOT_COUNT; slot++) {
-    const existing = bySlot.get(slot);
-    if (existing && !isEmptyModeSlot(existing.tokens)) {
-      continue;
+// `aux <slot> <box> <channel> <start> <end> <logic> <linked box>`
+function usesRemovedMode(tokens) {
+  return REMOVED_BOX_IDS.includes(tokens[2]) || REMOVED_BOX_IDS.includes(tokens[7]);
+}
+
+// True when a backup has switches or settings of the removed RATE mode or Trim Capture.
+export function backupUsesRateMode(text) {
+  return (text ?? "").split(/\r?\n/).some((line) => {
+    const tokens = line.trim().split(/\s+/);
+    if (/^aux$/i.test(tokens[0])) {
+      return usesRemovedMode(tokens);
     }
-    const raw = `aux ${slot} ${RATE_BOX_ID} 0 ${ALWAYS_ON_RANGE.join(" ")} 0 0`;
-    const record = { raw, trimmed: raw, type: "aux", tokens: raw.split(" ") };
-    if (existing) {
-      records[records.indexOf(existing)] = record;
-      return true;
-    }
-    // after the last mode line, else before the first profile (or the save)
-    let at = aux.length > 0 ? records.indexOf(aux.at(-1)) + 1 : -1;
-    if (at < 0) {
-      at = records.findIndex(
-        (r) =>
-          r.type === "profile" ||
-          r.type === "rateprofile" ||
-          /^(save|batch\s+end)\b/i.test(r.trimmed),
-      );
-    }
-    records.splice(at < 0 ? records.length : at, 0, record);
-    return true;
-  }
-  return false;
+    const match = /^set\s+([a-z0-9_]+)\s*=/i.exec(line.trim());
+    return Boolean(match) && REMOVED_RATE_SETTING.test(match[1].toLowerCase());
+  });
 }
 
 /**
- * Translates a pre-22.17 CLI backup to the current settings. Returns the
- * (possibly unchanged) text, whether it was an old backup, and any notes
- * about lines/values that were dropped or approximated. For a bidirectional (4D)
- * setup `bidirectional` is true, `rateAdded` tells whether an always-on RATE mode
- * was added and `dropped` lists removed settings that had an effect.
+ * Translates a pre-22.17 CLI backup to the current settings, and leaves the removed
+ * RATE mode and Trim Capture out of any backup. Returns the (possibly unchanged) text,
+ * whether the settings were translated (`migrated`), whether RATE or Trim Capture lines
+ * were left out (`rateRemoved`), and any notes about lines/values that were dropped or
+ * approximated. For a bidirectional (4D) setup `bidirectional` is true and `dropped`
+ * lists removed settings that had an effect.
  */
 export function migrateBackupForDampedBaseMode(text) {
   const predates = backupPredatesDampedBaseMode(text);
-  if (!predates && !/^\s*set\s+rate_default\s*=/im.test(text)) {
-    return { text, migrated: false, notes: [] };
+  if (!text || (!predates && !backupUsesRateMode(text))) {
+    return { text, migrated: false, rateRemoved: false, notes: [] };
   }
 
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -448,7 +428,10 @@ export function migrateBackupForDampedBaseMode(text) {
   );
   const bidirectional =
     predates && /^BIDIRECTIONAL$/i.test(settings.get("throttle_mode") ?? "");
-  const rateAdded = bidirectional && translate4dModes(records);
+  if (bidirectional) {
+    widenThrustVectorRange(records);
+  }
+  let rateRemoved = false;
   const servoRate =
     bidirectional && !settings.has("servo_pwm_rate")
       ? commonServoRate(records)
@@ -505,7 +488,6 @@ export function migrateBackupForDampedBaseMode(text) {
       `set yaw_f_gain = ${values[2]}`,
       `set gyro_authority = ${authority.join(",")}`,
       "set iterm_stick_limit = 0,0,0",
-      ...AXES.filter((_, i) => damped[i]).map((axis) => `set ${axis}_rate_mode = OFF`),
     );
     emittedProfile = true;
   };
@@ -541,11 +523,8 @@ export function migrateBackupForDampedBaseMode(text) {
         }
         break;
       case "set":
-        if (record.name === "rate_default") {
-          if (!translated.has("rate_default")) {
-            notes.push("removed rate_default setting");
-            translated.add("rate_default");
-          }
+        if (REMOVED_RATE_SETTING.test(record.name)) {
+          rateRemoved = true;
           break;
         }
         if (!predates) {
@@ -589,6 +568,10 @@ export function migrateBackupForDampedBaseMode(text) {
         break;
       case "aux": {
         const tokens = record.tokens;
+        if (usesRemovedMode(tokens)) {
+          rateRemoved = true;
+          break;
+        }
         if (predates && (tokens[2] === "65" || tokens[7] === "65")) {
           translated.add("traditional");
           break;
@@ -695,14 +678,11 @@ export function migrateBackupForDampedBaseMode(text) {
     notes.push("folded saved servo trims into servo centers");
   }
 
-  if (rateAdded) {
-    notes.push("added an always-on RATE mode for the bidirectional (4D) setup");
+  if (rateRemoved) {
+    notes.push("removed the RATE mode and Trim Capture switches and settings");
   }
   if (servoRate) {
     notes.push(`set servo_pwm_rate to ${servoRate} Hz from the servos' own rates`);
-  }
-  if (predates && pidProfiles.some((profile) => profile.damped.includes(true))) {
-    notes.push("kept the axes flown damped (p_setpoint_weight 0) DAMPED in RATE");
   }
   for (const line of dropped) {
     notes.push(`removed ${line}: the setting no longer exists`);
@@ -710,10 +690,10 @@ export function migrateBackupForDampedBaseMode(text) {
 
   return {
     text: output.join(eol),
-    migrated: true,
+    migrated: predates,
+    rateRemoved,
     notes,
     bidirectional,
-    rateAdded,
     dropped,
   };
 }

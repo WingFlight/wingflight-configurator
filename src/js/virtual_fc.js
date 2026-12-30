@@ -181,7 +181,6 @@ function defaultPidSlot() {
     axis: {
       gyro_authority: [40, 40, 40],
       iterm_stick_limit: [0, 0, 0],
-      rate_mode: [true, true, true],
       damped_stick_rate: [0, 0, 0],
     },
     // ... and its DAMPED lock (dampedLockConfig_t), payload version 5
@@ -281,7 +280,6 @@ function loadPidSlot(index) {
   FC.BASE_MODE_CONFIG.gyro_authority = slot.axis.gyro_authority.slice();
   FC.BASE_MODE_CONFIG.iterm_stick_limit = slot.axis.iterm_stick_limit.slice();
   Object.assign(FC.BASE_MODE_CONFIG, slot.lock);
-  FC.BASE_MODE_CONFIG.rate_mode = slot.axis.rate_mode.slice();
   FC.BASE_MODE_CONFIG.damped_stick_rate = slot.axis.damped_stick_rate.slice();
   FC.CONFIG.profile = index;
 }
@@ -293,7 +291,6 @@ function storePidSlot() {
     axis: {
       gyro_authority: FC.BASE_MODE_CONFIG.gyro_authority.slice(),
       iterm_stick_limit: FC.BASE_MODE_CONFIG.iterm_stick_limit.slice(),
-      rate_mode: FC.BASE_MODE_CONFIG.rate_mode.slice(),
       damped_stick_rate: FC.BASE_MODE_CONFIG.damped_stick_rate.slice(),
     },
     lock: dampedLockOf(FC.BASE_MODE_CONFIG),
@@ -692,9 +689,8 @@ function encodeSrxl2EscConfig() {
 }
 
 // MSP2_WING_BASE_MODE_CONFIG: payload version 5, throws of the active rate
-// profile, damping of the active PID profile, status flags, then the active PID
-// profile's DAMPED lock, rate mode and stick rate per axis. There is no base mode logic in
-// virtual mode, so RATE is never flown or selected.
+// profile, damping of the active PID profile, a status byte (0), then the active PID
+// profile's DAMPED lock, an unused byte (0) and stick rate per axis.
 function encodeBaseModeConfig() {
   const config = FC.BASE_MODE_CONFIG;
   const buffer = [];
@@ -702,14 +698,12 @@ function encodeBaseModeConfig() {
   for (let i = 0; i < 3; i++) buffer.push8(config.stick_throw[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.gyro_authority[i]);
   for (let i = 0; i < 3; i++) buffer.push8(config.iterm_stick_limit[i]);
-  buffer.push8(0);
+  buffer.push8(0); // status of the removed RATE mode
   buffer.push8(config.damped_lock);
   buffer.push8(config.damped_lock_leak_time);
   buffer.push8(config.damped_lock_deadband);
   buffer.push8(config.damped_lock_relax_time);
-  buffer.push8(
-    config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0),
-  );
+  buffer.push8(0); // byte of the removed RATE mode
   for (let i = 0; i < 3; i++) buffer.push16(config.damped_stick_rate[i]);
   return Uint8Array.from(buffer);
 }
@@ -806,9 +800,8 @@ export function getVirtualResponse(code, requestData) {
       return undefined;
     case MSPCodes.MSP2_WING_BASE_MODE_CONFIG:
       return decodeVirtualReply(code, encodeBaseModeConfig());
-    // 9 bytes, 13 with the DAMPED lock, 14 with the rate mode or 20 with the stick
-    // rate too, as msp.c
-    // requires. Values are clamped like the FC's setter, then stored in the
+    // 9 bytes, 13 with the DAMPED lock, 14 with the unused byte or 20 with the stick
+    // rate too, as msp.c requires. Values are clamped like the FC's setter, then stored in the
     // globals and the active profiles' slots.
     case MSPCodes.MSP2_WING_SET_BASE_MODE_CONFIG: {
       if (![9, 13, 14, 20].includes(requestData?.length)) {
@@ -825,11 +818,6 @@ export function getVirtualResponse(code, requestData) {
       config.iterm_stick_limit = Array.from(requestData.slice(6, 9), (v) =>
         Math.min(v, 100),
       );
-      if (requestData.length >= 14) {
-        config.rate_mode = [0, 1, 2].map((i) =>
-          Boolean(requestData[13] & (1 << i)),
-        );
-      }
       if (requestData.length >= 20) {
         config.damped_stick_rate = [14, 16, 18].map((i) =>
           Math.min(
@@ -844,7 +832,6 @@ export function getVirtualResponse(code, requestData) {
       pidSlots[FC.CONFIG.profile].axis = {
         gyro_authority: config.gyro_authority.slice(),
         iterm_stick_limit: config.iterm_stick_limit.slice(),
-        rate_mode: config.rate_mode.slice(),
         damped_stick_rate: config.damped_stick_rate.slice(),
       };
       if (requestData.length >= 13) {
@@ -1353,14 +1340,10 @@ export function applyVirtualConfig() {
     "BLACKBOX ERASE",
     "GOVERNOR",
     "MANUAL",
-    "TRIM CAPTURE",
-    "RATE",
     "THRUST VECTOR",
     "THRUST VECTOR ATTITUDE HOLD",
   ];
-  FC.AUX_CONFIG_IDS = [
-    0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 66, 63, 64,
-  ];
+  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 63, 64];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

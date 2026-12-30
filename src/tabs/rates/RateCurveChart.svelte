@@ -4,8 +4,6 @@
 
   import Section from "@/components/Section.svelte";
 
-  let { currentRates, rateInUse } = $props();
-
   const AXES = [
     { key: "roll", label: "axisROLL", index: 0 },
     { key: "pitch", label: "axisPITCH", index: 1 },
@@ -18,34 +16,8 @@
     return x * (1 - e) + x * x * x * e;
   }
 
-  // Two views of the same stick shape: RATE commands a rotation rate
-  // (Rate % x 5 = deg/s at full stick), DAMPED and MANUAL move the surface
-  // (throw % of the PASSTHROUGH travel at full stick).
-  const VIEWS = {
-    rate: {
-      label: "rateSetupCurveViewRate",
-      unit: "°/s",
-      step: 100,
-      fullStick: (axis) => currentRates[`${axis.key}_rc_rate`],
-    },
-    throw: {
-      label: "rateSetupCurveViewThrow",
-      unit: "%",
-      step: 25,
-      fullStick: (axis) => FC.BASE_MODE_CONFIG.stick_throw[axis.index],
-    },
-  };
-
-  // Open on the curve the model flies by default: DAMPED (the throw) on
-  // firmware with base modes, RATE on older firmware.
-  let view = $state(FC.BASE_MODE_CONFIG.hasBaseMode ? "throw" : "rate");
-  let activeView = $derived(
-    !FC.BASE_MODE_CONFIG.hasBaseMode
-      ? VIEWS.rate
-      : rateInUse
-        ? VIEWS[view]
-        : VIEWS.throw,
-  );
+  // Full-stick surface travel, percent of the PASSTHROUGH travel
+  const SCALE_STEP = 25;
 
   // Chart geometry in viewBox units.
   const W = 800;
@@ -57,13 +29,15 @@
   const X_TICKS = [-1, -0.5, 0, 0.5, 1];
   const Y_TICKS = [-1, -0.5, 0, 0.5, 1];
 
-  let fullStick = $derived(AXES.map((axis) => activeView.fullStick(axis) ?? 0));
+  let fullStick = $derived(
+    AXES.map((axis) => FC.BASE_MODE_CONFIG.stick_throw[axis.index] ?? 0),
+  );
 
-  // Rounded up to the view's step so the scale does not jump on every click.
+  // Rounded up to a step so the scale does not jump on every click.
   let scale = $derived(
     Math.max(
-      activeView.step,
-      Math.ceil(Math.max(...fullStick) / activeView.step) * activeView.step,
+      SCALE_STEP,
+      Math.ceil(Math.max(...fullStick) / SCALE_STEP) * SCALE_STEP,
     ),
   );
 
@@ -79,7 +53,8 @@
 
   function valueAt(axis, stick) {
     return (
-      fullStick[axis.index] * shape(stick, currentRates[`${axis.key}_rc_expo`])
+      fullStick[axis.index] *
+      shape(stick, FC.RC_TUNING[`${axis.key}_rc_expo`] * 100)
     );
   }
 
@@ -127,26 +102,13 @@
 
   function formatValue(value, signed = false) {
     const sign = signed && value > 0 ? "+" : "";
-    return `${sign}${value.toFixed(0)}${activeView.unit}`;
+    return `${sign}${value.toFixed(0)}%`;
   }
 </script>
 
 <Section label="rateSetupRatesCurve" summary="rateSetupRatesCurveTip">
   <div class="rate-curve">
     <div class="toolbar">
-      {#if FC.BASE_MODE_CONFIG.hasBaseMode && rateInUse}
-        <div class="view-switch" role="group">
-          {#each ["throw", "rate"] as key (key)}
-            <button
-              class={["view-btn", view === key && "active"]}
-              aria-pressed={view === key}
-              onclick={() => (view = key)}
-            >
-              {$i18n.t(VIEWS[key].label)}
-            </button>
-          {/each}
-        </div>
-      {/if}
       <div class="grow"></div>
       <span class="stick-readout">
         {$i18n.t(
@@ -259,22 +221,6 @@
 
   .grow {
     flex-grow: 1;
-  }
-
-  .view-switch {
-    display: flex;
-    gap: 2px;
-  }
-
-  .view-btn {
-    @extend %button;
-    padding: 0 10px;
-    font-size: 0.78rem;
-
-    &.active {
-      color: var(--color-text-inverse, #000);
-      background-color: var(--color-accent, var(--accent));
-    }
   }
 
   .stick-readout {

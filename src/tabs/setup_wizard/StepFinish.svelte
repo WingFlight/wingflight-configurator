@@ -10,11 +10,9 @@
   import { AXES } from "./surfaces.js";
   import { matchingStyle } from "./styles.js";
   import {
-    RATE_MODE_ID,
     THROTTLE_MODE_BIDIRECTIONAL,
     REVERSE_AXIS_PITCH,
     REVERSE_AXIS_YAW,
-    isRateMissing,
     isThrustAxis,
   } from "@/js/ReverseFlight.js";
 
@@ -69,20 +67,12 @@
   let bidirectional = $derived(
     reverseFlight?.throttle_mode === THROTTLE_MODE_BIDIRECTIONAL,
   );
-  let rateMissing = $derived(
-    isRateMissing(
-      reverseFlight,
-      FC.AUX_CONFIG_IDS,
-      FC.MODE_RANGES,
-      FC.MODE_RANGES_EXTRA,
-    ),
-  );
   let gimbalModeAssigned = $derived(
     FC.MODE_RANGES.some(
       (r) => r.id === THRUST_VECTOR_MODE_ID && r.range.start < r.range.end,
     ),
   );
-  // RATE and the gimbal's mode are often on over the whole channel, not on a switch.
+  // The gimbal's mode is often on over the whole channel, not on a switch.
   function modeText(id, assigned) {
     if (!assigned) return $i18n.t("setupWizardModesNotAssigned");
     const alwaysOn = FC.MODE_RANGES.some(
@@ -168,13 +158,6 @@
   {#if bidirectional && linkedText}
     <dt>{$i18n.t("setupWizardGimbalLinkedTitle")}</dt>
     <dd>{linkedText}</dd>
-  {/if}
-
-  {#if bidirectional}
-    <dt>{$i18n.t("setupWizardModes_rate")}</dt>
-    <dd class={rateMissing ? "bad" : "good"}>
-      {modeText(RATE_MODE_ID, !rateMissing)}
-    </dd>
   {/if}
 
   <dt>{$i18n.t("setupWizardModes_arm")}</dt>

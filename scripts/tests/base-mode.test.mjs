@@ -50,8 +50,6 @@ test('new reply (payload version 4) round-trips in firmware order', () => {
     assert.deepEqual(config.stick_throw, [60, 50, 40]);
     assert.deepEqual(config.gyro_authority, [50, 55, 60]);
     assert.deepEqual(config.iterm_stick_limit, [10, 20, 30]);
-    assert.equal(config.rate_flown, true);
-    assert.equal(config.rate_selected, true);
     assert.deepEqual(encode(config), reply.slice(1, 10));
 });
 
@@ -70,8 +68,6 @@ test('legacy reply (payload version 3) is read and saved as DAMPED', () => {
     assert.deepEqual(config.stick_throw, [60, 50, 40]);
     assert.deepEqual(config.gyro_authority, [50, 55, 60]);
     assert.deepEqual(config.iterm_stick_limit, [10, 20, 30]);
-    assert.equal(config.rate_flown, true);
-    assert.equal(config.rate_selected, true);
     assert.deepEqual(encode(config), [0, ...reply.slice(2, 11)]);
 });
 
@@ -89,8 +85,8 @@ test('the DAMPED lock (payload version 5) round-trips as 13 bytes', () => {
     const reply = [5, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 40, 25, 8, 15];
     const config = decode(reply);
     assert.equal(config.hasDampedLock, true);
-    assert.equal(config.hasRateMode, false);
-    assert.deepEqual(config.rate_mode, [true, true, true]);
+    assert.equal(config.hasRateModeByte, false);
+    assert.equal(config.rate_mode_byte, 0);
     assert.deepEqual(encode(config), [...reply.slice(1, 10), 40, 25, 8, 15]);
 });
 
@@ -98,20 +94,18 @@ test('a truncated version 5 reply does not enable base mode config', () => {
     assert.equal(decode([5, ...Array(13).fill(0)]).hasBaseMode, false);
 });
 
-test('the rate mode per axis round-trips after the DAMPED lock', () => {
+test('the byte of the removed RATE mode is written back as read', () => {
     const reply = [5, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 40, 25, 8, 15, 0b101];
     const config = decode(reply);
     assert.equal(config.hasBaseMode, true);
-    assert.equal(config.hasRateMode, true);
-    assert.deepEqual(config.rate_mode, [true, false, true]);
+    assert.equal(config.hasRateModeByte, true);
+    assert.equal(config.rate_mode_byte, 0b101);
     assert.equal(config.hasDampedLock, true);
     assert.equal(config.damped_lock, 40);
     assert.deepEqual(encode(config), [...reply.slice(1, 10), 40, 25, 8, 15, 0b101]);
-    config.rate_mode = [false, true, true];
-    assert.equal(encode(config).at(-1), 0b110);
 });
 
-test('the stick rate per axis round-trips after the rate mode as 20 bytes', () => {
+test('the stick rate per axis round-trips after that byte as 20 bytes', () => {
     const base = [5, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 40, 25, 8, 15, 0b101];
     const reply = [...base, 800 & 0xff, 800 >> 8, 260 & 0xff, 260 >> 8, 0, 0];
     const config = decode(reply);
@@ -128,11 +122,11 @@ test('the stick rate per axis round-trips after the rate mode as 20 bytes', () =
     }
 });
 
-test('firmware without the rate mode reads as RATE on every axis and gets 9 bytes', () => {
+test('a version 4 reply after a version 5 one gets 9 bytes', () => {
     const config = decode([5, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0, 40, 25, 8, 15, 0b101]);
     decode([4, 60, 50, 40, 50, 55, 60, 10, 20, 30, 0], config);
-    assert.equal(config.hasRateMode, false);
-    assert.deepEqual(config.rate_mode, [true, true, true]);
+    assert.equal(config.hasRateModeByte, false);
+    assert.equal(config.rate_mode_byte, 0);
     assert.equal(encode(config).length, 9);
 });
 

@@ -14,12 +14,13 @@
 // in the same order. It is only sent to firmware that replied version 5, so
 // older firmware still gets the 9 bytes it accepts.
 //
-// Newer firmware appends the per-axis rate mode (bit 0 roll, 1 pitch, 2 yaw:
-// the RATE switch applies to the axis, else it stays DAMPED) to the version 5
-// reply after the lock, and takes it as a 14th byte of the write.
+// Newer firmware appends a byte that said which axes the removed RATE mode
+// applied to, after the lock, and takes it as a 14th byte of the write. It is
+// written back as read: current firmware ignores it, and firmware that still
+// has RATE keeps its setting.
 //
 // Firmware newer still appends damped_stick_rate (U16 x3, deg/s: how fast the
-// aircraft turns at full stick in DAMPED, 0 = off) after the rate mode, and
+// aircraft turns at full stick in DAMPED, 0 = off) after that byte, and
 // takes it at the end of the write, 20 bytes in all.
 
 export const STICK_THROW_MIN = 10;
@@ -40,7 +41,7 @@ export const BASE_MODE_DEFAULTS = {
     damped_lock_leak_time: 30,
     damped_lock_deadband: 5,
     damped_lock_relax_time: 20,
-    rate_mode: [true, true, true],
+    rate_mode_byte: 0,
     damped_stick_rate: [0, 0, 0],
 };
 
@@ -50,19 +51,15 @@ export function createBaseModeConfig() {
         stick_throw: [...BASE_MODE_DEFAULTS.stick_throw],
         gyro_authority: [...BASE_MODE_DEFAULTS.gyro_authority],
         iterm_stick_limit: [...BASE_MODE_DEFAULTS.iterm_stick_limit],
-        rate_mode: [...BASE_MODE_DEFAULTS.rate_mode],
         damped_stick_rate: [...BASE_MODE_DEFAULTS.damped_stick_rate],
         // The firmware has damped_stick_rate
         hasStickRate: false,
-        // The firmware has rate_mode; without it every axis follows the switch
-        hasRateMode: false,
+        // The firmware has the byte of the removed RATE mode
+        hasRateModeByte: false,
         // false until firmware that has MSP2_WING_BASE_MODE_CONFIG replies
         hasBaseMode: false,
         // false until firmware that replies payload version 5 does
         hasDampedLock: false,
-        // Read-only status from the last reply
-        rate_flown: false,
-        rate_selected: false,
         // Payload version of the last reply (3 = legacy with rate_default)
         payloadVersion: 4,
     };
@@ -71,7 +68,7 @@ export function createBaseModeConfig() {
 export function readBaseModeConfig(data, config) {
     config.hasBaseMode = false;
     config.hasDampedLock = false;
-    config.hasRateMode = false;
+    config.hasRateModeByte = false;
     config.hasStickRate = false;
     config.payloadVersion = 4;
     const version = data.readU8();
@@ -96,9 +93,7 @@ export function readBaseModeConfig(data, config) {
     for (let i = 0; i < 3; i++) config.gyro_authority[i] = data.readU8();
     for (let i = 0; i < 3; i++) config.iterm_stick_limit[i] = data.readU8();
 
-    const status = data.readU8();
-    config.rate_flown = Boolean(status & 1);
-    config.rate_selected = Boolean(status & 2);
+    data.readU8(); // status of the removed RATE mode
     if (version >= 5) {
         config.damped_lock = data.readU8();
         config.damped_lock_leak_time = data.readU8();
@@ -107,10 +102,9 @@ export function readBaseModeConfig(data, config) {
         config.hasDampedLock = true;
     }
     config.payloadVersion = version;
-    config.hasRateMode = version === 5 && data.remaining() >= 1;
-    const rateMode = config.hasRateMode ? data.readU8() : 7;
-    config.rate_mode = [0, 1, 2].map((i) => Boolean(rateMode & (1 << i)));
-    config.hasStickRate = config.hasRateMode && data.remaining() >= 6;
+    config.hasRateModeByte = version === 5 && data.remaining() >= 1;
+    config.rate_mode_byte = config.hasRateModeByte ? data.readU8() : 0;
+    config.hasStickRate = config.hasRateModeByte && data.remaining() >= 6;
     config.damped_stick_rate = [0, 1, 2].map(() => (config.hasStickRate ? data.readU16() : 0));
     config.hasBaseMode = true;
 }
@@ -127,8 +121,8 @@ export function writeBaseModeConfig(buffer, config) {
             .push8(config.damped_lock_leak_time)
             .push8(config.damped_lock_deadband)
             .push8(config.damped_lock_relax_time);
-        if (config.hasRateMode) {
-            buffer.push8(config.rate_mode.reduce((mask, on, i) => mask | (on ? 1 << i : 0), 0));
+        if (config.hasRateModeByte) {
+            buffer.push8(config.rate_mode_byte);
             if (config.hasStickRate) {
                 for (let i = 0; i < 3; i++) buffer.push16(config.damped_stick_rate[i]);
             }

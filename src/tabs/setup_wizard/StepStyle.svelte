@@ -11,12 +11,11 @@
     applyStyle,
     expoOf,
     matchingStyle,
-    rateOf,
     relaxOf,
     stylesFor,
   } from "./styles.js";
 
-  import RateCurve from "./RateCurve.svelte";
+  import ThrowCurve from "./ThrowCurve.svelte";
   import StyleArt from "./StyleArt.svelte";
 
   const wiz = getContext("setupWizard");
@@ -27,11 +26,6 @@
     ),
   );
 
-  // One rate scale for every curve on the page, so they compare.
-  let scale = $derived(
-    Math.max(...styles.map((s) => s.rate.roll), ...AXES.map((a) => rate(a))),
-  );
-
   let changed = $state(false);
 
   // Only the 4D style sets throws; the others go back to what the model had.
@@ -40,8 +34,12 @@
 
   let current = $derived(matchingStyle(FC.RC_TUNING, FC.PID_PROFILE));
 
-  function rate(axis) {
-    return rateOf(FC.RC_TUNING, axis);
+  function throwOf(axis) {
+    return FC.BASE_MODE_CONFIG.stick_throw[AXES.indexOf(axis)];
+  }
+
+  function styleThrows(style) {
+    return style.throws ?? initialThrows;
   }
 
   function expo(axis) {
@@ -103,17 +101,16 @@
         {/if}
       </span>
       <span class="muted">{$i18n.t(`setupWizardStyleHelp_${style.key}`)}</span>
-      <RateCurve
-        rate={style.rate.roll}
+      <ThrowCurve
+        fullStick={styleThrows(style)[0]}
         expo={style.expo}
-        {scale}
         axisLabel={$i18n.t("setupWizardStyleStickAxis")}
       />
       <span class="numbers">
-        {$i18n.t("setupWizardStyleAxisRates", {
-          1: style.rate.roll,
-          2: style.rate.pitch,
-          3: style.rate.yaw,
+        {$i18n.t("setupWizardStyleAxisThrows", {
+          1: styleThrows(style)[0],
+          2: styleThrows(style)[1],
+          3: styleThrows(style)[2],
           4: style.expo,
         })}
       </span>
@@ -130,14 +127,16 @@
     {#each AXES as axis (axis)}
       <div class="now-axis">
         <span class="axis-name">{$i18n.t(`setupWizardAxis_${axis}`)}</span>
-        <RateCurve
-          rate={rate(axis)}
+        <ThrowCurve
+          fullStick={throwOf(axis)}
           expo={expo(axis)}
-          {scale}
           axisLabel={$i18n.t("setupWizardStyleStickAxis")}
         />
         <span class="numbers">
-          {$i18n.t("setupWizardStyleRates", { 1: rate(axis), 2: expo(axis) })}
+          {$i18n.t("setupWizardStyleThrow", {
+            1: throwOf(axis),
+            2: expo(axis),
+          })}
         </span>
         <span class="muted">
           {$i18n.t("setupWizardStyleRelaxValue", { 1: relax(axis) })}

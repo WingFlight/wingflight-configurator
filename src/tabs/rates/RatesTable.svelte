@@ -6,16 +6,10 @@
   import NumberInput from "@/components/NumberInput.svelte";
   import Section from "@/components/Section.svelte";
 
-  let { rateInUse, rateActive = false } = $props();
-
-  // Rate is entered and shown as full-stick deg/s; the firmware stores Rate %
-  // (1-200 %, 100 % = 500 deg/s, so 1 % = 5 deg/s) and the UI converts on the
-  // wire. The one expo per axis shapes both the RATE curve and the
-  // DAMPED/MANUAL throw, so the throws sit in the same table. The Rate row is
-  // hidden when RATE cannot be flown (see rateInUse in Rates.svelte).
-  const RC_RATE_MIN = 5;
-  const RC_RATE_MAX = 1000;
-  const RC_RATE_STEP = 5;
+  // The one expo per axis shapes the DAMPED/MANUAL throw. The full-stick rate
+  // of the profile (roll/pitch/yaw_rc_rate) is not shown: it only caps how fast
+  // ANGLE turns the model and scales a thrust vector gimbal, and is a CLI
+  // setting. Saving writes it back as read.
   const EXPO_MIN = 0;
   const EXPO_MAX = 100;
 
@@ -24,14 +18,6 @@
     { key: "pitch", label: "axisPITCH", index: 1 },
     { key: "yaw", label: "axisYAW", index: 2 },
   ];
-
-  let expoModes = $derived(
-    !FC.BASE_MODE_CONFIG.hasBaseMode
-      ? "rateSetupRateModes"
-      : rateInUse
-        ? "rateSetupExpoModes"
-        : "rateSetupThrowModes",
-  );
 </script>
 
 <Section label="rateSetupStick" summary="rateSetupStickHelp">
@@ -60,37 +46,10 @@
       </div>
     {/if}
 
-    {#if rateInUse}
-      <div class="row">
-        <div class="row-label">
-          <span class="label-title">
-            {$i18n.t("rateSetupRotorflightRate")}
-            {#if rateActive}
-              <span class="active-badge">
-                {$i18n.t("rateSetupRateActive")}
-              </span>
-            {/if}
-          </span>
-          <span class="modes">{$i18n.t("rateSetupRateModes")}</span>
-        </div>
-        {#each AXES as axis (axis.key)}
-          <NumberInput
-            min={RC_RATE_MIN}
-            max={RC_RATE_MAX}
-            step={RC_RATE_STEP}
-            bind:value={
-              () => FC.RC_TUNING[`${axis.key}_rc_rate`] * 500,
-              (v) => (FC.RC_TUNING[`${axis.key}_rc_rate`] = v / 500)
-            }
-          />
-        {/each}
-      </div>
-    {/if}
-
     <div class="row">
       <div class="row-label">
         {$i18n.t("rateSetupRotorflightExpo")}
-        <span class="modes">{$i18n.t(expoModes)}</span>
+        <span class="modes">{$i18n.t("rateSetupThrowModes")}</span>
       </div>
       {#each AXES as axis (axis.key)}
         <NumberInput
@@ -141,25 +100,6 @@
     padding-left: 4px;
     font-weight: 600;
     font-size: 0.85rem;
-  }
-
-  .label-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .active-badge {
-    padding: 1px 5px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
-    border-radius: var(--radius-xs);
-    background-color: var(--color-accent, var(--accent));
-    color: var(--color-text-inverse, #fff);
-    font-size: 0.62rem;
-    font-weight: 700;
-    line-height: 1rem;
-    letter-spacing: 0;
-    text-transform: uppercase;
   }
 
   .modes {

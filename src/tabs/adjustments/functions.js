@@ -20,9 +20,11 @@ export function getFunctions() {
         { id: 5,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
         { id: 6,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
         { id: 7,    name: 'Reserved',                   min: 0,     max: 100,    ticks: 10,   pips: [ 0, 20, 40, 60, 80, 100 ], hide: true },
-        { id: 8,    name: 'PitchRCRate',                min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
-        { id: 9,    name: 'RollRCRate',                 min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
-        { id: 10,   name: 'YawRCRate',                  min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ] },
+        // The full-stick rate does nothing in DAMPED or MANUAL: not offered, but still
+        // named where a model already uses it.
+        { id: 8,    name: 'PitchRCRate',                min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ], hide: true },
+        { id: 9,    name: 'RollRCRate',                 min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ], hide: true },
+        { id: 10,   name: 'YawRCRate',                  min: 1,     max: 200,    ticks: 10,   pips: [ 1, 50, 100, 150, 200 ], hide: true },
         { id: 11,   name: 'PitchRCExpo',                min: 0,     max: 100,    ticks: 5,    pips: [ 0, 20, 40, 60, 80, 100 ] },
         { id: 12,   name: 'RollRCExpo',                 min: 0,     max: 100,    ticks: 5,    pips: [ 0, 20, 40, 60, 80, 100 ] },
         { id: 13,   name: 'YawRCExpo',                  min: 0,     max: 100,    ticks: 5,    pips: [ 0, 20, 40, 60, 80, 100 ] },
