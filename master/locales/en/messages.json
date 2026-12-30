@@ -168,7 +168,7 @@
         "message": "<span class=\"message-negative\">Restore:</span> $1 line(s) for servo 9 and above were left out, because this backup was made before MSP API 22.16 and numbers bus servos differently. Set those servos and their mixer rules up again by hand."
     },
     "backupPreDampedBaseModeWarning": {
-        "message": "<strong>Base mode has been forced to the new default, DAMPED.</strong> This backup predates the DAMPED base mode (or still sets the removed Rate by default option). RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+        "message": "<strong>This model will fly DAMPED.</strong> The backup was made before DAMPED replaced the always-on rate stabilizer. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The conversion is an approximation, so double-check every setting before flying."
     },
     "radioTrimUpgradeTitle": {
         "message": "Change your radio before you fly"
@@ -186,19 +186,19 @@
         "message": "<b>Turn Trim back on in the main mixes.</b> In the Ailerons, Elevator and Rudder mixes, switch Trim on again (Ethos: the mix's <i>Trim</i> setting; EdgeTX: the mixer line's <i>Trim</i> option). If you turned the trims off anywhere else, for example in the flight modes, undo that too."
     },
     "radioTrimUpgradeStep4": {
-        "message": "<b>Check on the bench.</b> In DAMPED or MANUAL, each trim click must now move its surface the right way. Trim the model in flight with the radio trims. If you fly RATE, also set up TRIM CAPTURE on the Modes tab."
+        "message": "<b>Check on the bench.</b> In DAMPED or MANUAL, each trim click must now move its surface the right way. Trim the model in flight with the radio trims."
     },
     "radioTrimUpgradeAcknowledge": {
         "message": "I will make these changes on my radio before flying"
     },
     "backupMigratedDampedBaseMode": {
-        "message": "<span class=\"message-negative\">Warning:</span> Base mode was forced to the new default DAMPED (RATE is selected with the RATE switch) and this backup's settings were updated for the DAMPED base mode. Double-check every setting before flying."
+        "message": "<span class=\"message-negative\">Warning:</span> This backup's settings were updated for DAMPED, which the model now flies. Double-check every setting before flying."
     },
     "backupMigrated4d": {
-        "message": "This is a bidirectional (4D) setup. The throws were set to the stick travel MANUAL had with its own F gain. Check on the Modes tab that RATE is on whenever you fly with the stabilizer."
+        "message": "This is a bidirectional (4D) setup. The throws were set to the stick travel MANUAL had with its own F gain. It now flies DAMPED: set the DAMPED lock on the Profiles tab if the stabilizer should also hold the attitude."
     },
-    "backupMigrated4dRate": {
-        "message": "This is a bidirectional (4D) setup. RATE was added to the modes, always on, so the stabilizer works as it did before, and the throws were set to the stick travel MANUAL had with its own F gain."
+    "backupRateModeRemoved": {
+        "message": "<span class=\"message-negative\">Warning:</span> RATE mode and Trim Capture no longer exist, so this backup's switches and settings for them are left out. The model flies DAMPED instead: check the throws before flying, and trim the model mechanically if it used a captured trim."
     },
     "backupMigratedDropped": {
         "message": "Settings that no longer exist were left out: $1. The model may fly differently without them."
@@ -2558,7 +2558,7 @@
         "message": "Feedforward"
     },
     "profilesFeedforwardHelp": {
-        "message": "Feedforward match in percent (0-200). RATE takes its feedforward from the throw: at 100 the feedforward alone gives the throw at the full-stick rate, and P and I only correct towards the commanded rate. Below 100 leaves more to P and I for light airframes with very large surfaces; 0 switches it off. DAMPED and MANUAL do not use F."
+        "message": "Feedforward match in percent (0-200). It only acts while ANGLE, a GPS mode or failsafe levels the model: at 100 the feedforward alone gives the throw at the full-stick rate, below 100 leaves more to P and I, and 0 switches it off. DAMPED and MANUAL do not use F."
     },
     "profilesBoost": {
         "message": "Boost"
@@ -2601,9 +2601,6 @@
     },
     "receiverThrottleModeNote": {
         "message": "Zero thrust at <strong>$1 μs</strong>. Arming needs an ARM switch (the sticks can't arm or disarm in this mode) and the throttle stick in the deadband. All motors run bidirectional: set the ESCs to bidirectional (3D) mode. With PWM or OneShot, set the ESC's PPM center throttle to the middle of the motor range (see the Motors tab)."
-    },
-    "receiverThrottleModeRateMissing": {
-        "message": "<b>No RATE mode is set up.</b> Without it a 4D model flies DAMPED: the gyro only damps, and nothing holds the attitude while the model flies backwards. Assign RATE on the Modes tab, over the whole range of a channel to have it always on."
     },
     "receiverThrottleStick": {
         "message": "Throttle stick position"
@@ -3355,9 +3352,6 @@
     "auxiliaryGroupFlight": {
         "message": "Flight Modes"
     },
-    "auxiliaryGroupRate": {
-        "message": "RATE + TRIM CAPTURE"
-    },
     "auxiliaryGroupThrustVector": {
         "message": "Thrust Vectoring"
     },
@@ -3585,7 +3579,7 @@
         "message": "The roll Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpRollRCExpo": {
-        "message": "The roll expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
+        "message": "The roll expo in the active rate profile. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpRollP": {
         "message": "Roll P-gain: how hard the roll axis corrects errors right now. Too high oscillates quickly."
@@ -3651,7 +3645,7 @@
         "message": "The pitch Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpPitchRCExpo": {
-        "message": "The pitch expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
+        "message": "The pitch expo in the active rate profile. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpPitchP": {
         "message": "Pitch P-gain: how hard the pitch axis corrects errors right now. Too high oscillates quickly."
@@ -3717,7 +3711,7 @@
         "message": "The yaw Rate % in the active rate profile (100 % = 500 °/s at full stick)."
     },
     "adjustmentsFunctionHelpYawRCExpo": {
-        "message": "The yaw expo in the active rate profile, shared by RATE and the throws. Higher softens the stick around centre."
+        "message": "The yaw expo in the active rate profile. Higher softens the stick around centre."
     },
     "adjustmentsFunctionHelpYawP": {
         "message": "Yaw P-gain: how hard the yaw axis corrects errors right now. Too high oscillates quickly."
@@ -6132,7 +6126,7 @@
         "message": "Flashing complete. Restore your saved configuration onto the new firmware now?"
     },
     "firmwareFlasherWizardRestoreReSetupRequired": {
-        "message": "Base mode has been forced to the new default, DAMPED. This backup predates the DAMPED base mode (or still sets the removed Rate by default option); RATE is now selected with the RATE switch. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The expo shape and tuning conversion are approximations, so double-check every setting before flying."
+        "message": "This model will fly DAMPED. The backup was made before DAMPED replaced the always-on rate stabilizer. The retired TRADITIONAL switch is removed, and throws, expo, F gain and servo trims are translated when restored. The conversion is an approximation, so double-check every setting before flying."
     },
     "firmwareFlasherWizardRestoreCheckAll": {
         "message": "The firmware has been updated. Double-check every setting on every tab after restoring before flying."
@@ -6930,7 +6924,7 @@
         "message": "Attitude / Heading Hold"
     },
     "thrustVectorHoldIntroNote": {
-        "message": "Engaged by its own switch (<strong>THRUST VECTOR ATTITUDE HOLD</strong>), independent of the main Angle/Auto Hover/Attitude Hold modes -- this lets the thrust-vectoring actuators hold heading/attitude on their own while your control surfaces stay in plain rate/acro under the stick. Only takes effect while <strong>THRUST VECTOR</strong> is also engaged. Axes with no <strong>Stabilized TV</strong> mixer rule are left free: on a pitch/yaw nozzle the hold keeps the direction the thrust points, and torque roll in a hang no longer upsets it."
+        "message": "Engaged by its own switch (<strong>THRUST VECTOR ATTITUDE HOLD</strong>), independent of the main Angle/Auto Hover/Attitude Hold modes -- this lets the thrust-vectoring actuators hold heading/attitude on their own while your control surfaces stay under the stick. Only takes effect while <strong>THRUST VECTOR</strong> is also engaged. Axes with no <strong>Stabilized TV</strong> mixer rule are left free: on a pitch/yaw nozzle the hold keeps the direction the thrust points, and torque roll in a hang no longer upsets it."
     },
     "thrustVectorHoldGain": {
         "message": "Hold gain"
@@ -7079,12 +7073,6 @@
     "profilesAxisFeel": {
         "message": "Axis feel"
     },
-    "profilesRateMode": {
-        "message": "RATE"
-    },
-    "profilesRateModeHelp": {
-        "message": "On: this axis flies RATE while the RATE switch is on. Off: it stays DAMPED, so the stick moves the surface directly and the gyro only damps rotation, even while the other axes fly RATE. Without the RATE switch every axis is DAMPED either way."
-    },
     "profilesGyroAuthority": {
         "message": "Gyro authority [%]"
     },
@@ -7101,7 +7089,7 @@
         "message": "I-term stick limit [%]"
     },
     "profilesItermStickLimitHelp": {
-        "message": "Stick deflection beyond which I stops building in RATE, in percent. 0 turns it off."
+        "message": "Stick deflection beyond which I stops building in ATT HOLD and TRAINER, in percent. 0 turns it off. DAMPED does not use I."
     },
     "blackboxLog_lock": {
         "message": "DAMPED lock"
@@ -7281,7 +7269,7 @@
         "message": "Acro Trainer angle limit"
     },
     "profilesAcroTrainerLimitHelp": {
-        "message": "The same angle limit applies to positive and negative pitch and roll. Inside the limit, Trainer uses normal rate control without self-leveling. Actual attitude can overshoot; this is not stall protection."
+        "message": "The same angle limit applies to positive and negative pitch and roll. Inside the limit, the model flies DAMPED as usual, without self-leveling. Actual attitude can overshoot; this is not stall protection."
     },
     "profilesAngleGroup": {
         "message": "Angle"
@@ -7352,9 +7340,6 @@
     "rateSetupRates": {
         "message": "Rates"
     },
-    "rateSetupRotorflightRate": {
-        "message": "Rate [°/s]"
-    },
     "rateSetupRotorflightExpo": {
         "message": "Expo [%]"
     },
@@ -7362,34 +7347,19 @@
         "message": "Full stick"
     },
     "rateSetupStick": {
-        "message": "Rates and Throws"
+        "message": "Throws and Expo"
     },
     "rateSetupStickHelp": {
-        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw. RATE takes its feedforward from the same throw.<br><b>Rate</b>: full-stick rotation rate in RATE, in °/s (stored as Rate % = °/s / 5, so it changes in 5 °/s steps).<br><b>Expo</b>: one per axis, shared by the throw and the rate. Higher softens the stick around centre without changing the full-stick value."
+        "message": "<b>Throw</b>: full-stick surface travel in DAMPED and MANUAL, as a percentage of the PASSTHROUGH throw.<br><b>Expo</b>: higher softens the stick around centre without changing the full-stick value."
     },
     "rateSetupThrowModes": {
         "message": "DAMPED, MANUAL"
-    },
-    "rateSetupRateModes": {
-        "message": "RATE"
-    },
-    "rateSetupRateActive": {
-        "message": "Active"
-    },
-    "rateSetupExpoModes": {
-        "message": "Throw and rate"
     },
     "rateSetupRatesCurve": {
         "message": "Stick Curves"
     },
     "rateSetupRatesCurveTip": {
-        "message": "What the stick commands across its travel. <b>Throw</b> shows the surface travel in DAMPED and MANUAL, <b>Rate</b> the rotation rate in RATE; both are shaped by the same expo. The dashed lines are the same full-stick value with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
-    },
-    "rateSetupCurveViewThrow": {
-        "message": "Throw [%]"
-    },
-    "rateSetupCurveViewRate": {
-        "message": "Rate [°/s]"
+        "message": "How far the surface moves across the stick's travel in DAMPED and MANUAL. The dashed lines are the same throw with no expo. Hover the chart to read the curves at any stick position; otherwise the dots follow your sticks."
     },
     "rateSetupCurveLive": {
         "message": "Live sticks"
@@ -7399,9 +7369,6 @@
     },
     "rateSetupCurveNoExpo": {
         "message": "No expo"
-    },
-    "rateSetupRatesPreview": {
-        "message": "Rates Preview"
     },
     "rateSetupThrow": {
         "message": "Throw [%]"
@@ -8449,13 +8416,13 @@
         "message": "PASSTHROUGH"
     },
     "modeHelp SETUP": {
-        "message": "Sends raw stick input straight to the control surfaces with no stabilization, rates, or expo. Full stick is full servo travel, the limit every mode works within, so use this mode to set and measure surface throws on the bench. Also a raw bail-out in flight."
+        "message": "Sends raw stick input straight to the control surfaces with no stabilization, throws, or expo. Full stick is full servo travel, the limit every mode works within, so use this mode to set and measure surface throws on the bench. Also a raw bail-out in flight."
     },
     "mode PASSTHROUGH": {
         "message": "PASSTHROUGH"
     },
     "modeHelp PASSTHROUGH": {
-        "message": "Sends raw stick input straight to the control surfaces with no stabilization, rates, or expo. Full stick is full servo travel, the limit every mode works within, so use this mode to set and measure surface throws on the bench. Also a raw bail-out in flight."
+        "message": "Sends raw stick input straight to the control surfaces with no stabilization, throws, or expo. Full stick is full servo travel, the limit every mode works within, so use this mode to set and measure surface throws on the bench. Also a raw bail-out in flight."
     },
     "mode GYRO OFF": {
         "message": "MANUAL"
@@ -8473,7 +8440,7 @@
         "message": "RATE"
     },
     "modeHelp RATE": {
-        "message": "Rate command base mode: the stick commands rotation rate with P, I, D, F and B. When RATE is off the base mode is DAMPED: the stick moves the surface through the throw and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
+        "message": "No longer supported: the next firmware removes it and the model flies DAMPED. Remove it here and set your throws on the Rates tab."
     },
     "modeHelp TRADITIONAL": {
         "message": "Stabilizes rate like normal flight, but feels more like a traditional gyro - the servo snaps back immediately on stick release instead of holding position."
@@ -8482,7 +8449,7 @@
         "message": "TRIM CAPTURE"
     },
     "modeHelp TRIM CAPTURE": {
-        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
+        "message": "No longer supported: the next firmware removes it, together with RATE."
     },
     "modeHelp THRUST VECTOR": {
         "message": "Enables the independent thrust-vector PID loop. Its output reaches the aircraft only when a Stabilized TV Roll/Pitch/Yaw mixer rule drives an output; when off, the loop resets and the TV inputs stay at zero."
@@ -8551,7 +8518,7 @@
         "message": "TRAINER"
     },
     "modeHelp TRAINER": {
-        "message": "Rate control with pitch and bank limits. Centering the sticks does not command level flight. Opposite stick rolls out of a turn; outward commands are limited near the configured angle limit."
+        "message": "DAMPED with pitch and bank limits. Centering the sticks does not command level flight. Opposite stick rolls out of a turn; outward commands are limited near the configured angle limit."
     },
     "mode MSP OVERRIDE": {
         "message": "MSP OVERRIDE"
@@ -9493,7 +9460,7 @@
         "message": "DAMPED lock"
     },
     "setupWizardLockText": {
-        "message": "Optional. A knob or slider for how firmly DAMPED holds the model's attitude against gusts: up for more hold, down if the model feels stiff or wobbles. It does nothing in RATE."
+        "message": "Optional. A knob or slider for how firmly DAMPED holds the model's attitude against gusts: up for more hold, down if the model feels stiff or wobbles."
     },
     "setupWizardLockMode_knob": {
         "message": "Lock knob"
@@ -10137,9 +10104,6 @@
     "setupWizardModesArmBidirectional": {
         "message": "With bidirectional (4D) throttle the sticks can't arm or disarm: the ARM switch is the only way. Arm with the throttle stick at mid stick, in the deadband."
     },
-    "setupWizardModesRateBidirectional": {
-        "message": "RATE is not assigned. Without it a 4D model flies DAMPED: the gyro only damps, and nothing holds the attitude while the model flies backwards. Press Always on, or put RATE on a switch. MANUAL still takes over while its switch is on."
-    },
     "setupWizardGyroGimbal": {
         "message": "The gimbal corrects too, while the THRUST VECTOR mode is on: lift the nose and the thrust should tilt down; yaw the nose right and it should tilt left."
     },
@@ -10593,15 +10557,6 @@
     "setupWizardModesGroupOptional": {
         "message": "Optional"
     },
-    "setupWizardModesGroupRate": {
-        "message": "RATE + TRIM CAPTURE"
-    },
-    "setupWizardModesRateHint": {
-        "message": "Flying RATE? Assign both switches. Capture the radio trim in MANUAL or DAMPED first; RATE then applies the captured trim as a surface offset instead of reading it as a rotation command."
-    },
-    "setupWizardModesRateNoTrim": {
-        "message": "RATE is assigned but TRIM CAPTURE is not. Without TRIM CAPTURE, RATE reads the radio trim as a command to keep rotating."
-    },
     "setupWizardModesRequired": {
         "message": "Required"
     },
@@ -10624,19 +10579,13 @@
         "message": "PASSTHROUGH"
     },
     "setupWizardModesHelp_passthrough": {
-        "message": "A bench tool, not a flight mode: sticks straight to the surfaces at full travel, with no gyro, rates or expo. Use it to check throws without a laptop. Put it on a switch you won't hit in flight."
+        "message": "A bench tool, not a flight mode: sticks straight to the surfaces at full travel, with no gyro, throws or expo. Use it to check throws without a laptop. Put it on a switch you won't hit in flight."
     },
     "setupWizardModes_manual": {
         "message": "MANUAL"
     },
     "setupWizardModesHelp_manual": {
-        "message": "Stabilization off, with your rates kept. A good bail-out if the stabilizer misbehaves."
-    },
-    "setupWizardModes_rate": {
-        "message": "RATE"
-    },
-    "setupWizardModesHelp_rate": {
-        "message": "Rate command base mode. When RATE is off the aircraft flies DAMPED, where the stick moves the surface through the throws and the gyro only damps. If you fly RATE, also set up TRIM CAPTURE so the radio trim is applied as a surface offset instead of a rotation command."
+        "message": "Stabilization off, with your throws and expo kept. A good bail-out if the stabilizer misbehaves."
     },
     "setupWizardModes_attHold": {
         "message": "ATT HOLD"
@@ -10648,13 +10597,7 @@
         "message": "TRAINER"
     },
     "setupWizardModesHelp_trainer": {
-        "message": "Normal rate flying inside bank and pitch limits: the stabilizer stops the model rolling or pitching past them. It doesn't level the wings for you."
-    },
-    "setupWizardModes_trimCapture": {
-        "message": "TRIM CAPTURE"
-    },
-    "setupWizardModesHelp_trimCapture": {
-        "message": "Captures the radio trim in flight. In MANUAL or DAMPED, trim with the radio until the model flies straight, keep the sticks still, and hold TRIM CAPTURE on for about 2 seconds while armed and airborne. The capture is kept in RAM until restart and applied in RATE as a surface offset, so the radio trim is not read as a rotation command."
+        "message": "Flies as usual inside bank and pitch limits: the stabilizer stops the model rolling or pitching past them. It doesn't level the wings for you."
     },
     "setupWizardModesAssigned": {
         "message": "On a switch"
@@ -10693,7 +10636,7 @@
         "message": "Open the Modes tab"
     },
     "setupWizardStyleIntro": {
-        "message": "Choose the style closest to how you fly. It sets how fast the model rotates at full stick, and how the stabilizer's I-term behaves while you move the sticks. These are starting points to tune from."
+        "message": "Choose the style closest to how you fly. It sets how soft the sticks are around centre, and how the stabilizer's I-term behaves while you move the sticks. These are starting points to tune from."
     },
     "setupWizardStyle_trainer": {
         "message": "Trainer"
@@ -10713,23 +10656,17 @@
     "setupWizardStyleHelp_3d": {
         "message": "Hovering, harriers, snaps and tumbles."
     },
-    "setupWizardStyle_xa": {
-        "message": "XA"
-    },
-    "setupWizardStyleHelp_xa": {
-        "message": "Extreme aerobatics: tumbles, pop tops and full-throw snaps."
-    },
     "setupWizardStyle_4d": {
         "message": "4D"
     },
     "setupWizardStyleHelp_4d": {
         "message": "Light indoor models with a reversible motor: hovering and flying backwards."
     },
-    "setupWizardStyleRates": {
-        "message": "$1 °/s, $2% expo"
+    "setupWizardStyleThrow": {
+        "message": "$1% throw, $2% expo"
     },
-    "setupWizardStyleAxisRates": {
-        "message": "Roll $1, pitch $2, yaw $3 °/s, $4% expo"
+    "setupWizardStyleAxisThrows": {
+        "message": "Throw: roll $1%, pitch $2%, yaw $3%. Expo $4%"
     },
     "setupWizardStyleRelax_trainer": {
         "message": "I-term holds trim soon after each input"
@@ -10739,9 +10676,6 @@
     },
     "setupWizardStyleRelax_3d": {
         "message": "I-term held back through big inputs, less bounce-back"
-    },
-    "setupWizardStyleRelax_xa": {
-        "message": "As 3D; full stick gives full surface throw"
     },
     "setupWizardStyleRelax_4d": {
         "message": "As 3D; also sets the throws to 80%, 65% and 50%"
@@ -10786,7 +10720,7 @@
         "message": "Fit the propeller and check it is the right way round and tight."
     },
     "setupWizardFinishBefore_2": {
-        "message": "With PASSTHROUGH mode off, move the sticks and move the model by hand once more: the surfaces follow the sticks and push against the movement. With the gyro on, a stick held off centre makes the surfaces creep to full throw, because the model cannot turn at the rate the stick asks for. This is normal on the bench: let go and they drift back to centre. Check throws in PASSTHROUGH or MANUAL, not here."
+        "message": "With PASSTHROUGH mode off, move the sticks and move the model by hand once more: the surfaces follow the sticks and push against the movement. Check throws in PASSTHROUGH or MANUAL."
     },
     "setupWizardFinishBefore_3": {
         "message": "Do a range check with your radio."
