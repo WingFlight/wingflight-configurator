@@ -10656,12 +10656,6 @@
     "setupWizardStyleHelp_3d": {
         "message": "Hovering, harriers, snaps and tumbles."
     },
-    "setupWizardStyle_xa": {
-        "message": "XA"
-    },
-    "setupWizardStyleHelp_xa": {
-        "message": "Extreme aerobatics: tumbles, pop tops and full-throw snaps."
-    },
     "setupWizardStyle_4d": {
         "message": "4D"
     },
@@ -10682,9 +10676,6 @@
     },
     "setupWizardStyleRelax_3d": {
         "message": "I-term held back through big inputs, less bounce-back"
-    },
-    "setupWizardStyleRelax_xa": {
-        "message": "As 3D"
     },
     "setupWizardStyleRelax_4d": {
         "message": "As 3D; also sets the throws to 80%, 65% and 50%"

@@ -52,8 +52,8 @@ temporary full-range mode slot that is never written to EEPROM.
 - **Throws and tune are coupled**: the PID output is a share of the throw.
   Warn on the Mixer and Servos tabs when Axis Gain or Scale changes on a
   model that already has a non-default tune.
-- **Flying style values** (Trainer 150°/s 20% relax 3/30, Sport 250°/s 30%
-  5/22, 3D 500°/s 60% 7/15, XA 800/650/625°/s 60% 7/15) are starting
+- **Flying style values** (Trainer expo 20% relax 3/30, Sport 30%
+  5/22, 3D 60% 7/15) are starting
   points, not flight-proven. Other
   settings could follow the style too: ANGLE level strength and limit,
   trainer limits, Attitude Hold gain.

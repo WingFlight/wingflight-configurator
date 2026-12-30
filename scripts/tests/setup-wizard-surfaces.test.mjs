@@ -76,7 +76,7 @@ test('largest scale that keeps full stick inside the binding limit', () => {
     assert.equal(maxScale(0, 700), 1000);    // axis gain 0: nothing to limit
 });
 
-test('flying styles set rates and I-term relax, and are recognised afterwards', () => {
+test('flying styles set expo and I-term relax, and are recognised afterwards', () => {
     const rcTuning = {};
     const pidProfile = {};
     for (const axis of ['roll', 'pitch', 'yaw']) {
@@ -87,30 +87,24 @@ test('flying styles set rates and I-term relax, and are recognised afterwards', 
 
     const threeD = STYLES.find((s) => s.key === '3d');
     applyStyle(threeD, rcTuning, pidProfile);
-    assert.equal(rcTuning.roll_rc_rate, 1);    // 500 deg/s, stored as deg/s / 500
+    assert.equal(rcTuning.roll_rc_rate, 0.5); // the full-stick rate is left alone
     assert.equal(rcTuning.yaw_rc_expo, 0.6);
     assert.equal(pidProfile.bouncebackPitch, 7);
     assert.equal(pidProfile.itermRelaxLevelYaw, 15);
     assert.equal(matchingStyle(rcTuning, pidProfile).key, '3d');
 
-    rcTuning.yaw_rc_rate = 0.7; // edited on the Rates tab: no longer a preset
+    rcTuning.yaw_rc_expo = 0.7; // edited on the Rates tab: no longer a preset
     assert.equal(matchingStyle(rcTuning, pidProfile), null);
 });
 
-test('the XA style asks for full surface throw at full stick on every axis', () => {
-    // MANUAL's full-stick throw is F * 0.000025 * max rate; the firmware default F is 65
-    const xa = STYLES.find((s) => s.key === 'xa');
-    for (const axis of ['roll', 'pitch', 'yaw']) {
-        assert.ok(65 * 0.000025 * xa.rate[axis] >= 1, `${axis} ${xa.rate[axis]} deg/s`);
-        assert.ok(xa.rate[axis] <= 1000, `${axis} within rc_rate 200`);
-    }
-
+test('the 4D style also sets the rates that scale the stick for the gimbal', () => {
     const rcTuning = {};
     const pidProfile = {};
-    applyStyle(xa, rcTuning, pidProfile);
-    assert.equal(rcTuning.roll_rc_rate, 1.6);
-    assert.equal(rcTuning.pitch_rc_expo, 0.6);
-    assert.equal(matchingStyle(rcTuning, pidProfile).key, 'xa');
+    applyStyle(STYLES.find((s) => s.key === '4d'), rcTuning, pidProfile);
+    assert.equal(rcTuning.roll_rc_rate, 1); // 500 deg/s, stored as deg/s / 500
+    assert.equal(matchingStyle(rcTuning, pidProfile).key, '4d');
+    rcTuning.roll_rc_rate = 0.5;
+    assert.equal(matchingStyle(rcTuning, pidProfile), null);
 });
 
 test('mode range from a flicked switch', async () => {
