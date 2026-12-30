@@ -7079,12 +7079,6 @@
     "profilesGyroAuthorityHelp": {
         "message": "Cap on the P and D terms in DAMPED, as a percentage of full surface travel. 100 leaves them uncapped; lower values let the aircraft rotate more freely with the gyro only damping."
     },
-    "profilesDampedStickRate": {
-        "message": "DAMPED stick rate [°/s]"
-    },
-    "profilesDampedStickRateHelp": {
-        "message": "How fast this axis turns at full stick in DAMPED. The gyro and the DAMPED lock leave a steady rotation with the stick alone up to this rate, less at part stick, and still damp gusts, faster rotation and rotation against the stick. 0 turns it off, so all rotation is damped. It does not make the model turn at this rate. Read the steady rate at full stick from a log and start at about half of it: too high ignores gusts in the direction of the stick."
-    },
     "profilesItermStickLimit": {
         "message": "I-term stick limit [%]"
     },
