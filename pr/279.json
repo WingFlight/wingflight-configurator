@@ -1,8 +1,8 @@
 {
   "number": 279,
   "branch": "feature/rate-row",
-  "title": "Always show the Rate row and cope without a RATE mode",
+  "title": "Remove RATE mode, Trim Capture and stick rates",
   "url": "https://github.com/WingFlight/wingflight-configurator/pull/279",
   "draft": false,
-  "date": "2026-12-30T13:29:11Z"
+  "date": "2026-12-30T14:49:32Z"
 }
