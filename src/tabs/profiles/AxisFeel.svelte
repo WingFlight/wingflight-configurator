@@ -1,7 +1,7 @@
 <script>
   import { FC } from "@/js/fc.svelte.js";
   import { i18n } from "@/js/i18n.js";
-  import { DAMPED_STICK_RATE_MAX, GYRO_AUTHORITY_MIN } from "@/js/BaseMode.js";
+  import { GYRO_AUTHORITY_MIN } from "@/js/BaseMode.js";
 
   import HelpIcon from "@/components/HelpIcon.svelte";
   import NumberInput from "@/components/NumberInput.svelte";
@@ -25,14 +25,6 @@
             <HelpIcon>{$i18n.t("profilesGyroAuthorityHelp")}</HelpIcon>
           </span>
         </th>
-        {#if FC.BASE_MODE_CONFIG.hasStickRate}
-          <th>
-            <span class="header-label">
-              {$i18n.t("profilesDampedStickRate")}
-              <HelpIcon>{$i18n.t("profilesDampedStickRateHelp")}</HelpIcon>
-            </span>
-          </th>
-        {/if}
         <th>
           <span class="header-label">
             {$i18n.t("profilesItermStickLimit")}
@@ -52,16 +44,6 @@
               bind:value={FC.BASE_MODE_CONFIG.gyro_authority[axis.index]}
             />
           </td>
-          {#if FC.BASE_MODE_CONFIG.hasStickRate}
-            <td>
-              <NumberInput
-                id="damped-stick-rate-{axis.key}"
-                min="0"
-                max={DAMPED_STICK_RATE_MAX}
-                bind:value={FC.BASE_MODE_CONFIG.damped_stick_rate[axis.index]}
-              />
-            </td>
-          {/if}
           <td>
             <NumberInput
               min="0"
