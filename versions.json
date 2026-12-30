@@ -285,17 +285,6 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "280",
-      "path": "./pr/280/",
-      "branch": "feature/hide-stick-rate",
-      "date": "2026-12-30T15:48:00Z",
-      "number": 280,
-      "title": "Hide the DAMPED stick rate",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/280",
-      "draft": true
     }
   ]
 }
