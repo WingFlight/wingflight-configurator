@@ -1,10 +1,12 @@
 <script>
-  // Stick deflection (0 to full, left to right) against rotation rate, as
-  // the firmware works it out (applyWingflightRates() in fc/rc_rates.c):
-  // rate * (x * (1 - expo) + x^3 * expo). Every curve on the page uses
-  // the same `scale` (deg/s at the top) so they can be compared. One series:
-  // the value at full stick is labelled, so there's no legend.
-  let { rate, expo, scale = 500, axisLabel = "" } = $props();
+  // Stick deflection (0 to full, left to right) against surface travel, as the
+  // firmware works it out for DAMPED and MANUAL (flight/setpoint.c):
+  // throw * (x * (1 - expo) + x^3 * expo), in percent of the PASSTHROUGH
+  // travel. One series: the value at full stick is labelled, so there's no
+  // legend.
+  let { fullStick, expo, axisLabel = "" } = $props();
+
+  const SCALE = 100;
 
   const W = 120;
   const H = 56;
@@ -15,8 +17,8 @@
     const list = [];
     for (let i = 0; i <= STEPS; i++) {
       const x = i / STEPS;
-      const y = rate * (x * (1 - e) + x * x * x * e);
-      list.push([x * W, H - (Math.min(y, scale) / scale) * H]);
+      const y = fullStick * (x * (1 - e) + x * x * x * e);
+      list.push([x * W, H - (Math.min(y, SCALE) / SCALE) * H]);
     }
     return list;
   });
@@ -30,9 +32,9 @@
 
 <svg
   viewBox="-2 -12 {W + 4} {H + 26}"
-  class="rate-curve"
+  class="throw-curve"
   role="img"
-  aria-label="{rate} °/s, {expo}% expo"
+  aria-label="{fullStick}%, {expo}% expo"
 >
   <line class="grid" x1="0" y1="0" x2={W} y2="0" />
   <line class="grid" x1="0" y1={H / 2} x2={W} y2={H / 2} />
@@ -40,12 +42,12 @@
   <path class="area" d={area} />
   <path class="line" d={line} />
   <circle class="end" cx={W} cy={endY} r="3" />
-  <text class="value" x={W} y={endY - 6}>{rate}°/s</text>
+  <text class="value" x={W} y={endY - 6}>{fullStick}%</text>
   <text class="tick" x={W / 2} y={H + 11}>{axisLabel}</text>
 </svg>
 
 <style lang="scss">
-  .rate-curve {
+  .throw-curve {
     display: block;
     width: 100%;
     max-width: 180px;

@@ -135,21 +135,21 @@ test('removed adjustments are dropped and F-gain adjustment ranges are converted
 
 test('22.17 and unversioned text without rate_default are left alone', () => {
     const current = oldBackup(['profile 0', 'set roll_expo = 30'], { api: '22.17' });
-    assert.deepEqual(migrateBackupForDampedBaseMode(current), { text: current, migrated: false, notes: [] });
+    assert.deepEqual(migrateBackupForDampedBaseMode(current), { text: current, migrated: false, rateRemoved: false, notes: [] });
 
     const unversioned = '# diff all\nprofile 0\nset roll_expo = 30\n';
-    assert.deepEqual(migrateBackupForDampedBaseMode(unversioned), { text: unversioned, migrated: false, notes: [] });
+    assert.deepEqual(migrateBackupForDampedBaseMode(unversioned), { text: unversioned, migrated: false, rateRemoved: false, notes: [] });
 });
 
 test('a removed rate_default line is stripped from any backup', () => {
     const current = oldBackup(['set rate_default = ON', 'profile 0', 'set roll_expo = 30'], { api: '22.17' });
     const result = migrateBackupForDampedBaseMode(current);
 
-    assert.equal(result.migrated, true);
+    assert.equal(result.rateRemoved, true);
     const lines = outputLines(result);
     assert.ok(!lines.some((line) => line.startsWith('set rate_default')));
     assert.ok(lines.includes('set roll_expo = 30'));
-    assert.ok(result.notes.some((note) => note.includes('rate_default')));
+    assert.ok(result.notes.some((note) => note.includes('RATE')));
 });
 
 // A diff of a 4D model flown in rate mode: F 65 at 500/400/300 deg/s.
@@ -171,17 +171,13 @@ const BODY_4D = [
     'set yaw_rc_rate = 60',
 ];
 
-test('a 4D backup gets an always-on RATE mode and per-axis gyro reversal', () => {
+test('a 4D backup gets per-axis gyro reversal and flies DAMPED', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup(BODY_4D));
     const lines = outputLines(result);
 
     assert.equal(result.bidirectional, true);
-    assert.equal(result.rateAdded, true);
     assert.deepEqual(result.dropped, []);
-    // the first free slot, with the other modes and before the profiles
-    assert.equal(lines.filter((line) => line.startsWith('aux 2 ')).length, 1);
-    assert.ok(lines.includes('aux 2 66 0 875 2125 0 0'));
-    assert.ok(lines.indexOf('aux 2 66 0 875 2125 0 0') < lines.indexOf('profile 0'));
+    assert.ok(!lines.some((line) => /^aux \d+ 66 /.test(line)));
     assert.ok(lines.includes('aux 4 63 0 875 2125 0 0'));
     assert.ok(lines.includes('aux 1 59 1 900 1250 0 0'));
     assert.ok(lines.includes('set reverse_yaw_gyro = THRUST'));
@@ -210,31 +206,38 @@ test('4D throws follow the F gain of the active profile, 30% at least', () => {
     assert.ok(lines.includes('set throw = 32,63,30') || lines.includes('set throw = 32,62,30'));
     assert.ok(lines.includes('set roll_f_gain = 101'));
     assert.ok(lines.includes('set yaw_f_gain = 0'));
-    // no mode lines at all: RATE still comes before the profiles
-    assert.ok(lines.indexOf('aux 0 66 0 875 2125 0 0') >= 0);
-    assert.ok(lines.indexOf('aux 0 66 0 875 2125 0 0') < lines.indexOf('profile 0'));
+    assert.ok(!lines.some((line) => line.startsWith('aux ')));
 });
 
-test('a 4D dump reuses an empty mode slot, and an assigned RATE is kept', () => {
-    const dump = migrateBackupForDampedBaseMode(oldBackup([
-        'aux 0 0 0 1700 2100 0 0',
-        'aux 1 0 0 900 900 0 0',
-        'aux 2 0 0 900 900 0 0',
-        'set throttle_mode = BIDIRECTIONAL',
-    ], { title: '# dump all' }));
-    const aux = outputLines(dump).filter((line) => line.startsWith('aux '));
-    assert.deepEqual(aux, [
-        'aux 0 0 0 1700 2100 0 0',
-        'aux 1 66 0 875 2125 0 0',
-        'aux 2 0 0 900 900 0 0',
-    ]);
-
-    const assigned = migrateBackupForDampedBaseMode(oldBackup([
-        'aux 0 66 3 1700 2100 0 0',
-        'set throttle_mode = BIDIRECTIONAL',
-    ]));
-    assert.equal(assigned.rateAdded, false);
-    assert.equal(outputLines(assigned).filter((line) => line.startsWith('aux ')).length, 1);
+test('the removed RATE mode and Trim Capture are left out of any backup', () => {
+    for (const version of ['22.17', '22.14']) {
+        const text = [
+            `# Wingflight / STM32F7X2 0.0.47 MSP API: ${version}`,
+            'aux 0 0 0 1700 2100 0 0',
+            'aux 1 66 1 1700 2100 0 0',
+            'aux 2 60 2 1700 2100 0 0',
+            'aux 3 6 0 900 900 0 66', // ATT HOLD linked to RATE
+            'aux 4 6 3 1660 2100 0 0', // values that only look like the box IDs
+            'profile 0',
+            'set roll_rate_mode = OFF',
+            'set trim_capture_yaw = 12',
+            'set rate_default = ON',
+            'set yaw_p_gain = 66',
+            'save',
+        ].join('\r\n');
+        const result = migrateBackupForDampedBaseMode(text);
+        const lines = outputLines(result);
+        assert.equal(result.rateRemoved, true);
+        assert.equal(result.migrated, version === '22.14');
+        assert.deepEqual(lines.filter((line) => line.startsWith('aux ')),
+            ['aux 0 0 0 1700 2100 0 0', 'aux 4 6 3 1660 2100 0 0']);
+        assert.ok(!lines.some((line) => /rate_mode|trim_capture|rate_default/.test(line)));
+        assert.ok(lines.includes('set yaw_p_gain = 66'));
+        assert.equal(lines.at(-1), 'save');
+    }
+    const current = '# Wingflight MSP API: 22.17\naux 0 0 0 1700 2100 0 0\nset roll_rc_rate = 50\nsave';
+    assert.equal(migrateBackupForDampedBaseMode(current).text, current);
+    assert.equal(migrateBackupForDampedBaseMode(current).rateRemoved, false);
 });
 
 test('a 4D setup keeps the update rate all its servos had', () => {
@@ -274,7 +277,7 @@ test('removed 4D settings that had an effect are reported', () => {
     assert.ok(lines.includes('set reverse_pitch_gyro = THRUST'));
 });
 
-test('an axis flown damped in a 4D setup stays DAMPED in RATE, per profile', () => {
+test('an axis flown damped in a 4D setup keeps its uncapped damper, per profile', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         'set throttle_mode = BIDIRECTIONAL',
         'profile 0',
@@ -286,17 +289,13 @@ test('an axis flown damped in a 4D setup stays DAMPED in RATE, per profile', () 
         'set p_setpoint_weight = 100,100,100',
     ]));
     assert.deepEqual(result.dropped, []);
-    assert.equal(result.rateAdded, true);
     const lines = outputLines(result);
     const profile = (n) => {
         const from = lines.indexOf(`profile ${n}`);
         const to = lines.findIndex((line, i) => i > from && /^(profile|rateprofile|save)/.test(line));
         return lines.slice(from, to < 0 ? undefined : to);
     };
-    const modes = (n) => profile(n).filter((line) => line.includes('_rate_mode'));
-    assert.deepEqual(modes(0), ['set roll_rate_mode = OFF']);
-    assert.deepEqual(modes(1), ['set pitch_rate_mode = OFF', 'set yaw_rate_mode = OFF']);
-    assert.deepEqual(modes(2), []);
+    assert.ok(!lines.some((line) => line.includes('_rate_mode')));
     // no cap by default for the damper, the backup's own caps last
     const caps = (n) => profile(n).filter((line) => line.startsWith('set gyro_authority'));
     assert.deepEqual(caps(0), ['set gyro_authority = 100,40,40']);
@@ -304,18 +303,16 @@ test('an axis flown damped in a 4D setup stays DAMPED in RATE, per profile', () 
     assert.ok(!lines.some((line) => line.includes('p_setpoint_weight')));
 });
 
-test('a damper weight between 0 and 100 is reported, the axis flies RATE', () => {
+test('a damper weight between 0 and 100 is reported', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         'set throttle_mode = BIDIRECTIONAL',
         'profile 0',
         'set p_setpoint_weight = 0,50,100',
     ]));
     assert.deepEqual(result.dropped, ['p_setpoint_weight = 0,50,100']);
-    assert.deepEqual(outputLines(result).filter((line) => line.includes('_rate_mode')),
-        ['set roll_rate_mode = OFF']);
 });
 
-test('normal throttle gets no RATE mode and the default throws', () => {
+test('normal throttle gets the default throws', () => {
     const result = migrateBackupForDampedBaseMode(oldBackup([
         ...BODY_4D.filter((line) => !line.includes('throttle_mode')),
         'set throttle_mode = NORMAL',

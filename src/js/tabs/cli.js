@@ -6,9 +6,10 @@ import {
     runBackupCommand,
     saveBackupToFile,
     replayBackup,
-    backupNeedsDampedBaseModeWarning,
+    backupPredatesDampedBaseMode,
     backupPredatesFirmware,
 } from '@/js/cli_backup.js';
+import { backupUsesRateMode } from '@/js/cli_backup_migrate.js';
 import { radioTrimChecklistHtml } from '@/js/radio_trim_upgrade.js';
 
 const tab = {
@@ -162,13 +163,15 @@ tab.initialize = function (callback) {
                 }).join('\n');
                 previewArea.val(parsedLines);
                 const reSetupWarning = $('#cliBackupReSetupWarning');
-                const needsDampedWarning = backupNeedsDampedBaseModeWarning(result);
+                const needsDampedWarning = backupPredatesDampedBaseMode(result);
                 reSetupWarning.toggleClass('upgrade-warning', needsDampedWarning);
                 if (needsDampedWarning) {
                     reSetupWarning.html(
                         i18n.getMessage('backupPreDampedBaseModeWarning') +
                         radioTrimChecklistHtml((key) => i18n.getMessage(key)),
                     ).show();
+                } else if (backupUsesRateMode(result)) {
+                    reSetupWarning.html(i18n.getMessage('backupRateModeRemoved')).show();
                 } else if (backupPredatesFirmware(result, FC.CONFIG.apiVersion)) {
                     reSetupWarning.html(i18n.getMessage('backupOldFirmwareWarning')).show();
                 } else {

@@ -5,11 +5,9 @@
   import { CONFIGURATOR } from "@/js/configurator.svelte.js";
   import { BASE_MODE_DEFAULTS, baseModeWriteRefused } from "@/js/BaseMode.js";
   import { FC } from "@/js/fc.svelte.js";
-  import { bit_check } from "@/js/serial_backend.js";
   import { i18n } from "@/js/i18n.js";
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { getTabHelpURL } from "@/js/help";
-  import { RateCurve } from "@/js/RateCurve.js";
 
   import Page from "@/components/Page.svelte";
   import Select from "@/components/Select.svelte";
@@ -17,16 +15,11 @@
   import RatesTable from "./RatesTable.svelte";
   import RateCurveChart from "./RateCurveChart.svelte";
   import Dynamics from "./Dynamics.svelte";
-  import RatePreview from "./RatePreview.svelte";
 
   // Firmware disambiguates "select PID profile N" vs "select rate profile N"
   // via this offset added to the profile index on MSP_SELECT_SETTING.
   const RATE_PROFILE_MASK = 128;
   const RATE_PROFILE_COUNT = 6;
-
-  const RATES_TYPE_WINGFLIGHT = 0;
-  const SUPER_EXPO = true;
-  const DEADBAND = 0;
 
   // Wingflight is the only supported rates system. Defaults match
   // pg/rates.c: Rate % (100 % = 500 deg/s) and the shared expo.
@@ -69,9 +62,6 @@
   let profileChangeDialogOpen = $state(false);
   let copyDestination = $state(0);
 
-  const rateCurve = new RateCurve();
-  let liveSetpoints = $state({ roll: 0, pitch: 0, yaw: 0 });
-
   function snapshotState() {
     return $state.snapshot({
       RC_TUNING: FC.RC_TUNING,
@@ -105,55 +95,6 @@
       .map((i) => ({ value: i, label: $i18n.t(`rateSetupSubTab${i + 1}`) })),
   );
 
-  // Display-unit mirror of FC.RC_TUNING: full-stick deg/s (Rate % x 5) and
-  // expo percent. Shared by the Rate input, the curve chart and the live
-  // setpoint preview; editing converts back to FC.RC_TUNING's stored fraction.
-  let currentRates = $derived({
-    roll_rc_rate: FC.RC_TUNING.roll_rc_rate * 500,
-    roll_rc_expo: FC.RC_TUNING.roll_rc_expo * 100,
-    pitch_rc_rate: FC.RC_TUNING.pitch_rc_rate * 500,
-    pitch_rc_expo: FC.RC_TUNING.pitch_rc_expo * 100,
-    yaw_rc_rate: FC.RC_TUNING.yaw_rc_rate * 500,
-    yaw_rc_expo: FC.RC_TUNING.yaw_rc_expo * 100,
-  });
-
-  // Live RATE_MODE from MSP_STATUS (refreshed by the status poll below).
-  // Only the RATE row is highlighted while RATE is actually selected;
-  // DAMPED's Throw row is implicit, so it gets no highlight.
-  let rateActive = $derived.by(() => {
-    const rateIndex = FC.AUX_CONFIG?.indexOf("RATE") ?? -1;
-    return rateIndex >= 0 && bit_check(FC.CONFIG.mode, rateIndex);
-  });
-
-  function updateLiveSetpoints() {
-    liveSetpoints = {
-      roll: rateCurve.rcCommandRawToDegreesPerSecond(
-        1500 + FC.RC_COMMAND[0],
-        RATES_TYPE_WINGFLIGHT,
-        currentRates.roll_rc_rate,
-        currentRates.roll_rc_expo,
-        SUPER_EXPO,
-        DEADBAND,
-      ),
-      pitch: rateCurve.rcCommandRawToDegreesPerSecond(
-        1500 + FC.RC_COMMAND[1],
-        RATES_TYPE_WINGFLIGHT,
-        currentRates.pitch_rc_rate,
-        currentRates.pitch_rc_expo,
-        SUPER_EXPO,
-        DEADBAND,
-      ),
-      yaw: rateCurve.rcCommandRawToDegreesPerSecond(
-        1500 + FC.RC_COMMAND[2],
-        RATES_TYPE_WINGFLIGHT,
-        currentRates.yaw_rc_rate,
-        currentRates.yaw_rc_expo,
-        SUPER_EXPO,
-        DEADBAND,
-      ),
-    };
-  }
-
   onMount(async () => {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_RC_TUNING);
@@ -164,8 +105,6 @@
     mountedRateProfile = FC.CONFIG.rateProfile;
     initialState = snapshotState();
     loading = false;
-
-    updateLiveSetpoints();
 
     statusPollerInterval = setInterval(async () => {
       await MSP.promise(MSPCodes.MSP_STATUS);
@@ -186,7 +125,6 @@
 
     rcCommandPollerInterval = setInterval(async () => {
       await MSP.promise(MSPCodes.MSP_RC_COMMAND);
-      updateLiveSetpoints();
     }, 100);
   });
 
@@ -336,15 +274,14 @@
 
   <div class="content">
     <div>
-      <RatesTable {rateActive} />
-      <RateCurveChart {currentRates} />
+      <RatesTable />
+      <RateCurveChart />
     </div>
-    <div>
-      {#if CONFIGURATOR.expertMode}
+    {#if CONFIGURATOR.expertMode}
+      <div>
         <Dynamics />
-      {/if}
-      <RatePreview {liveSetpoints} />
-    </div>
+      </div>
+    {/if}
   </div>
 </Page>
 

@@ -97,7 +97,7 @@ export function backupPredatesServoList(text) {
 }
 
 // MSP API 22.17 replaced the always-on RATE loop with DAMPED as the base
-// mode, made RATE a switch, retired TRADITIONAL, read the F gain as a 0-200
+// mode, retired TRADITIONAL, read the F gain as a 0-200
 // percent match instead of a gain and added throws and per-axis damping.
 // Settings in an older backup don't mean the same thing once replayed into
 // 22.17 firmware, so the UI warns before replaying it and tells the user to
@@ -105,17 +105,6 @@ export function backupPredatesServoList(text) {
 // open with; text without one is not flagged here.
 export function backupPredatesDampedBaseMode(text) {
   return backupApiPredates(text, DAMPED_BASE_MODE_API);
-}
-
-// Backups from early 22.17 builds can also carry the now-removed
-// `rate_default` setting. Replaying it would be a CLI error (which blocks
-// save), and the restore removes the line and forces DAMPED, so warn for
-// those too.
-export function backupNeedsDampedBaseModeWarning(text) {
-  return (
-    backupPredatesDampedBaseMode(text) ||
-    (Boolean(text) && /^\s*set\s+rate_default\s*=/im.test(text))
-  );
 }
 
 // True when the backup's MSP API is older than the firmware it is being
@@ -303,18 +292,17 @@ export async function replayBackup(cliEngine, backupText) {
     text: commandsText,
     migrated,
     bidirectional,
-    rateAdded,
+    rateRemoved,
     dropped = [],
   } = migrateBackupForDampedBaseMode(servoText);
   if (migrated) {
     GUI.log(i18n.getMessage("backupMigratedDampedBaseMode"));
   }
+  if (rateRemoved) {
+    GUI.log(i18n.getMessage("backupRateModeRemoved"));
+  }
   if (bidirectional) {
-    GUI.log(
-      i18n.getMessage(
-        rateAdded ? "backupMigrated4dRate" : "backupMigrated4d",
-      ),
-    );
+    GUI.log(i18n.getMessage("backupMigrated4d"));
   }
   if (dropped.length > 0) {
     GUI.log(i18n.getMessage("backupMigratedDropped", [dropped.join(", ")]));

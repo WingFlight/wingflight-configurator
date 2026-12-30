@@ -10,7 +10,6 @@
     REVERSE_AXES,
     REVERSE_GYRO_MODES,
     REVERSE_GYRO_NONE,
-    isRateMissing,
     motorMaskForThrottleMode,
   } from "@/js/ReverseFlight.js";
 
@@ -21,7 +20,6 @@
   import Switch from "@/components/Switch.svelte";
   import Tooltip from "@/components/Tooltip.svelte";
   import InfoNote from "@/components/notes/InfoNote.svelte";
-  import WarningNote from "@/components/notes/WarningNote.svelte";
 
   let config = $derived(FC.REVERSE_FLIGHT_CONFIG);
   let status = $derived(FC.REVERSE_FLIGHT_STATUS);
@@ -64,16 +62,6 @@
       config.motor_count,
     );
   }
-
-  // Read by the tab when it opens; the Modes tab is where it is set.
-  let rateMissing = $derived(
-    isRateMissing(
-      config,
-      FC.AUX_CONFIG_IDS,
-      FC.MODE_RANGES,
-      FC.MODE_RANGES_EXTRA,
-    ),
-  );
 
   function setGyro(axis, mode) {
     const gyro = [...config.reverse_gyro];
@@ -123,9 +111,6 @@
               1: throttleRange.neutral,
             })}
           </InfoNote>
-          {#if rateMissing}
-            <WarningNote message="receiverThrottleModeRateMissing" />
-          {/if}
 
           <div class="stick" aria-label={$i18n.t("receiverThrottleStick")}>
             <div

@@ -20,10 +20,11 @@
     restoreOverSerial,
     saveBackupToFile,
     isWingflightBackup,
-    backupNeedsDampedBaseModeWarning,
+    backupPredatesDampedBaseMode,
     readHardwareConfigOverSerial,
     BACKUP_TYPES,
   } from "@/js/cli_backup.js";
+  import { backupUsesRateMode } from "@/js/cli_backup_migrate.js";
   import { ReleaseChecker } from "@/js/release_checker.js";
   import { STM32 } from "@/js/protocols/stm32.js";
   import { STM32DFU } from "@/js/protocols/stm32usbdfu.js";
@@ -1407,7 +1408,8 @@
     restoreText = text;
     restorePort = port;
     restoreBaud = baud;
-    restoreRun.predatesDampedBaseMode = backupNeedsDampedBaseModeWarning(text);
+    restoreRun.predatesDampedBaseMode = backupPredatesDampedBaseMode(text);
+    restoreRun.usesRateMode = backupUsesRateMode(text);
     radioTrimAck = false;
     restoreRun.status = "prompt";
     wizardStep = 6;
@@ -2782,6 +2784,12 @@
               />
             {:else}
               <p>{$i18n.t("firmwareFlasherWizardRestorePrompt")}</p>
+              {#if restoreRun.usesRateMode}
+                <p class="upgrade-warning" role="alert">
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html $i18n.t("backupRateModeRemoved")}
+                </p>
+              {/if}
             {/if}
             <p class="detect-fallback-notice" role="alert">
               {$i18n.t("firmwareFlasherWizardRestoreCheckAll")}

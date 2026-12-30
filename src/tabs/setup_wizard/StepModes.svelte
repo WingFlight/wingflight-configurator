@@ -6,11 +6,7 @@
   import { MSPCodes } from "@/js/msp/MSPCodes.js";
   import { bit_check } from "@/js/serial_backend";
 
-  import {
-    RATE_MODE_ID,
-    THROTTLE_MODE_BIDIRECTIONAL,
-    isRateMissing,
-  } from "@/js/ReverseFlight.js";
+  import { THROTTLE_MODE_BIDIRECTIONAL } from "@/js/ReverseFlight.js";
 
   import { rangeForSwitch } from "./modeRanges.js";
   import ModeRangeBar from "./ModeRangeBar.svelte";
@@ -34,23 +30,6 @@
       key: "manual",
       names: ["MANUAL", "GYRO OFF"],
       icon: "fa-hand-paper",
-    },
-    // RATE and Trim Capture are paired: the radio trim is captured in
-    // MANUAL or DAMPED and applied as a surface offset in RATE.
-    {
-      id: RATE_MODE_ID,
-      key: "rate",
-      names: ["RATE"],
-      icon: "fa-tachometer-alt",
-      group: "rate",
-    },
-    // In-flight trim capture (flight/trim_capture.c).
-    {
-      id: 60,
-      key: "trimCapture",
-      names: ["TRIM CAPTURE", "AUTO TRIM"],
-      icon: "fa-crosshairs",
-      group: "rate",
     },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
@@ -86,34 +65,16 @@
     ),
   );
   let requiredModes = $derived(offered.filter((m) => isRequired(m)));
-  // With bidirectional throttle RATE is one of the required modes, and TRIM
-  // CAPTURE an optional one: a 4D model is often flown without any trim.
-  let rateModes = $derived(
-    bidirectional ? [] : offered.filter((m) => m.group === "rate"),
-  );
-  let optionalModes = $derived(
-    offered.filter((m) => !isRequired(m) && !rateModes.includes(m)),
-  );
-  let rateMissing = $derived(
-    isRateMissing(
-      FC.REVERSE_FLIGHT_CONFIG,
-      FC.AUX_CONFIG_IDS,
-      FC.MODE_RANGES,
-      FC.MODE_RANGES_EXTRA,
-    ),
-  );
+  let optionalModes = $derived(offered.filter((m) => !isRequired(m)));
 
   function isRequired(mode) {
     return mode.required || offersAlwaysOn(mode);
   }
 
-  // Modes the whole flight depends on, so they can go without a switch: the
-  // gimbal's, and RATE for a 4D model. With the thrust reversed only RATE
-  // holds the attitude; the DAMPED base mode just damps.
+  // A mode the whole flight depends on, so it can go without a switch: the
+  // gimbal's.
   function offersAlwaysOn(mode) {
-    return (
-      (mode.gimbal && hasGimbal) || (mode.id === RATE_MODE_ID && bidirectional)
-    );
+    return mode.gimbal && hasGimbal;
   }
 
   // The widest range the firmware stores (steps -125..125). Its end is
@@ -408,31 +369,11 @@
 {#if bidirectional}
   <div class="note">{$i18n.t("setupWizardModesArmBidirectional")}</div>
 {/if}
-{#if rateMissing}
-  <div class="note warn">
-    {$i18n.t("setupWizardModesRateBidirectional")}
-  </div>
-{/if}
 
 {#if !assignment(MODES[0])}
   <div class="note warn">{$i18n.t("setupWizardModesArmMissing")}</div>
 {:else if displayActive(MODES[0], assignment(MODES[0]))}
   <div class="note warn">{$i18n.t("setupWizardModesArmOn")}</div>
-{/if}
-
-{#if rateModes.length > 0}
-  {@const rate = rateModes.find((m) => m.id === RATE_MODE_ID)}
-  {@const trimCapture = rateModes.find((m) => m.id === 60)}
-  <h3 class="group">{$i18n.t("setupWizardModesGroupRate")}</h3>
-  <p class="hint">{$i18n.t("setupWizardModesRateHint")}</p>
-  <ul class="modes">
-    {#each rateModes as mode (mode.id)}
-      {@render modeRow(mode)}
-    {/each}
-  </ul>
-  {#if rate && assignment(rate) && trimCapture && !assignment(trimCapture)}
-    <div class="note warn">{$i18n.t("setupWizardModesRateNoTrim")}</div>
-  {/if}
 {/if}
 
 <h3 class="group">{$i18n.t("setupWizardModesGroupOptional")}</h3>

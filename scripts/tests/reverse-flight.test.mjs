@@ -7,7 +7,6 @@ import {
     motorMaskForThrottleMode,
     escNeutralPulse,
     escNeutralAuto,
-    isRateMissing,
     isThrustAxis,
     setThrustAxis,
     THROTTLE_MODE_BIDIRECTIONAL,
@@ -85,22 +84,6 @@ test('config reply decodes in firmware order', () => {
 
 test('set payload is the 21 bytes msp.c expects, version included', () => {
     assert.deepEqual(encode(readReverseFlightConfig(reader(CONFIG_REPLY))), SETTINGS);
-});
-
-test('a 4D model without a RATE mode is reported', () => {
-    const config = { throttle_mode: THROTTLE_MODE_BIDIRECTIONAL };
-    const boxes = [0, 59, 66];
-    const mode = (id, start, end) => ({ id, auxChannelIndex: 0, range: { start, end } });
-    const arm = mode(0, 1700, 2100);
-    assert.equal(isRateMissing(config, boxes, [arm], []), true);
-    assert.equal(isRateMissing(config, boxes, [arm, mode(66, 875, 2125)], []), false);
-    // an empty range, unless the mode is linked to another one
-    assert.equal(isRateMissing(config, boxes, [mode(66, 900, 900)], [{ linkedTo: 0 }]), true);
-    assert.equal(isRateMissing(config, boxes, [mode(66, 900, 900)], [{ linkedTo: 6 }]), false);
-    // not with normal throttle, without the config, or on firmware without the mode
-    assert.equal(isRateMissing({ throttle_mode: THROTTLE_MODE_NORMAL }, boxes, [arm], []), false);
-    assert.equal(isRateMissing(null, boxes, [arm], []), false);
-    assert.equal(isRateMissing(config, [0, 59], [arm], []), false);
 });
 
 test('linking an axis to the thrust leaves NONE alone when unlinked', () => {

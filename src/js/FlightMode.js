@@ -28,9 +28,6 @@ export function getModeDescription(modeName) {
 export const MODE_GROUPS = [
     { key: 'Arming', modes: ['ARM', 'PREARM', 'FAILSAFE'] },
     { key: 'Flight', modes: ['ANGLE', 'ATT HOLD', 'GYRO OFF', 'MANUAL', 'SETUP', 'PASSTHROUGH', 'TRAINER'] },
-    // RATE and Trim Capture are paired: RATE uses the captured radio trim as
-    // a surface offset instead of reading it as a rotation command.
-    { key: 'Rate', modes: ['RATE', 'TRIM CAPTURE', 'AUTO TRIM'] },
     { key: 'ThrustVector', modes: ['THRUST VECTOR', 'THRUST VECTOR ATTITUDE HOLD'] },
     { key: 'Gps', modes: ['GPS LOITER', 'GPS RTH', 'GPS BEEP SATELLITE COUNT'] },
     { key: 'Power', modes: ['GOVERNOR'] },
