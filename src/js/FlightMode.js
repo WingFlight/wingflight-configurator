@@ -8,6 +8,11 @@ import { i18n } from '@/js/localization.js';
 // used on this platform, or intentionally hidden from users.
 export const UNUSED_MODES = ['RESCUE', 'GOVERNOR SUSPEND', 'GOVERNOR FALLBACK', 'GOVERNOR BYPASS', 'OSD DISABLE', 'PARALYZE', 'STICK COMMANDS DISABLE'];
 
+// Flight modes that firmware up to 0.0.47 still reports but that are no longer
+// offered: every model flies DAMPED. One that is already on a switch stays
+// listed on the Modes tab, so it can be seen and removed.
+export const REMOVED_MODES = ['RATE', 'TRIM CAPTURE', 'AUTO TRIM'];
+
 // Lower-level/diagnostic boxes that are only worth showing to users who've
 // opted into Expert Mode - kept out of the way of a normal setup.
 export const EXPERT_MODES = ['BLACKBOX', 'BLACKBOX ERASE', 'BEEPER', 'BEEPER MUTE', 'FAILSAFE', 'GPS BEEP SATELLITE COUNT', 'PREARM'];
