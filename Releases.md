@@ -1,3 +1,14 @@
+# 0.0.48
+
+Use with the 0.0.48 firmware (MSP API 22.17, unchanged).
+Remove RATE mode and the stick rates in deg/s from the Modes, Profiles, Rates and Receiver tabs and the Setup Wizard: every model flies DAMPED, and Rates shows Throw and Expo. The stored rates are kept and can be set in the CLI (roll_rc_rate, pitch_rc_rate, yaw_rc_rate).
+Remove the XA flying style from the Setup Wizard; it differed from 3D only in its rates.
+Leave RATE lines out when restoring an older backup, with a warning first. Trim Capture lines are kept.
+Add a DAMPED lock knob to the Setup Wizard's Gain step: off fully down, 50% centered, 100% fully up. The strength saved in the PID profile is left alone.
+Show the DAMPED lock knob as a direct 0 to 100%, as in the 0.0.48 firmware.
+Remove the Balance servos section from the Servos tab and the servo curves from the Curves tab. Mixer and gain curves stay.
+Fix ESC Programming always timing out on the Virtual FC.
+
 # 0.0.47
 
 Use with the 0.0.47 firmware (MSP API 22.17); older firmware is not supported. Before you update a model, read https://doc.wingflight.org/getting-started/upgrading-to-damped/.
