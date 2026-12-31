@@ -285,17 +285,6 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
-    },
-    {
-      "type": "branch",
-      "name": "feature-trim-capture",
-      "path": "./feature-trim-capture/",
-      "branch": "feature/trim-capture",
-      "date": "2026-12-31T00:29:40Z",
-      "number": 281,
-      "title": "Bring back Trim Capture mode",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/281",
-      "draft": false
     }
   ]
 }
