@@ -54,9 +54,9 @@
     activePoints.map((p) => `${toSvgX(p.x)},${toSvgY(p.y)}`).join(" "),
   );
 
-  // Reference-only overlay of another curve from the same category (e.g.
-  // another servo's curve), for visually comparing two curves while editing
-  // just one. Not interactive - no drag/click/delete handlers.
+  // Reference-only overlay of another curve from the same category, for
+  // visually comparing two curves while editing just one. Not interactive -
+  // no drag/click/delete handlers.
   let compareActivePoints = $derived(
     compareCurve ? compareCurve.points.slice(0, compareCurve.count) : [],
   );

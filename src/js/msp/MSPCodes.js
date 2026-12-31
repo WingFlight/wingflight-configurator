@@ -195,8 +195,6 @@ export const MSPCodes = {
 //  MSP_SET_VTXTABLE_POWERLEVEL:    228,
 
     MSP_MULTIPLE_MSP:               230,
-    MSP_SERVO_CURVES:               231,
-    MSP_SET_SERVO_CURVE:            232,
     // 233 was MSP_SERVO_TRIM (removed with the servo trim system) -- do not reuse.
 
     MSP_MODE_RANGES_EXTRA:          238,

@@ -1,7 +1,6 @@
 import { FC } from "@/js/fc.svelte.js";
 import { GainCurve } from "@/js/GainCurve.js";
 import { MixerCurve } from "@/js/MixerCurve.js";
-import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
 import {
   REVERSE_FLIGHT_DEFAULTS,
   THROTTLE_MODE_BIDIRECTIONAL,
@@ -1418,9 +1417,6 @@ export function applyVirtualConfig() {
   FC.MIXER_CURVES = Array.from({ length: MixerCurve.CURVE_COUNT }, () =>
     MixerCurve.nullCurve(),
   );
-
-  // One balance curve per servo, same count as MSP_SERVO_CONFIGURATIONS
-  FC.SERVO_CURVES = FC.SERVO_CONFIG.map(() => ServoBalanceCurve.nullCurve());
 
   // Failsafe/arming: pg/failsafe.c and pg/arming.c defaults
   Object.assign(FC.FAILSAFE_CONFIG, {

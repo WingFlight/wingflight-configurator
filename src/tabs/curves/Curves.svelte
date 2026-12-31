@@ -7,8 +7,6 @@
   import { getTabHelpURL } from "@/js/help";
   import { MixerCurve } from "@/js/MixerCurve.js";
   import { GainCurve } from "@/js/GainCurve.js";
-  import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
-  import { CURVE_NAV } from "@/js/curveNav.svelte.js";
 
   import Page from "@/components/Page.svelte";
   import Section from "@/components/Section.svelte";
@@ -19,11 +17,6 @@
   // One entry per curve pool this tab can edit. Each category owns its own
   // model (point/range semantics) and its FC-backed storage array - the
   // rendering/interaction code is otherwise category-agnostic.
-  //
-  // "servo" has no fixed pool (unlike mixer/gain): there's one curve per
-  // physical servo, so curveCount() reads the live array length instead of
-  // a model.CURVE_COUNT constant, and ServoBalanceCurve.js intentionally
-  // doesn't define one - see onMount()'s padding loop below.
   const CATEGORIES = {
     mixer: {
       model: MixerCurve,
@@ -59,24 +52,6 @@
       xAxisValue: 0,
       yAxisValue: GainCurve.NEUTRAL,
     },
-    servo: {
-      model: ServoBalanceCurve,
-      fcKey: "SERVO_CURVES",
-      fetchCode: MSPCodes.MSP_SERVO_CURVES,
-      send: (cb) => mspHelper.sendServoCurves(cb),
-      curveCount: () => FC.SERVO_CURVES.length,
-      curveLabelKey: "servoCurveLabel",
-      titleKey: "curvesTitleServo",
-      helpKey: "curveCategoryHelpServo",
-      explainKey: "curveExplainServo",
-      tabKey: "curveCategoryServo",
-      xMin: ServoBalanceCurve.X_MIN,
-      xMax: ServoBalanceCurve.X_MAX,
-      yMin: ServoBalanceCurve.Y_MIN,
-      yMax: ServoBalanceCurve.Y_MAX,
-      xAxisValue: 0,
-      yAxisValue: ServoBalanceCurve.NEUTRAL,
-    },
   };
 
   function getArray(key) {
@@ -103,12 +78,11 @@
   let curveOptions = $derived(
     Array.from({ length: category.curveCount() }, (_, i) => ({
       value: i,
-      label: $i18n.t(category.curveLabelKey ?? "mixerCurveLabel", { 1: i + 1 }),
+      label: $i18n.t("mixerCurveLabel", { 1: i + 1 }),
     })),
   );
 
-  // View-only reference curve shown alongside the one being edited (e.g.
-  // pull up a paired servo's curve to compare while trimming this one) -
+  // View-only reference curve shown alongside the one being edited -
   // "None" plus the same options as the main selector. Never itself
   // editable - see CurvePlot's compareCurve prop.
   let compareCurveIndex = $state(null);
@@ -184,30 +158,12 @@
     for (const key of Object.keys(CATEGORIES)) {
       const arr = getArray(key);
       const model = CATEGORIES[key].model;
-      // Fixed-pool categories (mixer/gain) are padded up to their
-      // CURVE_COUNT. "servo" has no such constant - its array length IS its
-      // curve count (one per live servo) and must never be padded/truncated.
-      if (model.CURVE_COUNT !== undefined) {
-        while (arr.length < model.CURVE_COUNT) {
-          arr.push(model.nullCurve());
-        }
+      while (arr.length < model.CURVE_COUNT) {
+        arr.push(model.nullCurve());
       }
     }
 
     initialCurves = cloneInitialCurves();
-
-    // Consumed once - a link over from e.g. the Servos tab's curve badge
-    // (see curveNav.svelte.js). Validated against the now-loaded data
-    // rather than trusted blindly, since the servo count (and so the valid
-    // index range) can only be known after the fetches above.
-    const nav = CURVE_NAV.pending;
-    CURVE_NAV.pending = null;
-    if (nav && CATEGORIES[nav.category]) {
-      selectedCategory = nav.category;
-      if (nav.index >= 0 && nav.index < CATEGORIES[nav.category].curveCount()) {
-        selectedCurveIndex = nav.index;
-      }
-    }
 
     loading = false;
   });
@@ -385,8 +341,6 @@
           </div>
         </div>
       </div>
-    {:else}
-      <p class="hint">{$i18n.t("curveNoServosConfigured")}</p>
     {/if}
   </Section>
 </Page>
