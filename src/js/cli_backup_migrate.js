@@ -15,10 +15,10 @@
 //    and end stops, since saved trims no longer exist;
 //  - removed Shape/servo-trim adjustments and removed settings are dropped.
 //
-// Backups of any age can carry the removed RATE mode and Trim Capture: their switches
-// (boxes 66 and 60), modes linked to them, and the `rate_default`, `*_rate_mode` and
-// `trim_capture_*` settings. The CLI refuses those lines, which blocks the save, so
-// they are left out of every restore.
+// Backups of any age can carry the removed RATE mode: its switch (box 66), modes
+// linked to it, and the `rate_default` and `*_rate_mode` settings. The CLI refuses
+// those lines, which blocks the save, so they are left out of every restore. Trim
+// Capture (box 60 and `trim_capture_*`) is current again and is kept.
 //
 // A bidirectional (4D) setup was flown with the MANUAL travel its own F gain gave, so on
 // top of that:
@@ -61,11 +61,9 @@ const DEFAULT_MIX_SERVOS = [1, 2, 3, 4];
 const DEFAULT_SERVO_RATE = 50;
 const MAX_SERVO_RATE = 333;
 
-const TRIM_CAPTURE_BOX_ID = 60;
 const RATE_BOX_ID = 66;
-const REMOVED_BOX_IDS = [String(TRIM_CAPTURE_BOX_ID), String(RATE_BOX_ID)];
-const REMOVED_RATE_SETTING =
-  /^(rate_default|(roll|pitch|yaw)_rate_mode|trim_capture_(roll|pitch|yaw))$/;
+const REMOVED_BOX_IDS = [String(RATE_BOX_ID)];
+const REMOVED_RATE_SETTING = /^(rate_default|(roll|pitch|yaw)_rate_mode)$/;
 const THRUST_VECTOR_BOX_ID = 63;
 // The widest range the firmware stores. A range's end is exclusive.
 const ALWAYS_ON_RANGE = ["875", "2125"];
@@ -250,7 +248,7 @@ function usesRemovedMode(tokens) {
   return REMOVED_BOX_IDS.includes(tokens[2]) || REMOVED_BOX_IDS.includes(tokens[7]);
 }
 
-// True when a backup has switches or settings of the removed RATE mode or Trim Capture.
+// True when a backup has switches or settings of the removed RATE mode.
 export function backupUsesRateMode(text) {
   return (text ?? "").split(/\r?\n/).some((line) => {
     const tokens = line.trim().split(/\s+/);
@@ -264,9 +262,9 @@ export function backupUsesRateMode(text) {
 
 /**
  * Translates a pre-22.17 CLI backup to the current settings, and leaves the removed
- * RATE mode and Trim Capture out of any backup. Returns the (possibly unchanged) text,
- * whether the settings were translated (`migrated`), whether RATE or Trim Capture lines
- * were left out (`rateRemoved`), and any notes about lines/values that were dropped or
+ * RATE mode out of any backup. Returns the (possibly unchanged) text, whether the
+ * settings were translated (`migrated`), whether RATE lines were left out
+ * (`rateRemoved`), and any notes about lines/values that were dropped or
  * approximated. For a bidirectional (4D) setup `bidirectional` is true and `dropped`
  * lists removed settings that had an effect.
  */
@@ -679,7 +677,7 @@ export function migrateBackupForDampedBaseMode(text) {
   }
 
   if (rateRemoved) {
-    notes.push("removed the RATE mode and Trim Capture switches and settings");
+    notes.push("removed the RATE mode switch and settings");
   }
   if (servoRate) {
     notes.push(`set servo_pwm_rate to ${servoRate} Hz from the servos' own rates`);

@@ -209,7 +209,7 @@ test('4D throws follow the F gain of the active profile, 30% at least', () => {
     assert.ok(!lines.some((line) => line.startsWith('aux ')));
 });
 
-test('the removed RATE mode and Trim Capture are left out of any backup', () => {
+test('the removed RATE mode is left out of any backup, Trim Capture is kept', () => {
     for (const version of ['22.17', '22.14']) {
         const text = [
             `# Wingflight / STM32F7X2 0.0.47 MSP API: ${version}`,
@@ -229,15 +229,34 @@ test('the removed RATE mode and Trim Capture are left out of any backup', () => 
         const lines = outputLines(result);
         assert.equal(result.rateRemoved, true);
         assert.equal(result.migrated, version === '22.14');
-        assert.deepEqual(lines.filter((line) => line.startsWith('aux ')),
-            ['aux 0 0 0 1700 2100 0 0', 'aux 4 6 3 1660 2100 0 0']);
-        assert.ok(!lines.some((line) => /rate_mode|trim_capture|rate_default/.test(line)));
+        assert.deepEqual(lines.filter((line) => line.startsWith('aux ')), [
+            'aux 0 0 0 1700 2100 0 0',
+            'aux 2 60 2 1700 2100 0 0',
+            'aux 4 6 3 1660 2100 0 0',
+        ]);
+        assert.ok(!lines.some((line) => /rate_mode|rate_default/.test(line)));
+        assert.ok(lines.includes('set trim_capture_yaw = 12'));
         assert.ok(lines.includes('set yaw_p_gain = 66'));
         assert.equal(lines.at(-1), 'save');
     }
     const current = '# Wingflight MSP API: 22.17\naux 0 0 0 1700 2100 0 0\nset roll_rc_rate = 50\nsave';
     assert.equal(migrateBackupForDampedBaseMode(current).text, current);
     assert.equal(migrateBackupForDampedBaseMode(current).rateRemoved, false);
+});
+
+test('a backup with Trim Capture is kept as it is', () => {
+    const text = [
+        '# Wingflight MSP API: 22.17',
+        'aux 0 0 0 1700 2100 0 0',
+        'aux 1 60 2 1700 2100 0 0',
+        'aux 2 6 3 900 2100 0 60',
+        'set trim_capture_roll = -25',
+        'save',
+    ].join('\n');
+    const result = migrateBackupForDampedBaseMode(text);
+    assert.equal(result.text, text);
+    assert.equal(result.migrated, false);
+    assert.equal(result.rateRemoved, false);
 });
 
 test('a 4D setup keeps the update rate all its servos had', () => {
