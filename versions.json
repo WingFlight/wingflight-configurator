@@ -285,17 +285,6 @@
       "title": "Add an RPM sensor check to the Motors tab",
       "url": "https://github.com/WingFlight/wingflight-configurator/pull/248",
       "draft": false
-    },
-    {
-      "type": "pr",
-      "name": "282",
-      "path": "./pr/282/",
-      "branch": "feature/remove-servo-curves",
-      "date": "2026-12-31T15:36:32Z",
-      "number": 282,
-      "title": "Remove servo balance curves",
-      "url": "https://github.com/WingFlight/wingflight-configurator/pull/282",
-      "draft": false
     }
   ]
 }
