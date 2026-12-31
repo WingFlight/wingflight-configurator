@@ -1340,10 +1340,13 @@ export function applyVirtualConfig() {
     "BLACKBOX ERASE",
     "GOVERNOR",
     "MANUAL",
+    "TRIM CAPTURE",
     "THRUST VECTOR",
     "THRUST VECTOR ATTITUDE HOLD",
   ];
-  FC.AUX_CONFIG_IDS = [0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 63, 64];
+  FC.AUX_CONFIG_IDS = [
+    0, 1, 47, 6, 27, 12, 36, 13, 52, 26, 31, 55, 59, 60, 63, 64,
+  ];
 
   // Modes: ARM on AUX1 high, ANGLE on AUX2 mid; the rest of the
   // MAX_MODE_ACTIVATION_CONDITION_COUNT slots unused, as the FC reports them.

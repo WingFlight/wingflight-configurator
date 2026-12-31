@@ -31,6 +31,13 @@
       names: ["MANUAL", "GYRO OFF"],
       icon: "fa-hand-paper",
     },
+    // In-flight trim capture (flight/trim_capture.c).
+    {
+      id: 60,
+      key: "trimCapture",
+      names: ["TRIM CAPTURE", "AUTO TRIM"],
+      icon: "fa-crosshairs",
+    },
     { id: 6, key: "attHold", names: ["ATT HOLD"], icon: "fa-lock" },
     { id: 47, key: "trainer", names: ["TRAINER"], icon: "fa-graduation-cap" },
     // The gimbal loop's outputs are zero while this is off, so a model with a

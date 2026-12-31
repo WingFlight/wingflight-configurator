@@ -264,7 +264,10 @@ export const MSPCodes = {
     // Base modes, throws and per-axis damping. 0x5F3C-0x5F3D are taken.
     MSP2_WING_BASE_MODE_CONFIG:       0x5F3E,
     MSP2_WING_SET_BASE_MODE_CONFIG:   0x5F3F,
-    // Bidirectional (4D) throttle. 0x5F40-0x5F41 are the firmware's trim capture.
+    // Trim Capture (flight/trim_capture.c).
+    MSP2_WING_TRIM_CAPTURE:           0x5F40,
+    MSP2_WING_SET_TRIM_CAPTURE:       0x5F41,
+    // Bidirectional (4D) throttle.
     MSP2_WING_REVERSE_FLIGHT_CONFIG:     0x5F42,
     MSP2_WING_SET_REVERSE_FLIGHT_CONFIG: 0x5F43,
     MSP2_WING_REVERSE_FLIGHT_STATUS:     0x5F44,
