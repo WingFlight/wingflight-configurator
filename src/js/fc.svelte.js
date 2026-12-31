@@ -93,7 +93,6 @@ class FlightController {
   SERVO_CONFIG = $state();
   SERVO_TIMING = $state();
   SERVO_NAMES = $state();
-  SERVO_CURVES = $state();
   SERVO_DATA = $state();
   SERVO_OVERRIDE = $state();
   SMARTFUEL_CONFIG = $state();
@@ -365,7 +364,6 @@ class FlightController {
     this.SERVO_CONFIG =             [];
     this.SERVO_TIMING =             null;
     this.SERVO_NAMES =              null;
-    this.SERVO_CURVES =             [];
 
     this.SERIAL_CONFIG = {
       ports:                      [],

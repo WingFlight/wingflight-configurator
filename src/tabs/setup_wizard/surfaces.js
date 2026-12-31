@@ -5,12 +5,8 @@
 // servoUpdate()):
 //
 //   input (+-1) * axis throw -> rule weight (input >= 0) / weightNeg (< 0)
-//   -> sum on the output -> balance curve -> servo reverse
+//   -> sum on the output -> servo reverse
 //   -> scale rpos/rneg (us) -> min/max
-
-// Relative, not "@/js/...": scripts/tests/setup-wizard-surfaces.test.mjs
-// loads this file in plain Node, which doesn't know Vite's alias.
-import { ServoBalanceCurve } from "../../js/ServoBalanceCurve.js";
 
 // Stabilized mixer inputs (MIXER_IN_STABILIZED_ROLL/PITCH/YAW).
 export const AXES = [
@@ -217,12 +213,7 @@ function reachFraction(us, limit) {
 // surface has one, at whichever end does the same), in us and as a fraction
 // of the side's travel limit. reach > 1 means the surface hits its limit
 // before full stick on every axis at once.
-//
-// `curve` is the servo's balance curve (FC.SERVO_CURVES entry), if it has
-// one. The firmware adds it to the mixer output before reverse and scale
-// (servoUpdate() in flight/servos.c), so it's applied to the extremes here
-// the same way.
-export function travelReach(surface, servoConfig, axisGains, curve = null) {
+export function travelReach(surface, servoConfig, axisGains) {
   const reversed = (servoConfig.flags & SERVO_FLAG_REVERSE) !== 0;
   // Highest and lowest mixer output, before reverse.
   let hi = 0;
@@ -243,11 +234,6 @@ export function travelReach(surface, servoConfig, axisGains, curve = null) {
     lo += Math.min(up, down, 0);
   }
 
-  if (curve) {
-    hi = Math.max(hi + balanceDelta(curve, hi), 0);
-    lo = Math.min(lo + balanceDelta(curve, lo), 0);
-  }
-
   const pos = reversed ? -lo : hi;
   const neg = reversed ? -hi : lo;
 
@@ -260,11 +246,6 @@ export function travelReach(surface, servoConfig, axisGains, curve = null) {
     pos: { us: posUs, limit: posLimit, fraction: reachFraction(posUs, posLimit) },
     neg: { us: negUs, limit: negLimit, fraction: reachFraction(negUs, negLimit) },
   };
-}
-
-// Balance curve correction at mixer output `output` (+-1 scale).
-function balanceDelta(curve, output) {
-  return ServoBalanceCurve.evaluate(curve, output * 1000) / 1000;
 }
 
 // Axis Throw of each stabilized axis as a multiplier, from FC.MIXER_INPUTS.
@@ -280,15 +261,8 @@ export function axisGainsFromInputs(mixerInputs) {
 // model: a MUL rule, a source other than the stabilized axes or the flap
 // channel, a mixer curve, a condition, an offset, or a SET after the first rule
 // (which overwrites what came before rather than adding to it).
-// `servoConfig` should carry the min/max the output can actually use, and
-// `curve` is the balance curve the firmware applies to it (PWM servos only).
-export function outputTravelReach(
-  rules,
-  dst,
-  servoConfig,
-  axisGains,
-  curve = null,
-) {
+// `servoConfig` should carry the min/max the output can actually use.
+export function outputTravelReach(rules, dst, servoConfig, axisGains) {
   const own = rules.filter(
     (rule) =>
       rule.dst === dst &&
@@ -313,7 +287,7 @@ export function outputTravelReach(
 
   return {
     estimated: true,
-    ...travelReach(surface, servoConfig, axisGains, curve),
+    ...travelReach(surface, servoConfig, axisGains),
   };
 }
 

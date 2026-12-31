@@ -19,8 +19,6 @@
 
   import ServoConfigTable from "./ServoConfigTable.svelte";
   import ServoOverrideTable from "./ServoOverrideTable.svelte";
-  import ServoBalance from "./ServoBalance.svelte";
-  import { ServoBalanceCurve } from "@/js/ServoBalanceCurve.js";
   import { cleanServoName } from "@/js/ServoNames.js";
 
   // A servo is a servo: servo N is sent on PWM output N where the board has
@@ -42,8 +40,6 @@
   let initialBusOutChannels = $state(null);
   // Servo names (FC.SERVO_NAMES) likewise, on firmware that has them.
   let initialNames = $state(null);
-  // Balance curves, set live by the Balance section (and the Curves tab).
-  let initialCurves = $state(null);
   let poller;
 
   let overrideEnabled = $state(false);
@@ -77,18 +73,7 @@
       FC.SERVO_NAMES.some((name, i) => name !== initialNames[i]),
   );
 
-  let curvesDirty = $derived(
-    initialCurves !== null &&
-      FC.SERVO_CURVES.some(
-        (curve, i) =>
-          initialCurves[i] &&
-          !ServoBalanceCurve.compareCurve(curve, initialCurves[i]),
-      ),
-  );
-
-  let dirty = $derived(
-    changes.length > 0 || busOutChannelsDirty || namesDirty || curvesDirty,
-  );
+  let dirty = $derived(changes.length > 0 || busOutChannelsDirty || namesDirty);
 
   let hasSbusOut = $derived(
     FC.SERIAL_CONFIG.ports.some((port) => port.functions.includes("SBUS_OUT")),
@@ -210,17 +195,12 @@
     // column is hidden.
     FC.SERVO_NAMES = null;
     await MSP.promise(MSPCodes.MSP2_WING_SERVO_NAMES);
-    // For the balance curve badge in ServoConfigTable and the Balance
-    // section. Not guaranteed populated otherwise if this tab is visited
-    // before Curves.
-    await MSP.promise(MSPCodes.MSP_SERVO_CURVES);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
     await MSP.promise(MSPCodes.MSP_SERVO);
 
     initialConfig = $state.snapshot(FC.SERVO_CONFIG);
     initialBusOutChannels = snapshotBusOutChannels();
     initialNames = snapshotNames();
-    initialCurves = snapshotCurves();
     overrideEnabled = servos.some((servo) => {
       const raw = FC.SERVO_OVERRIDE[servo.mspIndex];
       return raw >= -2000 && raw <= 2000;
@@ -249,28 +229,6 @@
 
   function snapshotNames() {
     return Array.isArray(FC.SERVO_NAMES) ? [...FC.SERVO_NAMES] : null;
-  }
-
-  function snapshotCurves() {
-    return ServoBalanceCurve.cloneCurves($state.snapshot(FC.SERVO_CURVES));
-  }
-
-  // The Balance section holds servos with an override, like the Override
-  // section; letting go puts a servo back to what that section has it at.
-  const SERVO_OVERRIDE_OFF = 2001;
-
-  // The Balance servos section, opened from the balance curve indicator in
-  // the servo table.
-  let balanceRef;
-
-  function holdServo(servo, value) {
-    FC.SERVO_OVERRIDE[servo] = value;
-    mspHelper.sendServoOverride(servo);
-  }
-
-  function releaseServo(servo) {
-    FC.SERVO_OVERRIDE[servo] = overrideEnabled ? 0 : SERVO_OVERRIDE_OFF;
-    mspHelper.sendServoOverride(servo);
   }
 
   // PWM update rate: one setting for every PWM servo output
@@ -330,16 +288,11 @@
   async function reloadServoLists() {
     await MSP.promise(MSPCodes.MSP_STATUS);
     await MSP.promise(MSPCodes.MSP_SERVO_CONFIGURATIONS);
-    await MSP.promise(MSPCodes.MSP_SERVO_CURVES);
     await MSP.promise(MSPCodes.MSP_SERVO_OVERRIDE);
 
     const config = $state.snapshot(FC.SERVO_CONFIG);
     if (initialConfig && config.length > initialConfig.length) {
       initialConfig = [...initialConfig, ...config.slice(initialConfig.length)];
-    }
-    const curves = snapshotCurves();
-    if (initialCurves && curves.length > initialCurves.length) {
-      initialCurves = [...initialCurves, ...curves.slice(initialCurves.length)];
     }
   }
 
@@ -373,7 +326,6 @@
     initialConfig = $state.snapshot(FC.SERVO_CONFIG);
     initialBusOutChannels = snapshotBusOutChannels();
     initialNames = snapshotNames();
-    initialCurves = snapshotCurves();
   }
 
   export async function onRevert() {
@@ -395,17 +347,6 @@
         if (FC.SERVO_NAMES[i] !== initialNames[i]) {
           FC.SERVO_NAMES[i] = initialNames[i];
           await mspHelper.sendServoName(i);
-        }
-      }
-    }
-
-    if (initialCurves !== null) {
-      const count = Math.min(initialCurves.length, FC.SERVO_CURVES.length);
-      for (let i = 0; i < count; i++) {
-        const curve = initialCurves[i];
-        if (!ServoBalanceCurve.compareCurve(FC.SERVO_CURVES[i], curve)) {
-          FC.SERVO_CURVES[i] = ServoBalanceCurve.cloneCurve(curve);
-          await new Promise((resolve) => mspHelper.sendServoCurve(i, resolve));
         }
       }
     }
@@ -513,22 +454,8 @@
     {/if}
 
     <div class="table-scroll">
-      <ServoConfigTable
-        {servos}
-        {onFieldChange}
-        {onNameChange}
-        onCurveClick={(servo) => balanceRef.open(servo)}
-      />
+      <ServoConfigTable {servos} {onFieldChange} {onNameChange} />
     </div>
-  </Section>
-
-  <Section label="servoBalanceTitle" summary="servoBalanceHelp">
-    <ServoBalance
-      bind:this={balanceRef}
-      {servos}
-      hold={holdServo}
-      release={releaseServo}
-    />
   </Section>
 
   <Section label="servoOverride" summary="servoOverrideHelp">
